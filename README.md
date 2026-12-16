@@ -4,9 +4,9 @@ Hacemos demos gráficas que corren en el navegador. Cada una parte de una pregun
 
 Probamos esas ideas con código, luz y movimiento. Algunas terminan en cortos. Otras quedan abiertas para mover la cámara, separar capas o probar un shader por vez.
 
-[**Abrir la galería**](https://franpiaggio.github.io/visualizador/demos/) · [**Ver Estela**](https://franpiaggio.github.io/visualizador/demos/estela/) · [**Explorar los 15 shaders de Umbral**](https://franpiaggio.github.io/visualizador/demos/umbral/shadertoy/)
+[**Abrir la galería**](https://franpiaggio.github.io/visualizador/demos/) · [**Ver Dune**](https://franpiaggio.github.io/visualizador/demos/dune/) · [**Explorar los 15 shaders de Umbral**](https://franpiaggio.github.io/visualizador/demos/umbral/shadertoy/)
 
-[![Estela · La flota cruza el desierto](estela/portada.webp)](https://franpiaggio.github.io/visualizador/demos/estela/)
+[![Dune · La flota cruza el desierto](dune/portada.webp)](https://franpiaggio.github.io/visualizador/demos/dune/)
 
 Cada carpeta contiene una demo, su punto de entrada en `index.html` y una guía con controles y detalles de implementación. El nombre abre la demo y la última columna lleva al código.
 
@@ -14,7 +14,7 @@ Cada carpeta contiene una demo, su punto de entrada en `index.html` y una guía 
 
 | Demo | Exploración | Código |
 | --- | --- | --- |
-| [Estela](https://franpiaggio.github.io/visualizador/demos/estela/) | ¿Qué hace que una nave parezca enorme en medio del espacio vacío? | [`estela/`](estela/) |
+| [Dune](https://franpiaggio.github.io/visualizador/demos/dune/) | ¿Qué hace que una nave parezca enorme en medio del espacio vacío? | [`dune/`](dune/) |
 | [Pleamar](https://franpiaggio.github.io/visualizador/demos/pleamar/) | El peso de una ballena se siente en el agua antes y después del salto. | [`pleamar/`](pleamar/) |
 | [Cirro](https://franpiaggio.github.io/visualizador/demos/cirro/) | Dos rutas de vuelo, un paisaje de montaña y una banda sonora en 4.063 bytes. | [`cirro/`](cirro/) |
 | [Anillo de ceniza](https://franpiaggio.github.io/visualizador/demos/ceniza/) | Un plano continuo une la escala de una calle con la de un sistema planetario. | [`ceniza/`](ceniza/) |
@@ -44,11 +44,11 @@ cd demos
 python3 -m http.server 8000
 ```
 
-Abrí [la galería local](http://localhost:8000/) o entrá directo en [Estela](http://localhost:8000/estela/). No hace falta compilar para ver las demos.
+Abrí [la galería local](http://localhost:8000/) o entrá directo en [Dune](http://localhost:8000/dune/). No hace falta compilar para ver las demos.
 
 ## Para leer el código
 
-- [Estela](estela/) genera la geometría de la flota y anima la cámara con JavaScript. Los shaders calculan los materiales y la luz.
+- [Dune](dune/) genera la geometría de la flota y anima la cámara con JavaScript. Los shaders calculan los materiales y la luz.
 - [Supernova](supernova/) permite comparar la imagen final con cada paso del render.
 - [Cirro](cirro/src/) incluye el shader, la música y el reproductor antes de la compresión.
 - [Anillos](anillos/WORKFLOW.md) documenta el paso de una esfera a un planeta con atmósfera. El visor usa WebGPU o WebGL 2 según el dispositivo. [Calipso](calipso/) permite inspeccionar ese proceso.
