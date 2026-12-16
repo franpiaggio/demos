@@ -33,7 +33,7 @@ float lineD(vec2 p,vec2 a,vec2 b){
  vec2 v=b-a;return length(p-a-v*sat(dot(p-a,v)/dot(v,v)));
 }
 // Axes in metres, y up. Last light from the mountains across the lake.
-const vec3 sunDir=vec3(-.8019,.3467,.4864);
+const vec3 sunDir=vec3(-.9738,.1774,.1423);
 float pixelAngle;
 
 // Local coordinates in metres. The ray is rebased before the small
@@ -556,7 +556,7 @@ void chalet(vec3 ro,vec3 rd,vec2 sz,float wall,float key,float kind,inout float 
 const float townY=2.3;
 const float tileSize=24.;
 const float PI=3.14159265;
-const float worldSize=7800.;
+const float worldSize=4480.;
 float coast(float z){
  float d=z-55.;
  return -10.+.058*d-.000476*d*d-.00176*sq(max(z-257.,0.))-.00151*sq(max(-136.-z,0.))+1.46*sin(.037*d);
@@ -1104,28 +1104,32 @@ void paseo(vec3 o,vec3 d,inout float hit,inout vec3 c){
  }
 }
 
-// World-space heights and visibility are cached, never the view of town.
+// Only the light, slope and height are cached. Every hit is traced from
+// the current eye, including rays reflected off the water.
 vec3 cloudscape(vec3 rd){
- vec2 p=vec2(.5+atan(rd.x,rd.z)/TAU,.5+max(.003,asin(clamp(rd.y,-.999, .999)))/PI);
+ vec2 p=vec2(.5+atan(rd.x,rd.z)/TAU,.5+max(.003,asin(clamp(rd.y,-.999,.999)))/PI);
  vec3 c=textureLod(iChannel0,p,0.).rgb;
  float m=length(rd-sunDir);
- c+=vec3(1.,.836,.596)*exp(-m*21.);
+ c+=vec3(1.,.836,.596)*(exp(-m*21.)+2.*(1.-st(.008,.013,m)));
  return c;
 }
-vec4 fetchLand(vec2 p){
- return textureLod(iChannel0,clamp(p*(.5/worldSize)+.25,.0009,.4989),.0);
+vec2 terrainUV(vec2 p){
+ vec2 q=p/(1.+abs(p)/2800.);
+ return clamp(q*(.5/worldSize)+.25,.0009,.4989);
 }
+vec4 fetchLand(vec2 p){return textureLod(iChannel0,terrainUV(p),.0);}
 float altitude(vec2 p){return decodeDepth(fetchLand(p).rg)*2400.;}
 float horizonHit(vec3 ro,vec3 rd,float endT){
- float d=max(1.,381.-length(ro.xz));
+ if(rd.y>.54&&ro.y>0.&&length(ro.xz)<300.)return endT;
+ float d=max(1.,348.-length(ro.xz));
  float prev=d;
- for(int i=0;i<151;i++){
-   if(d>=endT||d>3880.)break;
+ for(int i=0;i<250;i++){
+   if(d>=endT||d>10650.)break;
    vec3 p=ro+rd*d;
-   float h=altitude(p.xz);
-   float gap=p.y-h;
+   if(p.y>1640.&&rd.y>.0)break;
+   float gap=p.y-altitude(p.xz);
    if(gap<=0.){
-     for(int k=0;k<5;k++){
+     for(int k=0;k<7;k++){
        float mid=(prev+d)*.5;
        vec3 m=ro+rd*mid;
        if(m.y<altitude(m.xz))d=mid;
@@ -1134,49 +1138,119 @@ float horizonHit(vec3 ro,vec3 rd,float endT){
      return d;
    }
    prev=d;
-   if(p.y>1235.&&rd.y>.0)break;
-   float safe=12.12+.00913*d;
-   float inner=length(p.xz);
-   if(inner<505.&&h<.4)safe=max(safe,506.-inner);
-   
-   d+=max(safe,min(179.,gap*.315));
+   float stepSize=2.61+.0055*d+.0000032*d*d;
+   // The inner basin is flat. Increase the stride over open water,
+   // reducing it again as the ray approaches wooded slopes.
+   if(p.y==gap)stepSize=max(stepSize,27.);
+   d+=max(stepSize,min(363.,gap*.527));
  }
  return endT;
+}
+// Grove coordinates follow the outward rise of the slopes. Neighbouring
+// cells overlap so the sun can pick out a crown above a darker understory.
+vec3 canopy(vec2 p,float sprig){
+ vec2 a=floor(p);
+ vec2 f=fract(p);
+ float h=-1.4;
+ vec3 best=vec3(.0);
+ for(int j=-1;j<=1;j++){
+   for(int i=-1;i<=1;i++){
+      vec2 b=vec2(float(i),float(j));
+      vec3 tree=seeds(a+b+66.73);
+      vec2 q=(f-b-.11-.78*tree.xy);
+      float r=length(q*vec2(1.24,.87));
+      float d=tree.z*.385-r*(1.64-.48*tree.y);
+      if(d>h){
+         h=d;
+         best=vec3(q,tree.z);
+      }
+   }
+ }
+ float peak=st(-.74,.15,h+.33*(sprig-.5));
+ float edge=st(-.44,.37,-best.x*.99+best.y*.48+.71*(sprig-.5));
+ return vec3(peak,edge,best.z);
 }
 vec3 distant(vec3 p,vec3 rd,float dist){
  vec4 meta=fetchLand(p.xz);
  float slope=meta.b;
- float occl=meta.a;
- float vegetation=fb(p.xz*.133+p.y*.041);
- float branches=ridge(vec2(p.x+p.z*.463,p.y)*.39);
- vec2 rockUV=vec2(p.x*.26+p.z*.119-p.y*.17,p.y*.131+p.z*.087);
- float rock=fb(rockUV);
- float close=1.-st(623.,1480.,dist);
- float boulder=st(.35,.68,rock+.12*(slope-.5));
- float tall=st(211.,699.,p.y+132.*(rock-.48));
- float white=st(578.,828.,p.y+241.*rock+96.*slope-116.*branches);
- float exposure=occl*st(.362,.982,slope);
- vec3 grass=mix(vec3(.018,.066,.089),vec3(.178,.234,.126),st(.16,.96,vegetation+.32*(branches-.5)));
- grass*=.51+.86*vegetation+.44*(rock-.5);
- vec3 base=mix(grass,vec3(.132,.156,.186)*(.45+.82*rock),tall);
- float haze=fb(p.xz*.0053+vec2(.0,p.y*.039));
- base+=vec3(.117,.135,.183)*st(.39,.758,haze)*bell((p.y-93.)/57.);
- base+=vec3(.278,.159,.049)*exposure*(.29+.96*boulder);
- vec3 snow=mix(vec3(.312,.439,.608),vec3(1.,.827,.642),sat(exposure+.17*vegetation));
- base=mix(base,snow,white);
- return base*(.81+.29*branches*.7+.17*rock);
+ float sun=meta.a;
+ float s=2.38+.0016*dist;
+ vec2 eps=vec2(s,0.);
+ vec2 grad=vec2(altitude(p.xz+eps.xy)-altitude(p.xz-eps.xy),
+                altitude(p.xz+eps.yx)-altitude(p.xz-eps.yx));
+ vec3 norm=normalize(vec3(-grad.x,2.*s,-grad.y));
+ float side=dot(norm,sunDir);
+ float nLight=sat(.585+side*.78);
+ float face=st(.041,.39,slope);
+ // Stretch outward up each hillside. Both sides of the glacial valley
+ // get the same density of foliage, including steep slopes.
+ vec2 uv=p.xz*(1.+.83*p.y/max(184.,length(p.xz)));
+ vec2 crag=vec2(p.x*.81+p.z*.67+.21*p.y,p.y*.82-.21*p.x+.4*p.z);
+ float groves=fb(p.xz*.0105+.0012*p.y);
+ float leaf=fb(uv*.56+p.y*.128);
+ float tuft=fb(uv*vec2(.069,.103));
+ float needle=fb(crag*vec2(.47,.83)+uv*.45);
+ float footprint=pixelAngle*dist;
+ float close=(1.-st(1480.,3970.,dist))*(1.-.72*st(.69,3.78,footprint));
+ vec3 top=vec3(.55,.5,.5);
+ if(dist<3970.)top=mix(top,canopy(uv*vec2(.162,.158)+.31*vec2(leaf,tuft),needle),close);
+ float cool=st(.231,.76,groves+.35*(tuft-.5));
+ vec3 needles=mix(vec3(.041,.086,.099),vec3(.148,.204,.111),cool);
+ vec3 broad=mix(vec3(.148,.176,.094),vec3(.357,.304,.121),cool);
+ float species=st(.331,.654,fb(uv*.00461+74.21)+.36*(tuft-.47)+.23*(top.z-.5));
+ vec3 forest=mix(needles,broad,species);
+ float canopyShade=.492+.632*top.x+.246*top.y+.26*(top.z-.5);
+ float variation=.80+.338*st(.276,.677,tuft)+(.455*(leaf-.5)+.563*(needle-.5))*(1.-.63*st(.42,2.38,footprint));
+ float gap=st(.624,.78,groves+.239*(tuft-.5)+.041*face);
+ forest=mix(forest,vec3(.436,.355,.171),gap);
+ float fracture=fb(crag*vec2(.091,.038));
+ float veins=ridge(crag*vec2(.063,.144)+2.*fracture);
+ float strata=fb(vec2(crag.x*.079,crag.y*.327-crag.x*.116+2.71*fracture));
+ float exposed=st(.582,.835,slope+.316*(fracture-.54)+.23*(groves-.48)+.081*(strata-.5));
+ float barren=st(792.,1160.,p.y+166.*(groves-.46));
+ vec3 rock=mix(vec3(.095,.101,.119),vec3(.519,.433,.352),.28*fracture+.61*strata+.28*(veins-.6));
+ rock*=.71+.62*needle+.53*(leaf-.5);
+ float bare=max(exposed,barren);
+ vec3 color=mix(forest*variation*canopyShade,rock,bare);
+ float snow=st(1035.,1220.,p.y-261.*slope+209.*(fracture-.46));
+ color=mix(color,vec3(.781,.854,.956),snow);
+ float sky=.398+.354*norm.y+.291*nLight;
+ float light=sun*(.48+.94*nLight);
+ vec3 ambient=vec3(.551,.723,1.018)*sky;
+ vec3 solar=vec3(1.532,1.094,.66)*pow(light,.853);
+ float lowFog=st(.36,.735,fb(p.xz*.0031+p.y*.00079+25.4));
+ float band=st(.152,.645,lowFog+.129*tuft);
+ float cloud=.41+.59*band;
+ color*=ambient*(.79+.23*cloud)+solar*cloud;
+ color+=vec3(.083,.061,.027)*light*st(.44,.77,tuft);
+ color+=vec3(.103,.083,.041)*(1.-bare)*top.x*top.y*(.15+.91*light);
+ color*=.65+.35*st(.0,10.,p.y);
+ // A blue fill in the shade, warmer forward scattering down the lake.
+ float facing=sat(dot(rd,sunDir));
+ float glare=pow(facing,8.);
+ float low=exp(-p.y/250.);
+ float air=1.-exp(-dist*(.000198+.000084*low));
+ vec3 haze=mix(vec3(.453,.584,.756),vec3(.957,.649,.396),.667*glare);
+ color=mix(color,haze,air*.928);
+ float footHaze=exp(-p.y/129.)*st(351.,2580.,dist);
+ float trail=bell((p.y-78.-49.*lowFog)/49.)*lowFog*st(511.,1800.,dist);
+ color+=vec3(.124,.137,.156)*footHaze+vec3(.085,.088,.092)*trail;
+ color*=.804+.196*st(140.,1724.,dist);
+ color+=vec3(.043,.049,.067)*exp(-p.y/91.)*st(280.,910.,dist);
+ float aureole=exp(-length(rd-sunDir)*8.6);
+ color+=vec3(.453,.235,.061)*aureole*st(213.,1350.,dist);
+ color+=vec3(.198,.104,.054)*pow(facing,23.)*st(236.,3170.,dist);
+ return color;
 }
 vec3 aerial(vec3 rgb,vec3 ro,vec3 ray,float dist){
  float h=ro.y+ray.y*dist;
  float sun=pow(sat(dot(ray,sunDir)),4.);
- float fog=1.-exp(-.000674*dist);
+ float fog=1.-exp(-.00061*dist);
  float dust=exp(-max(0.,h)/189.);
- float mist=exp(-max(.0,h)/190.)*st(168.,1054.,dist);
- vec3 scatter=mix(vec3(.415,.535,.746),vec3(.976,.651,.379),sun);
- vec3 c=mix(rgb,scatter,fog*(.724+.153*dust));
- c+=mist*(vec3(.187,.171,.179)+vec3(.319,.21,.014)*sun);
- c+=vec3(.327,.197,.065)*sun*sun*st(.0,513.,dist);
- c+=vec3(.084,.067,.056)*st(24.,412.,dist)*exp(-max(.0,h)/80.);
+ vec3 scatter=mix(vec3(.411,.531,.716),vec3(.916,.631,.365),sun);
+ vec3 c=mix(rgb,scatter,fog*(.749+.153*dust));
+ c+=vec3(.116,.079,.042)*sun*sun*st(.0,513.,dist);
+ c+=vec3(.048,.037,.026)*st(24.,412.,dist)*exp(-max(.0,h)/80.);
  return c;
 }
 float contact(vec2 uv,float y,float bias){
@@ -1279,7 +1353,7 @@ vec3 scene(vec3 ro,vec3 rd,float time,inout float d){
  vec3 c=vec3(.0);
  beachHit(ro,rd,d,c);
  intersectTown(ro,rd,d,c);
- if(d<4998.)c=shadeScene(c,ro+rd*d);
+ if(d<11498.)c=shadeScene(c,ro+rd*d);
  paseo(ro,rd,d,c);
  marina(ro,rd,d,c);
  moored(ro,rd,time,d,c);
@@ -1287,10 +1361,10 @@ vec3 scene(vec3 ro,vec3 rd,float time,inout float d){
    float farHit=horizonHit(ro,rd,d);
    if(farHit<d){
      d=farHit;
-     c=distant(ro+d*rd,rd,d);
+     return distant(ro+d*rd,rd,d);
    }
  }
- if(d>=4998.)return cloudscape(rd);
+ if(d>=11498.)return cloudscape(rd);
  return aerial(c,ro,rd,d);
 }
 
@@ -1336,7 +1410,7 @@ vec3 surface(vec3 o,vec3 rd,float depth){
  vec3 n=normalize(vec3(g.x,1.,g.y));
  vec3 reflected=reflect(rd,n);
  reflected.y=max(.001,reflected.y);
- float hit=5000.;
+ float hit=11500.;
  vec3 reflection=scene(point,reflected,t,hit);
  float fres=fresnelSchlick(abs(dot(rd,n)),vec3(.027)).r;
  float delta=length(reflected-sunDir);
@@ -1361,8 +1435,8 @@ void mainImage(out vec4 fragColor,in vec2 fc){
  float z=-26.+7.931*t-.085*t*t;
  float y=23.71-3.7*st(-.55,4.55,t)-9.85*st(4.55,7.66,t)-4.28*st(7.32,12.3,t)+88.*pull;
  vec3 eye=vec3(x,y,z);
- float yaw=-.917+1.97*st(.24,8.24,t)-1.15*st(8.17,11.47,t)+1.587*st(11.74,16.12,t)-.989*st(16.26,24.,t);
- float pitch=-.095-.224*st(.4,5.3,t)+.286*st(5.5,9.33,t)+.116*st(9.6,11.75,t)-.529*st(11.68,14.96,t)+.378*st(15.38,23.71,t)-.146*bell((t-14.02)/.76);
+ float yaw=-1.688+2.741*st(.0,8.24,t)-1.15*st(8.17,11.47,t)+1.587*st(11.74,16.12,t)-.989*st(16.26,24.,t);
+ float pitch=-.071-.248*st(.4,5.3,t)+.286*st(5.5,9.33,t)+.116*st(9.6,11.75,t)-.529*st(11.68,14.96,t)+.378*st(15.38,23.71,t)-.146*bell((t-14.02)/.76);
  float roll=.039*sin(.647*t+.13);
  // Orbit a point on the flight path. Moving the eye lets a drag
  // uncover the sides of buildings and look around the rigging, even on pause.
@@ -1379,11 +1453,11 @@ void mainImage(out vec4 fragColor,in vec2 fc){
  vec3 rd=normalize(front*lens+right*screen.x+up*screen.y);
  pixelAngle=1./(lens*iResolution.y);
  float water=rd.y<-.00001?-eye.y/rd.y:1.e6;
- float d=min(5000.,water);
+ float d=min(11500.,water);
  vec3 c=scene(eye,rd,t,d);
  if(d>=water)c=surface(eye,rd,water);
  float sun=sat(dot(rd,sunDir));
- c+=vec3(.562,.309,.128)*pow(sun,17.)*(.063+.204*st(.0,201.,d));
+ c+=vec3(.562,.309,.128)*pow(sun,17.)*(.053+.107*st(.0,201.,d));
  c*=1.113-.524*dot(view-.5,view-.5);
  c+=.21*c*(1.-clamp(c,0.,1.))*(c-.46);
  c=1.14*c/(.996+.182*c);

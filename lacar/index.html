@@ -41,7 +41,7 @@ async function read(file) {
   if (!response.ok) throw Error(file + ' ' + response.status);
   return response.text();
 }
-const sources = inline || Promise.all([read('./valle.glsl?v=3'), read('./lacar.glsl?v=3')]);
+const sources = inline || Promise.all([read('./valle.glsl?v=4'), read('./lacar.glsl?v=4')]);
 
 function build(body, animated) {
   const program = gl.createProgram();
