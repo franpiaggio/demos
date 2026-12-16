@@ -595,19 +595,90 @@ void ndBody(vec3 org,vec3 ray,vec3 center,vec3 ext,float cut,float bevel,int kin
   best=ndHit(h.x,kind,g);
  }
 }
-void ndGem(vec3 o,vec3 ray,inout ndHit best){
- vec2 span=vec2(0.,best.depth);
- vec3 n=vec3(0.);
- // A two-angle cut on the diamond. The narrow polished point meets y=0.
- for(int j=0;j<8;j++){
-  float a=.19+float(j)*.78539816;
-  vec2 k=vec2(cos(a),sin(a));
-  ndPlane(o,ray,vec3(k.x,-.59,k.y),0.,span,n);
-  ndPlane(o,ray,vec3(k.x,-.077,k.y),.056,span,n);
-  ndPlane(o,ray,vec3(k.x,.44,k.y),.18,span,n);
+// Ground diamond in its own frame. Radii are elliptical in the plane of
+// the record, with a small rake in the direction of play.
+vec3 crystalFrame(vec3 p){return vec3(p.x,p.y+.0025,(p.z+.062*p.y)*1.285);}
+vec3 crystalNormal(vec3 n){return normalize(vec3(n.x,n.y+.07967*n.z,1.285*n.z));}
+
+// Intersect the convex cut. Along the shank, squared radius is linear
+// in height. Below the shoulder the tip rounds off to a finite radius.
+float crystalHit(vec3 p,vec3 v,float side,out vec3 normal){
+ vec3 o=crystalFrame(p);
+ vec3 d=vec3(v.x,v.y,(v.z+.062*v.y)*1.285);
+ float best=10.;
+ normal=vec3(0.,1.,0.);
+ for(int j=0;j<3;j++){
+  // y in mm. The three sections share tangent planes at their joins.
+  float y0=j==0?0.:(j==1?.079:.114);
+  float y1=j==0?.079:(j==1?.114:.30);
+  float a=j==0?.140:(j==1?-.538:0.);
+  float b=j==0?.018:(j==1?.04012:.00246);
+  float c=j==0?0.:(j==1?.00229574:.00304089);
+  float y=o.y-y0;
+  float A=dot(d.xz,d.xz)-a*d.y*d.y;
+  float B=dot(d.xz,o.xz)-(a*y+.5*b)*d.y;
+  float C=dot(o.xz,o.xz)-(a*y+b)*y-c;
+  float disc=B*B-A*C;
+  if(disc<0.)continue;
+  float root=sqrt(disc)*side;
+  float den=B*side>0.?A:-B+root;
+  if(abs(den)<1.e-12)continue;
+  float q=(B*side>0.?-B-root:C)/den;
+  float h=y+q*d.y;
+  if(q>.000002&&q<best&&h>=-.0000004&&h<=y1-y0+.0000004){
+    best=q;
+    normal=crystalNormal(vec3(o.x+q*d.x,-a*h-.5*b,o.z+q*d.z));
+  }
  }
- if(span.x>0.&&span.x<span.y)best=ndHit(span.x,8,normalize(n));
+ if(side<0.&&d.y>.0001){
+   float roof=(.265-o.y)/d.y;
+   if(roof<best){best=roof;normal=vec3(0.,1.,0.);}
+ }
+ return best;
 }
+void ndGem(vec3 o,vec3 v,inout ndHit h){
+ vec3 n;
+ float z=crystalHit(o,v,1.,n);
+ if(z<min(9.,h.depth))h=ndHit(z,8,n);
+}
+// Thin-wall cantilever with a formed, rounded end. The tube flattens
+// at the seat, so the underside flows into the bond around the stone.
+const mat3 shaftAxes=mat3(1.,0.,0.,0.,.927184,.374607,0.,-.374607,.927184);
+const vec3 seat=vec3(0.,.304,-.016);
+void ovalSeat(vec3 o,vec3 v,vec3 center,vec3 radii,mat3 axes,int id,inout ndHit h){
+ vec3 p=((o-center)*axes)/radii,d=(v*axes)/radii;
+ float a=dot(d,d),b=dot(d,p);
+ vec3 cr=cross(p,d);
+ float k=a-dot(cr,cr);
+ if(k<=0.)return;
+ float z=(-b-sqrt(k))/a;
+ if(z>.000001&&z<h.depth)h=ndHit(z,id,normalize(axes*((p+z*d)/radii)));
+}
+void cantilever(vec3 origin,vec3 ray,inout ndHit h){
+ vec3 o=(origin-seat)*shaftAxes,v=ray*shaftAxes;
+ // Taper from the ferrule to the flattened end.
+ vec3 p=vec3(o.x,o.y*1.5,-o.z);
+ vec3 d=vec3(v.x,v.y*1.5,-v.z);
+ float slope=.0087;
+ float t0=.097+slope*p.z,t1=slope*d.z;
+ float a=dot(d.xy,d.xy)-t1*t1;
+ float b=dot(d.xy,p.xy)-t0*t1;
+ float c=dot(p.xy,p.xy)-t0*t0;
+ float det=b*b-a*c;
+ if(det>=0.&&abs(a)>.00000001){
+  float z=(-b-sqrt(det))/a;
+  float u=p.z+z*d.z;
+  if(u>=0.&&u<7.03&&z>.000001&&z<h.depth){
+   vec2 q=p.xy+z*d.xy;
+   vec3 n=vec3(q.x,1.5*q.y,slope*(.097+slope*u));
+   h=ndHit(z,6,normalize(shaftAxes*n));
+  }
+ }
+ ovalSeat(origin,ray,seat,vec3(.097,.0646667,.099),shaftAxes,6,h);
+ ovalSeat(origin,ray,vec3(0.,.244,-.015),vec3(.067,.026,.064),shaftAxes,10,h);
+ ndGem(origin,ray,h);
+}
+
 float ndGrain(vec3 p){
  p=fract(p*vec3(.1031,.1030,.0973));
  p+=dot(p,p.yzx+33.33);
@@ -627,45 +698,104 @@ vec3 ndCards(vec3 r,float rough){
  c+=vec3(.28,.33,.44)*smoothstep(.71,.99,r.x);
  return c;
 }
-// Distance to the next interior facet of the gem. An octagonal cross-section
-// only needs the plane facing the crossing ray on each pair of opposing sides.
-vec3 ndInside(inout vec3 p,vec3 v){
- vec3 n=vec3(0.,1.,0.);
- float d=1.;
- for(int j=0;j<8;j++){
-  float a=.19+float(j)*.78539816;
-  vec2 side=vec2(cos(a),sin(a));
-  vec3 slope=vec3(-.59,-.077,.44);
-  vec3 eps=vec3(.0,.056,.18)-dot(p.xz,side)-slope*p.y;
-  vec3 h=dot(v.xz,side)+slope*v.y;
-  vec3 hit=mix(vec3(9.),eps/max(vec3(1.e-8),h),greaterThan(h,vec3(1.e-6)));
-  float m=min(hit.x,min(hit.y,hit.z));
-  if(m<d){
-   d=m;
-   n=vec3(side.x,m==hit.x?slope.x:m==hit.y?slope.y:slope.z,side.y);
-  }
- }
- p+=d*v;
- return normalize(n);
+// Softbox reflections and the dark band reflected off the record.
+// Long sources keep the contour readable as the camera moves past it.
+vec3 closeLight(vec3 r,float blur){
+ float h=r.y+.08*r.x-.12*r.z;
+ float u=r.x+.28*r.z-.12*r.y;
+ vec3 c=mix(vec3(.010,.014,.022),vec3(.26,.274,.30),s(-.42,.925,h));
+ c+=vec3(.94,.55,.28)*(.31*pulse((u+.71)/(.27+blur))+1.99*pulse((u+.74)/(.064+blur)))*s(-.92,-.04,h);
+ c+=vec3(.68,.85,1.)*(.67*pulse((u-.81)/(.172+blur))+1.44*pulse((u-.883)/(.037+blur)));
+ c+=vec3(1.,.9,.76)*1.36*pulse((h-.68)/(.107+blur))*s(-.78,.21,r.z);
+ c+=vec3(.81,.93,1.)*(.22*pulse((h+.24)/(.17+blur))+1.94*pulse((h+.26)/(.035+blur)))*s(-.39,.44,r.x);
+ c+=vec3(.75,.41,.21)*pulse((r.z-.36*r.x+.06)/(.135+blur))*s(-.42,.2744,h);
+ c+=vec3(1.,.44,.20)*.62*pulse((h+.61)/(.049+blur))*s(-.34,.6,-r.x);
+ return c;
+}
+// Resolve a distorted image of the adjacent cuts in the transmitted ray.
+// The finite footprint of the polishing tool softens the narrow reflections.
+vec3 gemWorld(vec3 q,vec3 w){
+ float sky=s(-.18,.055,w.y);
+ vec3 env=closeLight(w,.016);
+ vec3 copper=vec3(1.,.515,.195),ice=vec3(.6,.812,1.);
+ vec3 skyLight=.018*ice+.16*copper*s(-.6,.8,w.x);
+ skyLight+=ice*.77*pulse((w.x+.33*w.y+.56)*12.);
+ skyLight+=copper*.91*pulse((w.y-.23*w.x-.18)*20.);
+ float u=min(2.,(.004-q.y)/min(-.012,w.y));
+ vec3 h=q+w*u;
+ float line=dot(h.xz,radial)/pitch+.045*sin(h.z*23.);
+ float shift=.31*sin(1.14+line*TAU)*(1.-s(.21,.73,u));
+ float groove=w.x+.23*w.z+shift;
+ vec3 disc=.009*ice+ice*(.29*pulse((groove+.48)*8.)+.62*pulse((groove+.37)*20.));
+ disc+=copper*(.36*pulse((groove-.18)*11.)+.56*pulse((groove-.19)*23.));
+ return .74*mix(disc,skyLight,sky)+env*mix(.31,.72,sky);
 }
 vec3 ndDiamond(vec3 p,vec3 v,vec3 n){
- vec3 a=refract(-v,n,.416);
- vec3 color=.22*ndCards(reflect(-v,n),.01);
+ vec3 clean=n;
+ float facing=sat(dot(v,n));
+ vec3 k=crystalFrame(p);
+ vec2 xy=normalize(k.xz+vec2(.000001,0.));
+ float polish=vn(vec2(p.y*1236.,xy.y*8.+xy.x*5.))-.5;
+ float score=vn(vec2(p.y*187.,xy.x*162.+xy.y*184.))-.5;
+ float detail=1.-s(.00042,.004,px*zoom);
+ n=normalize(n+vec3(.011*score,.021*polish,-.014*score)*detail);
+ vec3 refl=reflect(-v,n);
+ vec3 F=fresnelSchlick(facing,vec3(.17,.174,.18));
+ vec3 c=closeLight(refl,.009)*F*.83;
+ vec3 a=refract(-v,clean,1./2.41);
+ vec3 throughput=(1.-F)*vec3(.82,.89,.94);
+ vec3 q=p;
  for(int j=0;j<3;j++){
-  vec3 k=ndInside(p,a);
-  vec3 b=refract(a,-k,2.40);
-  if(dot(b,b)>.1){
-   float air=smoothstep(-.62,-.09,b.y);
-   float roof=1.-smoothstep(.152,.174,p.y);
-   color+=ndCards(b,.12)*vec3(.79,.88,.98)*(.09+air*roof)*.88;
-   color+=vec3(.61,.125,.015)*pow(max(0.,b.y),4.)*roof;
-   color+=vec3(.88,1.,1.25)*exp(-pow(abs(b.z-.3*b.x+p.y*4.)*12.,2.))*roof;
-   return color;
-  }
-  a=reflect(a,k);
+   vec3 N;
+   float z=crystalHit(q,a,-1.,N);
+   if(z>1.)break;
+   q+=a*z;
+   float mu=sat(dot(N,a));
+   vec3 outRay=refract(a,-N,2.41);
+   float exitWeight=s(.9099,.935,mu)*(1.-s(.202,.245,q.y));
+   throughput*=exp(-z*vec3(3.9,3.25,2.93));
+   vec3 room=gemWorld(q,outRay);
+   c+=throughput*(.001+.94*exitWeight*room+.004*closeLight(N,.049));
+   throughput*=.72*(1.-exitWeight);
+   a=reflect(a,N);
  }
- return color+vec3(.075,.061,.034);
+ float seatShade=1.-s(.165,.236,p.y);
+ c+=vec3(.003,.007,.015)*(.32+.68*sat(n.z))+.01*throughput;
+ c*=.19+.81*seatShade;
+ c+=vec3(.76,.88,1.)*(.17*pulse((facing-.29)*8.)+.47*pulse((facing-.22)*38.));
+ c+=vec3(.96,.58,.31)*.43*pulse((refl.y+.72+.34*refl.x)*25.)*s(.0,.03,p.y);
+ c+=vec3(1.,.59,.33)*.21*pulse((p.y-.058)*48.)*pulse((refl.x+.63)*6.);
+ // Raking light on the extremely small contact radius.
+ c+=vec3(1.,.65,.33)*.24*pulse((p.y-.009)*120.)*pulse((refl.x+.56)*2.6);
+ c+=vec3(.63,.80,1.)*.42*pulse((p.y-.027)*68.)*pulse((refl.x-.48)*6.7);
+ c*=.67+.33*s(.0,.016,p.y);
+ return c*(1.+detail*(.105*polish+.071*score));
 }
+vec3 shaftShade(vec3 p,vec3 v,vec3 n,int id){
+ vec3 q=(p-seat)*shaftAxes;
+ vec3 r=reflect(-v,n);
+ float mu=sat(dot(n,v));
+ if(id==10){
+   vec3 resin=vec3(.018,.007,.003)+closeLight(r,.052)*fresnelSchlick(mu,vec3(.071));
+   return resin*(.35+.65*s(.05,.075,length(q.xz)));
+ }
+ float phi=q.x*107.+q.y*133.;
+ float grain=vn(vec2(phi*19.,q.z*13.))-.5;
+ float brushed=vn(vec2(phi*4.7,q.z*5.15))-.5;
+ float fade=1.-s(.001,.015,px*zoom);
+ vec3 wrinkle=shaftAxes*vec3(-q.y,q.x,0.);
+ n=normalize(n+(.33*grain+.32*brushed)*fade*wrinkle);
+ r=reflect(-v,n);
+ vec3 env=closeLight(r,.046);
+ vec3 metal=vec3(.35,.32,.294);
+ vec3 c=metal*(.040+.52*env)+.039*vec3(.78,.86,1.)*sat(n.y+.5);
+ c+=.078*vec3(.80,.39,.21)*s(.18,.74,r.y);
+ c+=.018*vec3(.9,.62,.35)*s(.07,.77,1.-mu);
+ c*=1.+(.15*grain+.13*brushed)*fade;
+ c*=.34+.66*s(.058,.127,length(q.xz)+.67*(q.y+.065));
+ return c*(1.-.78*s(3.6,4.95,-q.z));
+}
+
 vec3 ndShade(vec3 p,vec3 v,vec3 n,int id){
  float eta=.5,rough=.61,grain=ndGrain(floor(p*vec3(121.,182.,123.)))-.5;
  vec3 base=vec3(.036,.041,.049);
@@ -674,12 +804,12 @@ vec3 ndShade(vec3 p,vec3 v,vec3 n,int id){
  if(id==3){base=vec3(.051,.055,.060);eta=.63;rough=.56;}
  if(id==4){base=vec3(.492,.017,.004);eta=.05;rough=.195;}
  if(id==5){base=vec3(.94,.49,.17);eta=.91;rough=.29;}
- if(id==6){base=vec3(.76,.668,.52);eta=.98;rough=.23;}
  if(id==7){base=vec3(.009,.01,.012);eta=.14;rough=.42;}
  if(id==9){base=vec3(.67,.66,.61);eta=.91;rough=.35;}
  float f=max(0.,dot(n,v));
  vec3 r=reflect(-v,n);
  if(id==8)return ndDiamond(p,v,n);
+ if(id==6||id==10)return shaftShade(p,v,n,id);
  vec3 key=normalize(vec3(-.53,.66,.56));
  float mainL=max(0.,dot(n,key)),rim=max(0.,dot(n,normalize(vec3(.65,.31,-.7))));
  vec3 illum=vec3(.19,.209,.24)+vec3(.94,.87,.77)*mainL+vec3(1.,.56,.32)*rim;
@@ -712,24 +842,16 @@ vec3 ndShade(vec3 p,vec3 v,vec3 n,int id){
   }
   c+=vec3(.163,.022,.004)*pow(max(0.,1.-f),2.);
  }
- if(id==6||id==9||id==5){
+ if(id==9||id==5){
   float z=dot(p-vec3(0.,.39,0.),vec3(0.,.374607,-.927184));
   float lathe=ndGrain(vec3(floor(z*235.),21.,32.));
   c*=.92+.13*lathe;
-  if(id==6){
-   c*=.37+.63*smoothstep(.1,.98,4.86-z);
-   c*=.49+.51*smoothstep(0.,.15,abs(z-.25));
-   c*=1.-.32*exp(-225.*abs(z-.66));
-   c+=vec3(.32,.017,.003)*smoothstep(.02,.6,r.y)*.78;
-  }
   if(id==9){
    c*=1.-.63*exp(-310.*abs(z+.089));
    c*=1.-.63*exp(-260.*abs(z-.23));
   }
  }
  if(id==7){
-  float rad=length(p.xy-vec2(0.,.32));
-  c+=vec3(.22,.17,.12)*exp(-540.*abs(rad-.108))*smoothstep(.12,.16,p.z);
   if(p.z>3.91&&abs(dot(vec2(abs(p.x)-2.53,p.y-9.98),vec2(.84,.54)))<.054)c*=.08;
  }
  c*=.68+.32*smoothstep(0.,2.2,abs(p.y-15.));
@@ -745,22 +867,13 @@ void needle(vec3 ro,vec3 rd,inout float dist,inout vec3 rgb){
  ndHit h=ndHit(dist,0,vec3(0.));
  vec2 micro=ndBounds(o-vec3(0.,2.,-3.4),v,vec3(1.2,2.01,4.));
  if(micro.y>max(0.,micro.x)){
-  mat3 vertical=mat3(1.,0.,0., 0.,0.,-1., 0.,1.,0.);
-  mat3 tilt=mat3(1.,0.,0.,0.,.927184,.374607,0.,-.374607,.927184);
-  vec3 nose=vec3(0.,.39,0.);
-  // Machined brass ring, tapered ferrule, cantilever and polished end.
-  ndBar(o,v,nose-tilt[2]*3.42,tilt,.157,3.605,6,h);
-  ndBar(o,v,nose-tilt[2]*.105,tilt,.177,.24,9,h);
-  ndBar(o,v,nose+tilt[2]*.166,tilt,.132,.022,7,h);
-  ndBar(o,v,nose+tilt[2]*.189,tilt,.09,.003,2,h);
-  ndBar(o,v,nose-tilt[2]*.384,tilt,.166,.028,5,h);
-  ndBar(o,v,nose-tilt[2]*5.8,tilt,.24,1.1,5,h);
-  ndBar(o,v,nose-tilt[2]*6.19,tilt,.409,.804,7,h);
-  ndBar(o,v,nose-tilt[2]*6.74,tilt,.644,.907,9,h);
-  ndBar(o,v,nose-tilt[2]*6.93,tilt,.708,.78,2,h);
-  ndBar(o,v,nose-tilt[2]*6.08,tilt,.66,.036,5,h);
-  ndBar(o,v,vec3(0.,.226,0.),vertical,.092,.054,7,h);
-  ndGem(o,v,h);
+  cantilever(o,v,h);
+  ndBar(o,v,seat-shaftAxes[2]*5.8,shaftAxes,.213,1.1,5,h);
+  ndBar(o,v,seat-shaftAxes[2]*6.19,shaftAxes,.409,.804,7,h);
+  ndBar(o,v,seat-shaftAxes[2]*6.74,shaftAxes,.644,.907,9,h);
+  ndBar(o,v,seat-shaftAxes[2]*6.93,shaftAxes,.708,.78,2,h);
+  ndBar(o,v,seat-shaftAxes[2]*6.08,shaftAxes,.66,.036,5,h);
+
  }
  vec2 large=ndBounds(o-vec3(0.,8.95,-6.5),v,vec3(6.01,6.06,10.51));
  if(large.y>max(0.,large.x)&&large.x<h.depth){
@@ -1169,16 +1282,21 @@ vec3 film(vec3 ro,vec3 rd,vec3 localPos,vec2 aperture){
    }
   }
   base=mix(base,bg,s(784.,1675.,farZ));
-  if(relief)c=mix(c,base,footprint);
+  if(relief){
+    c=mix(c,base,footprint);
+    // Decrease the occluding relief with the same filter as its color.
+    if(rd.y<0.&&abs(planeZ-farZ)<.008&&farZ<500.)z=mix(z,farZ,footprint);
+  }
   else{z=farZ;c=base;}
  }
- // Visibility of the stylus is determined by ray depth from the first frame.
+ // Ray depth resolves the diamond as the camera rises over the ridge.
  float dist=z;
  vec3 stylus=vec3(0.);
 #if STUDY
  ro.y-=lift*119.;
 #endif
- needle(ro,rd,dist,stylus);
+ // Cull at the far bend to prevent a subpixel glint at the edge.
+ if(t>=0.)needle(ro,rd,dist,stylus);
  if(t>7.2)tonearm(ro,rd,dist,stylus);
  if(dist<z){
   if(dist>45.&&t<14.)stylus=mix(bg,stylus,s(10.97,14.,t));

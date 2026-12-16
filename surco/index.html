@@ -36,7 +36,7 @@ const gl = canvas.getContext('webgl2', {
 });
 
 async function loadShader() {
-  const response = await fetch('./surco.glsl?v=4');
+  const response = await fetch('./surco.glsl?v=5');
   if (!response.ok) throw Error('GLSL ' + response.status);
   return response.text();
 }
