@@ -1,6 +1,6 @@
 // SURCO. A spiral, seen from inside. Coordinates on the deck in mm.
 // Shadertoy Image pass. No channels. One camera and one continuous timeline.
-// @render time=19.0
+// @render time=29.6
 // STUDY 1 plays the breakdown from screen coordinates to the full assembly.
 #ifndef STUDY
 #define STUDY 0
@@ -17,7 +17,7 @@ const float PIv=3.14159265359, TAU=6.28318530718;
 const vec3 tip=vec3(107.,0.,33.);
 const float pitch=.132;
 const vec3 tungsten=vec3(1.,.535,.218), skyBlue=vec3(.34,.62,1.);
-float t,px,spin,zoom,stone;
+float t,px,spin,zoom;
 vec2 tangent,radial;
 float sat(float x){return clamp(x,0.,1.);}
 float sq(float x){return x*x;}
@@ -49,153 +49,108 @@ float lineD(vec2 p,vec2 a,vec2 b){
  return length(p-a-e*sat(dot(p-a,e)/dot(e,e)));
 }
 
-// Unroll the arc only in the macro view. Neighbouring cuts carry a
-// small phase shift. The trough under the diamond is fixed at (0,0,0).
+// The foreground is the vinyl itself. Work in groove pitches close to
+// the stylus to keep sub-millimetre intersections numerically stable.
 float wave(float z){
- return (.025+.184*stone)*sin(z*1.46)+(.008+.046*stone)*sin(z*3.51)+(.002+.012*stone)*sin(z*8.1);
+ return (.026+.23*s(2.,5.2,z))*sin(z*1.063)+(.008+.028*s(3.,6.,z))*sin(z*2.39)+.004*sin(z*4.93);
 }
 float groundH(vec2 q){
- float z=q.y;
- float u=q.x+.000589*z*z-wave(z);
- float k=floor(u+.5);
- float flank=abs(u-k);
- float cut=sqrt(sq(flank)+.0002)-.014;
- float h=min(cut,.318)-.013*pulse((cut-.323)*29.);
- if(stone>.0001){
-  float wall=mix(s(.012,.49,flank),s(.045,.365,flank),.49);
-  float crack=vn(vec2(q.x*7.+2.,z*3.3))-.5;
-  float h1=.50+.62*vn(vec2((floor(u)+.5)*3.1+q.x*1.3,z*1.4))+.24*crack;
-  h1+=.058*(vn(q*vec2(17.,11.))-.5);
-  h=mix(h,h1*wall,stone);
- }
+ float u=q.x+.000589*q.y*q.y-wave(q.y)*exp(-.07*q.x*q.x);
+ float f=abs(fract(u+.5)-.5);
+ float side=sqrt(f*f+.00028)-.01673;
+ float lip=.485-.052*pulse(9.*(f-.50));
+ float section=.5*(side+lip-sqrt(sq(side-lip)+.00068));
+ float height=1.50*section;
+ float wear=.034*vn(vec2(8.7*q.x,2.26*q.y))+.015*vn(q*vec2(19.,14.));
+ height+=s(.06,.36,side)*(wear-.021+.17*(vn(q*vec2(4.7,3.31))-.35)*s(2.6,6.,q.y));
 #if STUDY
- h*=.02+.98*s(4.23,5.56,elapsed);
+ height*=.015+.985*s(4.17,5.55,elapsed);
 #endif
- return h;
+ return height;
 }
-vec3 hazeMicro(vec3 d){
- vec3 sun=normalize(vec3(.065,.16,-1.));
- float w=length(d-sun);
- float v=sat(.08+d.y*1.35);
- vec3 c=mix(vec3(.9,.426,.18),vec3(.088,.178,.28),s(.0,.99,v));
- c+=vec3(1.,.67,.24)*(.35*pulse(3.7*w)+2.*pulse(14.*w)+9.*(1.-s(.022,.024,w)));
- float threads=ridged(d.xz*vec2(3.,19.)+d.y*vec2(1.,11.));
- c*=.85+.21*threads;
-#if STUDY
- c=mix(vec3(.008,.017,.041),c,s(5.53,6.92,elapsed));
-#endif
- return c;
-}
-vec3 rockSkin(vec3 p,vec3 d,vec3 n,float depth){
- vec2 uv=vec2(p.z+.29*p.x,p.y);
- float b=vn(uv*vec2(1.4,2.));
- float c=ridged(uv*vec2(7.,13.)+b*.47);
- float layer=uv.y+.055*uv.x+b*.12+.035*c;
- float f=ridged(vec2(uv.x*9.,layer*72.));
- float strata=vn(vec2(uv.x*1.6,layer*49.));
- float split=abs(fract(layer*18.+.08*sin(p.z*12.))-.5);
- float seam=1.-s(.008,.063,split);
- float g=vn(uv*vec2(128.,96.));
- vec3 nn=normalize(n+vec3(.27*c-.1,(strata-.5)*.36+(f-.5)*.51,(g-.5)*.18+(c-.5)*.46));
- vec3 key=normalize(vec3(.44,.68,-.83));
- float l=sat(dot(key,nn));
- float oc=s(.015,.94,p.y);
- float back=sat(dot(nn,-d));
- float scatter=.17+.83*oc;
- vec3 slate=mix(vec3(.013,.019,.030),vec3(.094,.098,.109),b);
- slate*=.37+.84*c+.37*f+.41*strata+.26*g;
- slate*=1.-.68*seam;
- float sunlit=l*s(.25,.94,p.y+nn.y*.13+.17*c+.16*vn(uv*6.));
- vec3 col=slate*(skyBlue*(.18+.93*sat(nn.y))*(.25+.75*scatter)+tungsten*sunlit*4.);
+// Reflection of the same two strip lights seen on the rest of the disc.
+vec3 grooveSkin(vec3 p,vec3 d,vec3 n,float dist){
+ float q=p.y+.018*sin(p.z*3.6)+.007*vn(p.xz*9.);
+ vec2 uv=vec2(p.z+.23*p.x,q);
+ float under=vn(uv*vec2(6.8,13.));
+ float cut=vn(uv*vec2(.3,71.)+.12*under);
+ float fibre=vn(uv*vec2(8.,194.)+.5*under);
+ float pits=vn(p.xz*vec2(73.,104.));
+ float carve=.23*(cut-.52)+.154*(under-.48)+.09*(fibre-.5);
+ vec3 nn=normalize(n+vec3(.36*carve,carve,.063*(pits-.48)));
  vec3 r=reflect(d,nn);
- col+=vec3(.14,.24,.35)*sq(1.-back)*(.12+.39*sat(r.y))*scatter;
- col+=tungsten*(.38+1.25*sunlit)*pow(sat(dot(r,key)),17.);
- float river=1.-s(.003,.015,p.y);
- float crag=vn(uv*vec2(204.,278.)+3.*f);
- float stress=ridged(uv*vec2(45.,165.)+vec2(c,7.*b+4.*f));
- col*=.53+.29*crag+.46*stress+.18*vn(uv*vec2(1150.,1520.));
- float weathering=pulse((stress-.35)*27.);
- col+=skyBlue*.018*weathering*(.12+oc);
- col=mix(col,(vec3(.034,.064,.105)+tungsten*1.25*pulse(6.*r.x))*(.38+g*.58),river);
- return col;
-}
-vec3 grooveSkin(vec3 p,vec3 d,vec3 n){
- vec3 r=reflect(d,n);
- float along=abs(dot(d,n));
- float f=.038+.54*pow(sat(1.-along),4.);
- float scratch=vn(vec2(p.x*113.,p.z*1.45));
- float sparkle=.68+.45*scratch+.14*vn(p.xz*69.);
- float slope=sat(n.y);
- float a=pulse((r.y-.38)*7.);
- float b=pulse((r.x+.78)*5.);
- float rim=exp(-68.*abs(p.y-.323));
- vec3 col=vec3(.003,.0037,.005)+f*.41*(vec3(.092,.15,.22)+skyBlue*(.17+.53*b)+tungsten*(a*2.42+rim*1.3));
- col+=.068*skyBlue*pow(slope,42.)+tungsten*rim*.153;
- col*=.38+.62*s(.2,2.8,length(p.xz));
- col*=.74+.26*pulse(2.9*(n.x+.7));
- col*=sparkle*(.26+.74*s(.0,.32,p.y));
- return col;
-}
-vec3 micro(vec3 o,vec3 d,out float z){
- float top=.39+1.46*stone;
- float depth=0.;
- if(o.y>top){
-  if(d.y>=-.002){z=1.e4;return hazeMicro(d);}
-  depth=(top-o.y)/d.y;
- }
- float endD=depth+mix(7.8,10.,stone);
- float slope=.93/max(.87,-d.y+(1.05+4.4*stone)*(abs(d.x)+(.13+.6*stone)*abs(d.z)));
- vec3 p=o;
- float a=depth;
- for(int i=0;i<118;i++){
-   p=o+d*depth;
-   float diff=p.y-groundH(p.xz);
-   if(diff<.00037+.13*px*depth){
-    if(diff<0.){
-     float b=depth;
-     for(int j=0;j<6;j++){
-      float u=.5*(b+a);
-      vec3 pt=o+d*u;
-      if(pt.y<groundH(pt.xz))b=u;else a=u;
-     }
-     depth=.5*(b+a);
-     p=o+d*depth;
-    }
-    break;
-   }
-   a=depth;
-   depth+=max(.006+.026*stone+min(.042,depth*.011),diff*slope);
-   if(depth>endD||p.y>top+.004&&d.y>=0.){depth=1.e4;break;}
- }
- z=depth;
- vec3 atm=hazeMicro(d);
- if(depth>1000.)return atm;
- if(p.y-groundH(p.xz)>.014+.6*depth*px){z=1.e4;return atm;}
- float eps=max(.0015,min(.024,px*depth*.52));
- vec2 e=vec2(eps,0.);
- vec3 n=normalize(vec3(groundH(p.xz-e)-groundH(p.xz+e),2.*eps,groundH(p.xz-e.yx)-groundH(p.xz+e.yx)));
- vec3 col=vec3(0.);
- if(stone>.001)col=rockSkin(p,d,n,depth);
- if(stone<.999)col=mix(grooveSkin(p,d,n),col,stone);
- vec3 fog=mix(vec3(.073,.114,.171),min(atm,vec3(1.25,.612,.273)),.11+.72*pulse((d.x-.09)*4.4));
- float extinction=stone*(1.-exp(-.057*depth-.021*depth*depth));
- col=mix(col,fog,extinction);
+ float grazing=pow(1.-sat(-dot(d,nn)),4.);
+ float oc=.33+.67*s(.001,.54,p.y);
+ vec3 upper=vec3(.51,.694,1.);
+ vec3 copper=vec3(1.,.525,.23);
+ float a=dot(r,normalize(vec3(-.82,.69,-.31)));
+ float b=dot(r,normalize(vec3(.68,.77,-.39)));
+ float edge=s(.43,.673,p.y);
+ float gloss=.52+.48*under;
+ vec3 coat=.045*upper+.047*copper*s(-.8,.8,r.x);
+ coat+=copper*(.14*pulse((r.x-.14)*4.9)+.98*pulse((r.x-.26)*15.))*s(-.27,.78,r.y);
+ coat+=upper*(.27*pulse((r.x+.54)*6.8)+1.18*pulse((r.x+.52)*31.));
+ coat+=copper*(.36*pulse((r.y-.46-.4*r.x)*6.)+.53*pulse((r.y-.46-.4*r.x)*31.));
+ coat+=vec3(.96,.876,.69)*(.83*pow(sat(a),25.)+.63*pow(sat(b),11.));
+ vec3 col=vec3(.004,.005,.007)+coat*(.09+.46*grazing)*gloss;
+ col+=edge*(.032*upper+.069*copper*pulse((r.y-.41)*8.));
+ col+=.017*upper*fibre*cut+.013*copper*under;
+ col*=oc*(.672+.35*cut+.22*fibre+.14*pits);
+ // A narrow, smooth highlight at the bottom follows the engraved line.
+ float floorLight=1.-s(.001,.011,p.y);
+ col=mix(col,vec3(.009,.013,.021)+.218*copper*pulse((r.x-.08)*5.)+.037*upper*cut,floorLight);
+ float contact=length(p.xz);
+ col*=.16+.84*s(.03,.79,contact);
 #if STUDY
- if(elapsed<7.21){
-  // Isolines mark actual height. Longitudinal lines are equally spaced in z.
-  float a=abs(fract(p.y*16.+.5)-.5);
-  float b=abs(fract(p.z*6.+.5)-.5);
+ if(elapsed<7.50){
+  float a=abs(fract(p.y*14.+.5)-.5);
+  float b=abs(fract(p.z*5.+.5)-.5);
   float c=abs(fract(p.x*7.+.5)-.5);
-  float mask=exp(-.38*depth);
-  float w=.041+.013*depth;
+  float mask=exp(-.29*dist);
+  float w=.041+.013*dist;
   float line=(1.-s(.015,w,min(b,c)))+1.57*(1.-s(.013,w,a))*s(.05,.17,p.y);
-  vec3 ink=vec3(.01,.024,.059);
-  vec3 mesh=ink+vec3(.19,.82,1.)*mask*(line+.09*n.y);
-  vec3 body=mix(mesh,normalMap(n),s(5.16,5.96,elapsed));
-  col=mix(body,col,s(6.12,7.14,elapsed));
+  vec3 mesh=vec3(.01,.024,.059)+vec3(.19,.82,1.)*mask*(line+.09*n.y);
+  vec3 body=mix(mesh,normalMap(n),s(5.25,6.,elapsed));
+  col=mix(body,col,s(6.12,7.5,elapsed));
  }
 #endif
  return col;
+}
+bool traceCut(vec3 o,vec3 d,float limit,out float z,out vec3 n){
+ const float top=.815;
+ z=0.;
+ if(o.y>top){
+   if(d.y>=-.0001)return false;
+   z=(top-o.y)/d.y;
+ }
+ float endD=min(limit,z+14.);
+ if(z>=endD)return false;
+ float slope=.88/max(.78,-d.y+1.81*(abs(d.x)+.449*abs(d.z)));
+ float old=z;
+ for(int i=0;i<91;i++){
+  vec3 p=o+d*z;
+  float h=p.y-groundH(p.xz);
+  if(h<.00020+.085*px*z){
+   float hi=z;
+   if(h<0.){
+    for(int j=0;j<6;j++){
+     float mid=.5*(hi+old);
+     vec3 q=o+d*mid;
+     if(q.y<groundH(q.xz))hi=mid;else old=mid;
+    }
+    z=.5*(old+hi);
+    p=o+d*z;
+   }
+   float eps=clamp(.48*px*z,.0017,.026);
+   vec2 e=vec2(eps,0.);
+   n=normalize(vec3(groundH(p.xz-e)-groundH(p.xz+e),2.*eps,groundH(p.xz-e.yx)-groundH(p.xz+e.yx)));
+   return true;
+  }
+  old=z;
+  z+=max(.012+.006*z,h*slope);
+  if(z>endD||(p.y>top+.001&&d.y>=0.))break;
+ }
+ return false;
 }
 
 // A low-pass integral of a square wave keeps the groove train stable as
@@ -271,7 +226,7 @@ vec3 record(vec2 p,vec3 d,float dist){
  }
  float zt=dot(p-tip.xz,tangent)/pitch;
  float cuts=(r-length(tip.xz))/pitch;
- cuts-=wave(zt)*(1.-s(6.8,10.87,t));
+ cuts-=wave(zt)*exp(-.07*cuts*cuts)*(1.-s(9.5,30.,abs(zt)))*(1.-s(9.,16.,t));
  float groove=cuts+(atan(p.y,p.x+.000001)-spin-.2992)/TAU;
  float width=dx/pitch;
  float thin=1.-s(.09,.77,width);
@@ -332,8 +287,8 @@ vec3 record(vec2 p,vec3 d,float dist){
    col+=fall*thin*vec3(.014,.023,.036)*pulse((valley-.80)*8.);
  }
 #if STUDY
- if(elapsed>12.45&&elapsed<17.22){
-   float width=s(12.45,13.71,elapsed)*(1.-s(15.39,17.22,elapsed));
+ if(elapsed>14.4&&elapsed<19.14){
+   float width=s(14.4,15.73,elapsed)*(1.-s(17.44,19.14,elapsed));
    float rings=abs(fract(.217*r+.5)-.5);
    float az=abs(fract(atan(p.y,p.x)*32./TAU+.5)-.5);
    vec3 diagram=vec3(.004,.019,.036)+vec3(.26,.76,1.)*
@@ -829,8 +784,8 @@ void needle(vec3 ro,vec3 rd,inout float dist,inout vec3 rgb){
  dist=h.depth;
  rgb=ndShade(o+rd*h.depth,-rd,h.normal,h.kind);
 #if STUDY
- float profile=s(8.77,9.58,elapsed)*(1.-s(11.23,12.68,elapsed));
- float sweep=s(10.32,11.53,elapsed);
+ float profile=(s(3.3,5.,elapsed)*(1.-s(6.12,7.5,elapsed))+s(9.33,10.4,elapsed))*(1.-s(12.71,14.47,elapsed));
+ float sweep=s(11.26,12.89,elapsed);
  vec3 unlit=normalMap(h.normal);
  vec3 clay=vec3(.66,.72,.79)*(.09+.91*sat(dot(h.normal,normalize(vec3(-.63,.8,.43)))));
  rgb=mix(rgb,mix(unlit,clay,sweep),profile);
@@ -1095,40 +1050,40 @@ float easeRamp(float x,float r){float a=clamp(x+r,0.,2.*r);return max(x-r,0.)+a*
 void camera(vec2 fc,vec2 pupil,out vec3 ro,out vec3 rd,out vec3 localPos){
  float ratio=iResolution.x/iResolution.y;
  float mobile=1.-s(.68,1.48,ratio);
- float z=3.28+1.41*easeRamp(5.95-t,1.1);
- float roll=.048*sin(2.51*z)*(1.-s(3.5,7.,t))-.043*sin(.8*t)*s(5.,8.,t);
- localPos=vec3(wave(z)-.000589*z*z,.27+.048*sin(2.25*z)+.49*s(3.63,6.38,t),z);
- vec3 aim=vec3(wave(z-1.26)-.000589*sq(z-1.26),localPos.y+.119,z-1.26);
- float k=s(4.38,6.6,t);
- float a=-.3-.83*s(5.6,10.3,t)+1.27*s(10.,17.8,t)-.67*s(16.2,24.8,t);
- float b=.177+.27*s(4.2,6.,t)-.37*s(6.13,8.99,t)+.176*s(9.,13.,t)
-         +.62*s(13.89,19.27,t)+.152*s(19.,24.8,t);
- zoom=.443*exp(.769*(easeRamp(t-6.63,.64)-easeRamp(t-15.69,1.42)));
- zoom*=1.+.14*s(15.4,20.9,t)+.136*s(18.,23.7,t);
- zoom*=1.+.068*mobile*s(13.,18.,t);
- float aimY=.13*s(5.,7.33,t)+.17*zoom*(1.-s(11.1,14.43,t))*s(7.8,11.,t)+6.2*s(11.18,13.7,t);
- vec3 goal=tip+vec3(0.,aimY,-min(4.,.097*zoom));
- goal=mix(goal,vec3(24.,-7.,5.),s(13.,16.68,t));
- goal+=vec3(-4.,-12.,28.)*s(14.8,17.,t);
+ float sec=t*2.;
+ // Track the bottom of the cut without copying its microscopic vibration.
+ float z=3.28+.408*easeRamp(11.2-sec,2.05);
+ float track=.251*sin(z*1.063)+.016*sin(z*2.39);
+ localPos=vec3(track-.000589*z*z,.341+.014*sin(z*.94)+.10*s(4.,11.,sec),z);
+ vec3 tangentView=vec3(-.19*cos((z-.86)*1.063),-.473+.501*s(1.6,9.6,sec),-1.);
+ float k=s(5.,13.,sec);
+ float a=-.345-.61*s(9.,24.,sec)+.625*s(23.,45.,sec);
+ float b=.30-.17*s(12.6,20.,sec)+.14*s(20.,30.,sec)+.55*s(30.,47.,sec);
+ // Constant fractional speed through the middle; ease in and out in log space.
+ zoom=.481*exp(.2708*(easeRamp(sec-12.3,3.2)-easeRamp(sec-38.65,4.15)));
+ zoom*=1.+.082*mobile*s(29.,41.,sec);
+ float aimY=.111+.161*zoom*s(16.,23.,sec)*(1.-s(25.,30.9,sec))+6.8*s(23.5,30.5,sec);
+ vec3 goal=tip+vec3(0.,aimY,-min(4.,.059*zoom));
+ goal=mix(goal,vec3(20.,-19.,33.),s(29.,40.5,sec));
 #if STUDY
- b-=lift*.445;
- zoom*=1.+lift*.25;
+ b-=lift*.366;
+ zoom*=1.+lift*.20;
  goal.y+=lift*26.;
 #endif
- vec3 pos=goal+zoom*vec3(sin(a)*cos(b),sin(b),cos(a)*cos(b));
- vec3 f=normalize(mix(fromLocal(aim-localPos),goal-pos,k));
+ vec3 back=vec3(sin(a)*cos(b),sin(b),cos(a)*cos(b));
+ vec3 pos=goal+zoom*back;
+ vec3 f=normalize(mix(fromLocal(tangentView),-back,k));
  localPos=mix(localPos,toLocal(pos-tip)/pitch,k);
  ro=tip+pitch*fromLocal(localPos);
  vec3 right=normalize(cross(f,vec3(0,1,0))),up=cross(right,f);
- float focal=.938+.31*s(4.,9.,t)-.15*s(11.,16.,t);
- float focus=focal*min(iResolution.y,iResolution.x*mix(.96,.916,s(12.,17.,t)));
+ float focus=1.099*min(iResolution.y,iResolution.x*.932);
  px=1./focus;
- vec2 offset=turn(roll)*((fc-.5*iResolution.xy)*px);
+ vec2 offset=(fc-.5*iResolution.xy)*px;
  rd=normalize(f+right*offset.x+up*offset.y);
 #if CINEMA
- // Thin-lens sampling. Follow the contact point, then rack focus to the shell.
- float lensSize=.0105*s(5.3,7.7,t)*(1.-s(10.6,14.4,t))+.0016*s(11.2,14.1,t);
- float focalPlane=mix(dot(tip-ro,f),zoom,s(10.,13.,t));
+ float lensSize=.00235*(1.-s(22.,31.,sec))+.00087*s(24.,30.,sec);
+ float focalPlane=mix(.117,dot(tip-ro,f),s(3.5,11.,sec));
+ focalPlane=mix(focalPlane,zoom,s(20.,28.,sec));
  vec3 pinhole=rd*(max(.02,focalPlane)/dot(f,rd));
  vec3 delta=lensSize*zoom*(pupil.x*right+pupil.y*up);
  ro+=delta;
@@ -1136,6 +1091,7 @@ void camera(vec2 fc,vec2 pupil,out vec3 ro,out vec3 rd,out vec3 localPos){
  rd=normalize(pinhole-delta);
 #endif
 }
+
 vec3 studioBG(vec3 rd){
  float a=dot(rd.xz,vec2(.88,.42));
  vec3 c=mix(vec3(.013,.021,.039),vec3(.038,.022,.016),s(-.44,.26,a));
@@ -1156,15 +1112,27 @@ vec3 studioBG(vec3 rd){
 }
 vec3 film(vec3 ro,vec3 rd,vec3 localPos,vec2 aperture){
  vec3 d=toLocal(rd);
- float z=1.e4;
- vec3 c=vec3(0.);
- if(t<9.41){
-  c=micro(localPos,d,z);
-  z*=pitch;
+ vec3 bg=studioBG(rd);
+ float z=10000.;
+ vec3 c=bg;
+#if STUDY
+ if(elapsed>=3.24&&elapsed<7.5)bg=mix(vec3(.008,.017,.041),bg,s(5.65,7.5,elapsed));
+ c=bg;
+#endif
+ float closeZ=0.;
+ vec3 normal=vec3(0.,1.,0.);
+ bool relief=false;
+ float footprint=0.;
+ if(zoom<14.2){
+  relief=traceCut(localPos,d,112.,closeZ,normal);
+  if(relief){
+   z=closeZ*pitch;
+   footprint=s(4.8,22.,closeZ);
+   c=grooveSkin(localPos+closeZ*d,d,normal,closeZ);
+  }
  }
- if(t>5.1){
+ if(!relief||footprint>0.){
   float farZ=10000.;
-  vec3 bg=studioBG(rd);
   vec3 base=bg;
   platter(ro,rd,farZ,base);
 #if STUDY
@@ -1173,13 +1141,11 @@ vec3 film(vec3 ro,vec3 rd,vec3 localPos,vec2 aperture){
 #else
   deck(ro,rd,farZ,base);
 #endif
-  if(farZ>ro.y*1.4+28.&&t>10.&&t<13.8){
-   float floorAmt=s(10.,12.78,t);
-   if((ro+rd*farZ).y< -10.)base=mix(bg,base,floorAmt);
+  if(farZ>ro.y*1.4+28.&&t<15.){
+    if((ro+rd*farZ).y< -10.)base=mix(bg,base,s(10.,14.,t));
   }
   float planeZ=-ro.y/min(rd.y,-.0000001);
-  if(rd.y<0.&&abs(planeZ-farZ)<.008&&farZ<500.&&t>6.){
-   // Cast a second ray through the contact point into the pickup.
+  if(rd.y<0.&&abs(planeZ-farZ)<.008&&farZ<500.&&zoom>.95){
    vec3 hit=ro+rd*farZ;
    if(length(hit.xz-tip.xz)<45.){
     vec3 image=vec3(0.);
@@ -1194,51 +1160,46 @@ vec3 film(vec3 ro,vec3 rd,vec3 localPos,vec2 aperture){
     needle(hit+vec3(0.,.00003,0.),ray,refl,image);
     if(refl<88.){
      float amp=(.049+.15*pow(sat(1.+rd.y),3.))*(1.-s(0.,34.,refl));
-     base=mix(base,min(image,vec3(.52)),amp);
+     base=mix(base,min(image,vec3(.52)),amp*s(.95,2.7,zoom));
     }
    }
   }
   base=mix(base,bg,s(784.,1675.,farZ));
-  float reveal=s(7.9,9.36,t);
-  float cutoff=s(5.12,6.88,t)*s(4.,14.,z/pitch);
-  float a=max(reveal,cutoff);
-  if(t>9.4)a=1.;
-  c=mix(c,base,a);
-  if(a>.8)z=farZ;
+  if(relief)c=mix(c,base,footprint);
+  else{z=farZ;c=base;}
  }
- if(t>4.2){
-  float dist=z;
-  vec3 stylus=vec3(0.);
+ // Visibility of the stylus is determined by ray depth from the first frame.
+ float dist=z;
+ vec3 stylus=vec3(0.);
 #if STUDY
  ro.y-=lift*119.;
 #endif
-  needle(ro,rd,dist,stylus);
-  if(t>7.2)tonearm(ro,rd,dist,stylus);
-  if(dist>45.&&t<13.)stylus=mix(c,stylus,s(10.97,13.,t));
-  if(dist<z){
-   float fog=(1.-s(4.48,5.91,t));
-   vec3 entry=stylus*(1.-fog)+vec3(1.17,.683,.31)*fog;
-   c=mix(c,entry,s(4.41,5.36,t));
-  }
+ needle(ro,rd,dist,stylus);
+ if(t>7.2)tonearm(ro,rd,dist,stylus);
+ if(dist<z){
+  if(dist>45.&&t<14.)stylus=mix(bg,stylus,s(10.97,14.,t));
+  c=stylus;
+  z=dist;
  }
- // Momentary glint at the transition from landscape to diamond.
- float flare=pulse((t-5.45)*2.72);
- c+=vec3(1.,.562,.218)*flare*(.036*pulse(length(d.xy-vec2(.05,.11))*2.8)+
-     .105*pulse((d.y-.126)*153.)*pulse(d.x*3.1));
+ // Near-field scatter, including the same reflected light on every solid.
+ float air=(1.-s(.53,5.70,zoom))*s(.32,2.55,z);
+ vec3 scatter=mix(vec3(.020,.035,.069),vec3(.098,.048,.023),s(-.31,.57,rd.x));
+ c=mix(c,scatter,air*(.61-.46*s(7.,40.,z)));
  return c;
 }
+
 void mainImage(out vec4 fragColor,in vec2 fragCoord){
- t=mod(iTime,24.);
+ t=.5*mod(iTime,48.);
 #if STUDY
  elapsed=t;
- t=elapsed<3.24?12.67+1.38*elapsed:24.*max(0.,elapsed-3.5)/20.5;
- lift=s(17.,18.96,elapsed)*(1.-s(19.94,22.35,elapsed));
+ t=elapsed<3.24?14.87+1.05*elapsed:24.*max(0.,elapsed-3.5)/20.5;
+ lift=s(19.1,20.89,elapsed)*(1.-s(21.88,23.57,elapsed));
 #endif
  radial=normalize(tip.xz); tangent=vec2(-radial.y,radial.x);
- stone=1.-s(3.44,6.75,t);
+
  vec3 rgb=vec3(0.);
 #if CINEMA
- int samples=t<5.8?2:(t<7.95?6:(t<13.8?8:4));
+ int samples=t<3.5?3:(t<10.6?4:2);
 #else
  int samples=1;
 #endif
@@ -1256,7 +1217,7 @@ void mainImage(out vec4 fragColor,in vec2 fragCoord){
   // Exposure is shorter than the frame interval to retain the print detail.
   tau+=(u-.5)*.009;
 #endif
-  spin=TAU*(.54855556*easeRamp(tau-14.35,2.1)+.007*easeRamp(tau-7.36,.98));
+  spin=TAU*(.298*easeRamp(tau-16.47,3.17)+.006*easeRamp(tau-10.1,2.13));
   vec3 ro,rd,origin;
   camera(fragCoord+sub,pupil,ro,rd,origin);
   rgb+=film(ro,rd,origin,pupil);
@@ -1268,7 +1229,7 @@ void mainImage(out vec4 fragColor,in vec2 fragCoord){
  rgb=clamp((rgb*(2.51*rgb+.03))/(rgb*(2.43*rgb+.59)+.14),0.,1.);
  rgb=pow(rgb,vec3(.454545));
  rgb=mix(rgb,vec3(dot(rgb,vec3(.235,.674,.091))),.118);
- float grain=fract(52.982*fract(dot(fragCoord+floor(t*24.)*4.1,vec2(.06711056,.00583715))));
+ float grain=fract(52.982*fract(dot(fragCoord+floor(t*60.)*4.1,vec2(.06711056,.00583715))));
  rgb+=.022*(grain-.5);
 #if STUDY
  if(elapsed<4.76){
