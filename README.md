@@ -14,6 +14,7 @@ Cada carpeta contiene una demo, su punto de entrada en `index.html` y una guía 
 
 | Demo | Exploración | Código |
 | --- | --- | --- |
+| [Lácar](https://franpiaggio.github.io/visualizador/demos/lacar/) | Atardecer en San Martín de los Andes. Desde el mirador, el reflejo del sol se deshace en la estela de una lancha. | [`lacar/`](lacar/) |
 | [Surco](https://franpiaggio.github.io/visualizador/demos/surco/) | El cañón por el que vuela la cámara resulta ser el surco de un vinilo. | [`surco/`](surco/) |
 | [Dune](https://franpiaggio.github.io/visualizador/demos/dune/) | ¿Qué hace que una nave parezca enorme en medio del espacio vacío? | [`dune/`](dune/) |
 | [Pleamar](https://franpiaggio.github.io/visualizador/demos/pleamar/) | El peso de una ballena se siente en el agua antes y después del salto. | [`pleamar/`](pleamar/) |
@@ -49,6 +50,7 @@ Abrí [la galería local](http://localhost:8000/) o entrá directo en [Dune](htt
 
 ## Para leer el código
 
+- [Lácar](lacar/) calcula la ciudad y las montañas una vez. Un segundo shader anima el lago, las nubes y las aves durante los 32 segundos del plano.
 - [Surco](surco/) calcula el paisaje, el vinilo, la púa y la cámara en un solo fragment shader. El [making of](https://franpiaggio.github.io/visualizador/demos/surco/?making-of) permite ver el relieve y las piezas por separado.
 - [Dune](dune/) genera la geometría de la flota y anima la cámara con JavaScript. Los shaders calculan los materiales y la luz.
 - [Supernova](supernova/) permite comparar la imagen final con cada paso del render.
