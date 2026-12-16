@@ -1,6 +1,6 @@
 # Dune
 
-[Ver el corto](https://franpiaggio.github.io/visualizador/demos/dune/) · WebGL 2 · 33 s
+[Ver el corto](https://franpiaggio.github.io/visualizador/demos/dune/) · [Versión con un fragment shader y Three.js](https://franpiaggio.github.io/visualizador/demos/dune/three/) · [Código GLSL](three/dune.frag)
 
 ¿Qué hace que una nave parezca enorme en medio del espacio vacío? Primero se ven unos puntos que salen de una abertura en sombra. Al seguirlos, la cámara revela que eran transportes enteros. Unos segundos después, ya en el desierto, algo muchísimo más grande asoma detrás de ellos.
 
