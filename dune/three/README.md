@@ -1,6 +1,6 @@
 # Dune · Un fragment shader
 
-[Ver en vivo](https://franpiaggio.github.io/visualizador/demos/dune/three/) · [Abrir el GLSL](dune.frag) · [Versión original](../)
+[Ver en vivo](https://franpiaggio.github.io/visualizador/demos/dune/three/) · [Making of](https://franpiaggio.github.io/visualizador/demos/dune/three/making-of/) · [Abrir el GLSL](dune.frag) · [Versión original](../)
 
 La cámara, las 14 naves, el carguero, el planeta, el gusano, las dunas y la ciudad se calculan en [dune.frag](dune.frag). Cada píxel lanza un rayo, busca la superficie visible y combina el material, la luz y la atmósfera. El perfil hueco del carguero se recorre por distancia. En el gusano, el shader calcula la posición sobre un arco elíptico y repite las placas a lo largo de ese arco.
 
