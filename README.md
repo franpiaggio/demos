@@ -14,6 +14,7 @@ Cada carpeta contiene una demo, su punto de entrada en `index.html` y una guía 
 
 | Demo | Exploración | Código |
 | --- | --- | --- |
+| [Surco](https://franpiaggio.github.io/visualizador/demos/surco/) | El cañón por el que vuela la cámara resulta ser el surco de un vinilo. | [`surco/`](surco/) |
 | [Dune](https://franpiaggio.github.io/visualizador/demos/dune/) | ¿Qué hace que una nave parezca enorme en medio del espacio vacío? | [`dune/`](dune/) |
 | [Pleamar](https://franpiaggio.github.io/visualizador/demos/pleamar/) | El peso de una ballena se siente en el agua antes y después del salto. | [`pleamar/`](pleamar/) |
 | [Cirro](https://franpiaggio.github.io/visualizador/demos/cirro/) | Dos rutas de vuelo, un paisaje de montaña y una banda sonora en 4.063 bytes. | [`cirro/`](cirro/) |
@@ -48,6 +49,7 @@ Abrí [la galería local](http://localhost:8000/) o entrá directo en [Dune](htt
 
 ## Para leer el código
 
+- [Surco](surco/) calcula el paisaje, el vinilo, la púa y la cámara en un solo fragment shader. El [making of](https://franpiaggio.github.io/visualizador/demos/surco/?making-of) permite ver el relieve y las piezas por separado.
 - [Dune](dune/) genera la geometría de la flota y anima la cámara con JavaScript. Los shaders calculan los materiales y la luz.
 - [Supernova](supernova/) permite comparar la imagen final con cada paso del render.
 - [Cirro](cirro/src/) incluye el shader, la música y el reproductor antes de la compresión.

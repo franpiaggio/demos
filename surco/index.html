@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#080706">
+<title>Surco</title>
+<meta property="og:image" content="https://franpiaggio.github.io/visualizador/demos/surco/portada.webp">
+<meta name="description" content="Un vuelo entre los surcos de un vinilo, calculado en un único fragment shader GLSL.">
+<style>
+html, body { margin: 0; overflow: hidden; background: #080706 }
+canvas { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none;
+  cursor: grab; outline: 0; user-select: none; -webkit-tap-highlight-color: transparent }
+canvas:active { cursor: grabbing }
+button { position: fixed; inset: 0; margin: auto; border: 0; width: 54px; height: 54px;
+  border-radius: 50%; cursor: pointer; color: #ffe1bd; background: #302521 }
+</style>
+</head>
+<body>
+<canvas role="button" tabindex="0" aria-label="Pausar Surco"></canvas>
+<button hidden aria-label="Volver a cargar Surco" onclick="location.reload()">
+  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M20 4v6h-6M20 10a8 8 0 1 0-.8 6"/>
+  </svg>
+</button>
+<script>
+'use strict';
+const duration = 24;
+const study = new URLSearchParams(location.search).has('making-of');
+if (study) document.title = 'Surco · Making of';
+const chapters = {surco: 0, pua: 9, vinilo: 16, plato: 21};
+const canvas = document.querySelector('canvas');
+const mobile = matchMedia('(pointer: coarse)').matches;
+const gl = canvas.getContext('webgl2', {
+  alpha: false, depth: false, stencil: false, antialias: false
+});
+
+async function loadShader() {
+  const response = await fetch('./surco.glsl');
+  if (!response.ok) throw Error('GLSL ' + response.status);
+  return response.text();
+}
+
+function compile(type, code) {
+  const shader = gl.createShader(type);
+  gl.shaderSource(shader, code);
+  gl.compileShader(shader);
+  if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(shader));
+  return shader;
+}
+
+function init(source) {
+  const program = gl.createProgram();
+  const vertex = compile(gl.VERTEX_SHADER, `#version 300 es
+void main() {
+  vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2);
+  gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
+}`);
+  const fragment = compile(gl.FRAGMENT_SHADER, `#version 300 es
+precision highp float;
+precision highp int;
+uniform vec3 iResolution;
+uniform float iTime;
+out vec4 outputColor;
+#line 1
+${source}
+void main() { mainImage(outputColor, gl_FragCoord.xy); }`);
+  gl.attachShader(program, vertex);
+  gl.attachShader(program, fragment);
+  gl.linkProgram(program);
+  gl.deleteShader(vertex);
+  gl.deleteShader(fragment);
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
+  gl.useProgram(program);
+  const resolution = gl.getUniformLocation(program, 'iResolution');
+  const time = gl.getUniformLocation(program, 'iTime');
+  return seconds => {
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    gl.uniform3f(resolution, canvas.width, canvas.height, 1);
+    gl.uniform1f(time, seconds);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  };
+}
+
+let draw, ticket, previous, drag;
+let seconds = 0, playing = true, quality = mobile ? .78 : 1;
+let elapsed = 0, frames = 0;
+
+function request() {
+  if (draw && !ticket && !document.hidden) ticket = requestAnimationFrame(frame);
+}
+function refresh() {
+  previous = undefined;
+  elapsed = frames = 0;
+  request();
+}
+function adapt(dt) {
+  elapsed += dt;
+  frames++;
+  if (elapsed < .85) return;
+  const average = elapsed / frames;
+  if (average > .039) quality = Math.max(.34, quality * .82);
+  else if (average < .022) quality = Math.min(1, quality * 1.08);
+  elapsed = frames = 0;
+}
+function resize() {
+  const full = !playing && !drag?.moved;
+  const pixels = full ? (mobile ? 3200000 : 8294400) : (mobile ? 960000 : 2073600);
+  const w = Math.max(1, innerWidth), h = Math.max(1, innerHeight);
+  const scale = Math.min(devicePixelRatio, Math.sqrt(pixels / (w * h))) * (full ? 1 : quality);
+  const width = Math.max(1, Math.round(w * scale));
+  const height = Math.max(1, Math.round(h * scale));
+  if (canvas.width !== width) canvas.width = width;
+  if (canvas.height !== height) canvas.height = height;
+}
+function frame(now) {
+  ticket = undefined;
+  if (!draw || document.hidden) return;
+  if (playing && previous !== undefined) {
+    const dt = Math.max(0, Math.min(.1, (now - previous) / 1000));
+    seconds = (seconds + dt) % duration;
+    adapt(dt);
+  }
+  previous = now;
+  resize();
+  draw(seconds);
+  if (playing) request();
+}
+function seek(at) {
+  seconds = (at + duration) % duration;
+  refresh();
+}
+function locate() {
+  const hash = location.hash.slice(1);
+  seek(Object.hasOwn(chapters, hash) ? chapters[hash] : 0);
+}
+function setPlaying(value) {
+  playing = value;
+  canvas.setAttribute('aria-label', playing ? 'Pausar Surco' : 'Reanudar Surco');
+  refresh();
+}
+
+canvas.addEventListener('pointerdown', e => {
+  if (drag || e.button !== 0) return;
+  canvas.focus({preventScroll: true});
+  drag = {id: e.pointerId, x: e.clientX, at: seconds, moved: false};
+  canvas.setPointerCapture(e.pointerId);
+});
+canvas.addEventListener('pointermove', e => {
+  if (drag?.id !== e.pointerId) return;
+  const dx = e.clientX - drag.x;
+  if (!drag.moved && Math.abs(dx) <= 4) return;
+  if (!drag.moved) setPlaying(false);
+  drag.moved = true;
+  seek(Math.max(0, Math.min(duration - 1/30, drag.at + dx * duration / innerWidth)));
+});
+function release(e) {
+  if (drag?.id !== e.pointerId) return;
+  if (!drag.moved && e.type === 'pointerup') setPlaying(!playing);
+  drag = undefined;
+  request();
+}
+for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+  canvas.addEventListener(type, release);
+}
+addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey || !draw) return;
+  if (e.key === ' ' || e.key === 'Enter') {
+    e.preventDefault();
+    if (!e.repeat) setPlaying(!playing);
+  }
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+    e.preventDefault();
+    const step = playing || e.shiftKey ? 1 : 1/30;
+    seek(seconds + (e.key === 'ArrowRight' ? step : -step));
+  }
+  if (e.key.toLowerCase() === 'r') seek(0);
+  if (/^[1-4]$/.test(e.key)) seek(Object.values(chapters)[Number(e.key) - 1]);
+});
+addEventListener('hashchange', locate);
+addEventListener('resize', refresh);
+document.addEventListener('visibilitychange', refresh);
+canvas.addEventListener('webglcontextlost', e => {
+  e.preventDefault();
+  cancelAnimationFrame(ticket);
+  ticket = draw = undefined;
+});
+function fail(error) {
+  console.error(error);
+  document.querySelector('button').hidden = false;
+}
+async function start() {
+  if (!gl) throw Error('WebGL 2');
+  const code = await loadShader();
+  const source = study ? '#define STUDY 1\n' + code : code;
+  function restore() {
+    draw = init(source);
+    refresh();
+  }
+  canvas.addEventListener('webglcontextrestored', () => {
+    try { restore(); } catch (error) { fail(error); }
+  });
+  locate();
+  restore();
+}
+start().catch(fail);
+</script>
+</body>
+</html>
