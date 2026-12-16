@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#111a24">
-<title>Lácar · San Martín de los Andes</title>
+<title>Lácar de noche · San Martín de los Andes</title>
 <style>
 html,body{margin:0;overflow:hidden;background:#111a24;overscroll-behavior:none}
 canvas{position:fixed;inset:0;width:100%;height:100%;outline:0;touch-action:none;cursor:grab;
@@ -21,7 +21,7 @@ button{position:fixed;inset:0;margin:auto;width:54px;height:54px;border:0;border
 <script>
 'use strict';
 const inline = /* INLINE_GLSL */ null;
-const duration = 32;
+const duration = 28;
 const canvas = document.querySelector('canvas');
 const mobile = matchMedia('(pointer: coarse)').matches;
 const gl = canvas.getContext('webgl2', {
@@ -34,7 +34,7 @@ async function read(file) {
   if (!response.ok) throw Error(file + ' ' + response.status);
   return response.text();
 }
-const sources = inline || Promise.all([read('./valle.glsl'), read('./lacar.glsl')]);
+const sources = inline || Promise.all([read('./valle.glsl?v=2'), read('./lacar.glsl?v=2')]);
 
 function build(body, animated) {
   const program = gl.createProgram();
@@ -84,12 +84,12 @@ let measured = 0, frames = 0;
 let maxWidth, maxHeight;
 
 function allocate() {
-  const cap = Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE), maxWidth, maxHeight * 16/9);
+  const cap = Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE), maxWidth, maxHeight * 4/3);
   const target = gl.createFramebuffer();
   gl.bindFramebuffer(gl.FRAMEBUFFER, target);
-  for (const w of [3840,2560,1920,1280,800]) {
+  for (const w of [4096,3072,2560,2048,1600,1024]) {
     if (w > cap || (mobile && w > 2560)) continue;
-    const h = w * 9/16;
+    const h = w * 3/4;
     const texture = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, texture);
     gl.texStorage2D(gl.TEXTURE_2D, 1 + Math.floor(Math.log2(w)), gl.RGBA8, w, h);

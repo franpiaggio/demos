@@ -1,9 +1,6 @@
 // LÁCAR  |  San Martín de los Andes, Neuquén, Argentina
 // Coordinates in projected metres, y up. No data files or input imagery.
 const float TAU=6.283185307;
-const float horizon=.658, lens=1.24, altitude=227.;
-const float ASPECT=1.77777778;
-const vec2 solar=vec2(.233,.789);
 float st(float a,float b,float x){return smoothstep(a,b,x);}
 float sat(float x){return clamp(x,0.,1.);}
 float sq(float x){return x*x;}
@@ -35,173 +32,185 @@ float ridge(vec2 p){return 1.-abs(2.*N(p)-1.);}
 float lineD(vec2 p,vec2 a,vec2 b){
  vec2 v=b-a;return length(p-a-v*sat(dot(p-a,v)/dot(v,v)));
 }
-vec2 screen(vec3 p){return vec2(.5,horizon)+lens*vec2(p.x/ASPECT,p.y-altitude)/p.z;}
-vec3 rayAt(vec2 uv){return vec3((uv.x-.5)*ASPECT/lens,(uv.y-horizon)/lens,1.);}
-float shoreX(float z){
- float a=z-1020.;
- return 13.+.263*a-.000328*a*a- .00125*sq(max(0.,z-1310.)) - 29.*blob(z,1481.,29.)+7.*blob(z,1340.,51.)+2.6*sin(z*.031)+.7*sin(.094*z);
+
+// Exposure is stored in perceptual RGB. The star sizes here are angular.
+const vec2 luna=vec2(-.412,.325);
+vec3 cluster(vec2 a, float freq,float threshold,float rad){
+ vec2 p=a*freq;
+ vec2 cell=floor(p);
+ vec3 k=seeds(cell+freq);
+ if(k.z<threshold)return vec3(0.);
+ vec2 q=(fract(p)-.17-.66*k.xy)/freq;
+ float d=dot(q,q);
+ float f=sat((k.z-threshold)/(1.-threshold));
+ float r=rad*(.45+.63*f*f);
+ float core=exp(-d/(r*r));
+ float glow=exp(-d/(r*r*14.));
+ vec3 tint=mix(vec3(.51,.72,1.),vec3(1.,.848,.65),k.x);
+ return tint*(core*1.65+glow*.126)*(.17+1.2*f*f*f);
 }
-float bank(float x){
- return .575-.066*st(.0,.175,.206-x)-.032*st(.164,.266,x)-.062*st(.31,.45,x);
-}
-vec3 daySky(vec2 uv){
- float h=uv.y-.65;vec2 q=(uv-solar)*vec2(1.62,1.);
- float dist=length(q);
- float g=bell((uv.x-.22)/.47);
- vec3 c=mix(vec3(.91,.754,.592),vec3(.216,.429,.623),st(.008,.43,h));
- c=mix(c,vec3(1.,.7,.414),g*(1.-st(.10,.298,h))*.59);
- c+=vec3(.21,.127,.033)*g*bell((h-.14)/.17);
- c+=vec3(.40,.40,.31)*exp(-8.*dist)+vec3(.26,.47,.56)*exp(-39.*dist);
- return c;
-}
-// The profiles run from the Andean divide to the nearer Cerro Curruhuinca.
-// The light grazes the folds from the west. Noise is evaluated in slope space.
-float crinkle(vec2 p){
- float a=.55, h=0.,fall=0.;
- for(int i=0;i<7;i++){
-   float n=ridge(p);
-   h+=a*(n-.5)/(1.+fall);
-   fall+=.18*n; p=rot*p*2.09+7.13;a*=.53;
- }
- return h;
-}
-float rangeTop(float x,int k){
- float e=0.;
- if(k==0)e=.684+.030*blob(x,.31,.18)+.054*blob(x,.452,.088)+.021*blob(x,.10,.07);
- if(k==1)e=.648+.048*blob(x,.055,.083)+.019*blob(x,.341,.047)+.04*blob(x,.49,.09);
- if(k==2)e=.586+.101*st(.155,.414,x)+.018*sin(x*35.2)+.017*blob(x,.3,.037)-.035*blob(x,.198,.04);
- if(k==3)e=.595+.158*st(.23,.84,.38-x)+.033*blob(x,.078,.05)+.13*st(.1,.25,.2-x)-.07*st(.13,.199,x);
- if(k==4)e=.560+.104*st(.22,.41,x)+.113*blob(x,.568,.161)+.031*blob(x,.364,.041);
- if(k==5)e=.504+.075*st(.325,.397,x)+.145*st(.488,.716,x)+.062*blob(x,.445,.053)+.092*blob(x,.72,.103)+.164*blob(x,.972,.200)+.012*sin(42.*x+1.);
- float seed=float(k)*53.7+1.;
- float n=crinkle(vec2(x*(k==0?31.:17.)+.81,seed));
- float tree=(N(vec2(1543.*x,seed))-.5)*.0038;
- return e+n*(k==0?.036:.039)+.009*(fb(vec2(86.*x,seed))-.5)+tree*(k>=3?1.2:.2);
-}
-float crags(vec2 p){
- vec2 q=vec2(p.x-.46*p.y,p.y);
- float f=0.;
- float a=.58;
- for(int j=0;j<5;j++){
-   float v=ridge(q);
-   f+=a*v;
-   q=mat2(.905,.425,-.425,.905)*q*2.12+21.5;a*=.51;
+float dust(vec2 p){
+ float f=0.,a=.52;
+ for(int i=0;i<8;i++){
+   f+=a*N(p);p=rot*p*2.17+33.;a*=.535;
  }
  return f;
 }
-vec3 rangeColor(vec2 uv,float top,float base,int k){
- float id=float(k);
- vec2 p=uv*vec2(1.76,1.);
- float height=sat((uv.y-base)/max(.03,top-base));
- float d=top-uv.y;
- vec2 r=p*vec2(10.5,5.2)+id*23.;
- r+=vec2(fb(r*1.3),fb(r*2.+7.1))*.47;
- vec2 q=vec2(r.x+.45*sin(p.x*9.+p.y*13.+id),r.y);
- float hills=crags(q);
- float shine=sat(.49+3.42*(crags(q-vec2(.044,.012))-hills));
- float walls=crags(vec2(1.63*p.x+.42*p.y,.6*p.y)*26.+r*1.31);
- float sh=st(.18,.91,shine*.7+.62*fb(4.12*p+id));
- float mist=exp(-max(uv.y-base,0.)*14.);
- vec3 warm=vec3(1.,.589,.314);
- float sun=bell((uv.x-solar.x)/.238);
- if(k==0){
-   vec3 rock=mix(vec3(.341,.410,.536),vec3(.847,.606,.489),sh);
-   float snow=st(.704,.756,uv.y+.042*(walls-.52)+.068*(hills-.41)+.019*(N(p*553.)-.5));
-   vec3 shade=mix(vec3(.553,.602,.694),vec3(1.,.843,.677),shine);
-   vec3 c=mix(rock,shade,snow*st(.26,.34,walls+.16*shine));
-   return mix(c,vec3(.838,.694,.591),.26+.28*mist)+sun*vec3(.105,.085,.065);
+vec3 heavens(vec2 a){
+ float h=max(0.,a.y);
+ float last=bell((a.x+.58)/.49);
+ vec3 c=mix(vec3(.015,.035,.116),vec3(.058,.255,.428),exp(-3.9*h));
+ c+=vec3(.378,.149,.195)*exp(-6.4*h);
+ c+=vec3(.841,.262,.064)*last*exp(-6.5*h);
+ c+=vec3(.264,.089,.072)*bell((h-.112)/.08)*last;
+ vec2 g=vec2(a.x-.84*a.y+.274,a.y*.51+a.x*.37);
+ g.x+=.142*sin(5.*g.y+1.2);
+ float s=dust(g*6.+10.71);
+ float fog=dust(g*vec2(35.,18.)+3.*s);
+ float spots=dust(g*153.+7.*fog);
+ float drift=g.x+.281*(s-.5)+.066*(fog-.5);
+ float cloud=bell(drift/.23)*(.22+.78*bell((g.y-.44)/.43));
+ float lane=bell((drift-.027)/.051)*st(.14,.616,s-.12+.31*fog);
+ float birth=cloud*sat((.12+1.75*s-1.26*fog+.74*spots)*.965);
+ float core=bell(drift/.118)*bell((g.y-.43)/.27);
+ float trans=st(.11,.386,h);
+ vec3 neb=mix(vec3(.241,.237,.421),vec3(.878,.584,.351),sat(.68*core+.47*s));
+ c+=trans*neb*(birth*.43+.18*core)*(.27+1.1*fog)*(.67+spots)*(1.-lane*.89);
+ c+=trans*vec3(.219,.034,.068)*st(.56,.752,fog+.17*spots)*cloud;
+ c*=1.-.49*lane*trans;
+ vec3 stars=cluster(a+34.,59.,.68,.00067)+cluster(a,136.,.842,.000514)*.71;
+ stars+=cluster(a-1.4,19.,.84,.00113)*1.42;
+ stars+=cluster(a-5.1,297.,.73,.00049)*(.09+1.49*birth);
+ c+=stars*(.26+.89*trans)*(1.-lane*.65);
+ c+=vec3(.278,.374,.423)*sat(.35+1.6*birth)*pow(hsh(floor(a*1914.)),13.)*trans;
+ // Copper-edged bands of high ice cloud above the pass.
+ vec2 p=a*vec2(5.,46.);
+ p.y+=.69*cos(a.x*6.)+1.22*(s-.48);
+ float hi=dust(p+.8*fb(p*.80));
+ float cirrus=st(.47,.714,hi)*bell((h-.238)/.087);
+ c=mix(c,vec3(.121,.119,.212)+vec3(1.,.418,.151)*last*(1.04-st(.19,.291,h))*(1.3-hi),cirrus*.92);
+ vec2 b=(a-luna)*vec2(.95,1.);
+ float d=length(b);
+ float moon=.0249;
+ c+=vec3(.338,.475,.597)*exp(-10.42*d)+vec3(.49,.48,.409)*exp(-46.*d);
+ if(d<moon+.001){
+    vec2 q=b/moon;
+    float land=dust(q*3.7+.41);
+    float f=sqrt(max(0.,1.-dot(q,q)));
+    float maria=st(.31,.54,.62*land+.38*dust(q*1.35+10.7));
+    float lit=st(-.05,.07,dot(vec3(q,f),normalize(vec3(-1.,-.61,-.353))));
+    vec3 disc=vec3(.406,.519,.676)+vec3(.063,.073,.097)*(maria-.5)+.084*(land-.5);
+    disc+=vec3(.596,.489,.30)*lit*(.77+.25*maria+.17*land);
+    c=mix(c,disc,1.-st(moon-.00043,moon+.00039,d));
  }
- vec3 haze=vec3(.449,.554,.697);
- vec3 low=mix(vec3(.087,.159,.223),vec3(.034,.073,.088),sat((id-2.)/3.));
- vec3 c=low+vec3(.097,.096,.076)*hills;
- float light=st(.29,.93,sh*.63+.26*walls+.2*fb(r*.73)+.12*height);
- c+=light*vec3(.222,.147,.070);
- if(k>=3){
-   float leafPatch=fb(p*63.+id*17.);
-   vec2 u=vec2(1.15*p.x,p.y)*vec2(373.,279.);
-   float forest=fb(u);
-   float tree=.61*forest+.39*ridge(2.3*u+2.*forest);
-   float fleck=st(.16,.85,.21*leafPatch+.44*walls+.55*tree);
-   vec3 pigment=mix(vec3(.018,.062,.062),vec3(.162,.157,.063),st(.25,.70,leafPatch+.25*(fb(r)-.5)));
-   float valley=fb(p*vec2(4.11,3.04)+.42*cos(r*.93)+.31*walls);
-   float shadow=st(.31,.67,valley+.27*height-.24*u.x/746.);
-   float lambert=pow(sat(.34*shine+.52*fb(r*1.19)+.26*height+.12*(tree-.5)),2.)*(.16+.84*shadow);
-   vec3 woods=mix(vec3(.021,.066,.065),pigment,.72)*(.35+.95*tree);
-   woods+=vec3(.393,.231,.081)*lambert*(.36+1.26*fleck);
-   woods*=.52+.84*tree+.17*ridge(4.41*u);
-   woods+=vec3(.03,.036,.021)*st(.4,.63,tree);
-   float scars=st(.59,.717,.42*walls+.35*fb(p*vec2(24.,34.)+id)+.23*fb(p*7.))*st(.28,.75,height);
-   vec3 stone=mix(vec3(.193,.168,.154),vec3(.694,.448,.256),sat(.59*shine+.39*walls));
-   c=mix(woods,stone*(.49+.76*walls)*(.22+.78*shadow),scars);
-   c+=vec3(.063,.043,.018)*exp(-d*142.)*(.3+shine);
- }
- float air=(k==1?.69:(k==2?.45:(k==3?.32:(k==4?.37:.094))));
- float v=air+mist*.139;
- c=mix(c,haze,v);
- c+=vec3(.225,.110,.062)*sun*(.41+air+.5*mist);
- if(k==5||k==3)c=mix(c,vec3(.78,.62,.447),.45*bell(d*868.)*shine);
  return c;
 }
-vec4 landscape(vec2 uv){
- float x=uv.x,y=uv.y;
- float coast=bank(x);
- vec4 water=vec4(mix(vec3(.11,.235,.241),vec3(.513,.461,.379),st(.39,.58,y)),0.);
- if(y<coast-.044)return water;
- // Each spur has a distinct waterline. The lake continues behind the
- // toes of the hills, opening narrow strips of reflected sky between them.
- vec3 color=daySky(uv);
- for(int i=0;i<min(int(iResolution.x),6);i++){
-  int k=5-i;
-  float base=.577;
-  float a=0.;
-  if(k==5){
-   a=x-.301;
-   if(a<0.)continue;
-   base=.506-.018*st(.316,.488,x)-.014*st(.467,.576,x)-.122*st(.58,1.1,x)
-        +.002*sin(118.*x)+.0013*blob(x,.365,.021)-.0043*blob(x,.43,.014);
-  }
-  if(k==4){
-   a=x-.191;
-   if(a<0.)continue;
-   base=.551-.008*st(.196,.263,x)+.0018*sin(136.*x)-.005*blob(x,.307,.024);
-  }
-  if(k==3){
-   a=.203-x;
-   if(a<0.)continue;
-   base=.506+.029*st(.021,.193,x)-.008*blob(x,.098,.041)+.0013*sin(192.*x);
-  }
-  if(k==2){
-   a=x-.149;
-   if(a<0.)continue;
-   base=.564-.001*sin(93.*x);
-  }
-  if(k>1)base+=.0022*(fb(vec2(255.*x,17.*float(k)))-.5);
-  if(y<base)continue;
-  float top=rangeTop(x,k);
-  if(k>1){
-   float spur=base+(.71+float(k)*.027)*a+.014*st(.015,.046,a)+
-     .005*st(.0,.023,a)*sin(200.*a)+.011*(fb(vec2(x*151.,float(k)))-.42);
-   if(k==3)spur-=.015*blob(x,.158,.041)+.007*blob(x,.076,.027);
-   if(k==5)top=max(top,base+.025*st(.001,.063,a)+.004*fb(vec2(x*191.,1.)));
-   if(k==4)spur-=.029*blob(a,.073,.034);
-   if(k==2)spur-=.011*blob(a,.036,.026);
-   spur=base+(spur-base)*st(-.003,.018,a);
-   top=min(top,max(base+.0005,spur));
-  }
-  if(y<top){
-   color=rangeColor(uv,top,base,k);
-   if(k>1){
-     float dist=y-base;
-     float trees=fb(uv*vec2(582.,291.));
-     color*=1.-(.37+.24*trees)*exp(-dist*(61.+92.*trees));
-     color+=vec3(.53,.423,.285)*exp(-dist*964.)*(.45+.27*trees);
-   }
-   return vec4(color,1.);
-  }
+
+// Sweep rays into a folded mountain range in azimuth / depth space.
+// Ridge erosion, slope snow, lee shadows and thin bands of valley haze.
+float fold(vec2 p){
+ float v=0.,w=.54,amp=1.;
+ for(int i=0;i<7;i++){
+   float n=ridge(p);
+   v+=w*n*amp;
+   amp=mix(.53,1.,n);
+   p=rot*p*2.13+6.59;w*=.503;
  }
- if(y<.577)return water;
- return vec4(color,.66);
+ return v;
 }
+float mountain(vec2 p){
+ float x=p.x,y=p.y;
+ float span=.106+.048*sin(6.*x+.3)+.124*blob(x,.38,.151)+.152*blob(x,-.085,.121)
+           +.088*blob(x,-.73,.16)+.096*blob(x,.85,.091);
+ float center=.54+.12*sin(12.*x)+.082*sin(23.*x+1.);
+ float slope=abs(y-center);
+ vec2 s=vec2(x*6.-.26*y,y*2.36);
+ float spine=fold(s+vec2(16.2,7.6));
+ return span-.35*slope+.222*spine-.039-.23*(1.-st(0.,.18,y))-.14*st(.82,1.,y);
+}
+vec3 glacier(vec2 a,vec2 p){
+ float h=mountain(p);
+ float dx=.0011, dz=.0028;
+ vec2 d=vec2((mountain(p+vec2(dx,0.))-h)/dx,(mountain(p+vec2(0.,dz))-h)/dz);
+ vec3 n=normalize(vec3(-d.x,1.,-2.22*d.y));
+ vec3 light=normalize(vec3(-.917,.39,.17));
+ float incidence=dot(n,light);
+ float sky=sat(n.y*.77+.16);
+ float shade=1.;
+ for(int i=0;i<7;i++){
+    float l=.006*exp2(float(i)*.91);
+    float occl=mountain(p+vec2(-1.,.48)*l)-h-l*.441;
+    shade=min(shade,1.-st(-.071,.14,occl/(.0005+l)));
+ }
+ float veins=fold(vec2(a.x*79.+a.y*35.,a.y*36.)+5.*fb(p*12.));
+ float snow=st(.351,.647, .42*sky+1.43*(h-.104)+.34*veins+.17*fb(p*226.));
+ vec3 rock=vec3(.051,.083,.145)*(.59+.92*veins);
+ vec3 albedo=mix(rock,vec3(.405,.608,.832),snow);
+ float rim=sat(incidence)*(.072+.928*shade);
+ vec3 c=albedo*(.19+.41*sky+.098*incidence)+vec3(.031,.053,.092);
+ c+=vec3(.791,.676,.608)*rim*(.159+snow*.78);
+ float coral=st(.2,.31,h);
+ c+=vec3(.461,.129,.046)*coral*rim;
+ c=mix(c,vec3(.17,.258,.413),.28*p.y);
+ c+=vec3(.362,.159,.133)*bell((a.x+.54)/.482)*exp(-5.*h);
+ c+=vec3(.261,.332,.425)*exp(-10.*h);
+ return c;
+}
+// Two forested headlands leave an opening on the left of the lake.
+float shoulder(float x,float k){
+ float a=(k<.5?.058+.144*st(-.532,.046,x)+.113*st(.674,1.27,-x)
+         +.113*blob(x,.76,.205)+.08*blob(x,.024,.121)
+         : .023+.084*st(-.286,.27,x)+.156*st(.481,1.,x)+.135*st(.573,1.052,-x)
+         +.074*blob(x,-.12,.093)+.054*blob(x,.482,.157));
+ a+=.061*(fb(vec2(x*9.,53.7*k+7.8))-.49)+.012*(N(vec2(89.*x,k))-.5);
+ a+=.0082*(hsh(floor(vec2(x*1752.,k)))-.5);
+ return max(.014,a);
+}
+vec3 treeline(vec2 a,float h,float k){
+ float u=a.y/max(.024,h);
+ float v=fb(a*vec2(19.,7.)+k*52.);
+ float b=fb(a*82.+1.86*v);
+ float needles=N(a*vec2(956.,562.));
+ float woods=st(.28,.754,.48*b+.37*needles+.37*v);
+ float trough=fb(a*vec2(5.,8.)+v*.82);
+ vec3 c=mix(vec3(.012,.036,.059),vec3(.049,.147,.169),woods*(.31+.84*trough));
+ float air=k<.5?.63:.12;
+ c+=vec3(.086,.169,.32)*air;
+ c+=vec3(.17,.297,.44)*(.17+.7*air)*exp(-10.*a.y);
+ c+=vec3(.724,.254,.159)*bell((a.x+.53)/.476)*(.23+air)*exp(-6.84*a.y);
+ c+=vec3(.074,.068,.091)*exp(-123.*(h-a.y))*(.26+.78*woods);
+ float mist=fb(vec2(a.x*10.+k*32.,a.y*67.+1.35*v));
+ c+=vec3(.32,.381,.537)*st(.392,.771,mist)*(.22+.56*air)*bell((u-.312)/.284);
+ return c;
+}
+vec4 cordillera(vec2 a){
+ for(int j=1;j>=0;j--){
+    float k=float(j);
+    float top=shoulder(a.x,k);
+    if(a.y<top)return vec4(treeline(a,top,k),.73+.27*k);
+ }
+ float threshold=.30+.058*sin(6.*a.x+.3)+.147*blob(a.x,.38,.151)+.17*blob(a.x,-.085,.126)+.108*blob(a.x,-.73,.16)+.116*blob(a.x,.85,.091);
+ if(a.y<threshold){
+   float z=.016;
+   for(int j=0;j<104;j++){
+     if(z>1.)break;
+     float gap=a.y-mountain(vec2(a.x,z));
+     if(gap<=.0){
+       float q=max(.0,z-.0099);
+       for(int i=0;i<6;i++){
+         float s=.5*(q+z);
+         if(mountain(vec2(a.x,s))>=a.y)z=s;
+         else q=s;
+       }
+       return vec4(glacier(a,vec2(a.x,z)),.45);
+     }
+     z+=.0099;
+   }
+ }
+ if(a.y<.064)return vec4(vec3(.135,.158,.261)+vec3(.33,.135,.067)*bell((a.x+.5)/.29),.52);
+ return vec4(heavens(a),.0);
+}
+
 // Chalet lots. Rays stay in metres, including the overhanging eaves.
 // The same slab test handles beams, chimney caps and sheared metal roof panels.
 float caSeed(float q){
@@ -349,7 +358,7 @@ void caLot(vec3 ro,vec3 rd,vec2 sz,float wall,float key,float kind,vec3 light,in
    c=wood*irradiance*.77;
    if(inside>.0){
     c=vec3(.076,.119,.145)+vec3(.085,.091,.093)*randomWindow;
-    if(randomWindow>.648){
+    if(randomWindow>.481){
      c=mix(vec3(.92,.44,.123),vec3(1.,.835,.461),smoothstep(.61,1.,randomWindow));
      c*=.87+.13*smoothstep(.08,.38,inside);
     }
@@ -358,7 +367,9 @@ void caLot(vec3 ro,vec3 rd,vec2 sz,float wall,float key,float kind,vec3 light,in
   }
   c*=.58+.42*smoothstep(0.,1.8,p.y);
  }
- rgb=clamp(c*houseLight,0.,1.);
+ float lightOn=st(.694,.85,c.r)*st(.185,.39,c.r-c.b);
+ vec3 moonlight=vec3(.131,.262,.506)*(.23+.31*left+.74*facingY)*(.36+.73*c.r);
+ rgb=clamp(mix(moonlight+.08*c,c*1.38*houseLight,lightOn),0.,1.);
 }
 void casa(vec3 ro,vec3 rd,vec2 sz,float wall,float key,float kind,inout float t,inout vec3 rgb){
  caLot(ro,rd,sz,wall,key,kind,vec3(-.89,.43,.23),t,rgb);
@@ -366,290 +377,411 @@ void casa(vec3 ro,vec3 rd,vec2 sz,float wall,float key,float kind,inout float t,
 void casa90(vec3 ro,vec3 rd,vec2 sz,float wall,float key,float kind,inout float t,inout vec3 rgb){
  caLot(ro,rd,sz,wall,key,kind,vec3(.23,.43,.89),t,rgb);
 }
-// A view-oriented crown rooted in world space, with an explicit leader,
-// successive whorls of needles, and clumps at two different scales.
-vec3 canopy(vec2 p,float key,float cone,float shade,out float cover){
- float y=p.y;
- float x=p.x + (.5-key)*.25*y*y;
- float q=abs(x);
- float trunk=(1.-st(.024,.064,q))*(1.-st(.21,.89,y));
- float rnd=N(vec2(x*8.2+key*201.,y*22.)); 
- float detail=N(vec2(x*28.+91.,y*71.+key*247.));
- float rough=.43*rnd+.57*detail-.5;
- float r=0.;
- float shadeLeaf=0.;
- float seed=key*133.;
- if(cone>.45){
-   float branch=fract(y*(9.+5.*key)+q*.95+.165*rnd+seed);
-   float layer=.69+.35*exp(-branch*3.3)+.10*sin(y*43.+seed);
-   r=(1.-y)*layer*(.955+.12*rnd)+rough*.237*sqrt(max(.0,1.-y));
-   r*=st(.04,.22,y);shadeLeaf=.6*branch+.4*detail;
- }else{
-   float w=.316+.084*key;
-   float d=(y-.605)/w;
-   r=sqrt(max(0.,1.-d*d))*(.866+.165*sin(18.*y+seed+x)+rough*.32);
-   r+=.14*(N(vec2(x*2.7,seed+9.*y))-.47);
-   shadeLeaf=.46+.33*d-.20*x+.81*rough;
+
+// The waterfront is drawn in azimuth and elevation. Curved tiers of lots
+// progress from the piers and boathouses to clearings in the forest.
+vec4 costanera(vec2 a){
+ float x=a.x;
+ float nearCity=st(-.26,.45,x);
+ float hill=.024+.036*nearCity+.082*blob(x,.64,.174)+.026*blob(x,.04,.064)+.038*blob(x,.295,.058)+.042*blob(x,1.022,.23);
+ hill+=.028*(fb(vec2(x*12.,7.))-.56);
+ hill*=st(-.243,-.063,x);
+ float y=a.y;
+ if(y<.0||y>hill+.014||x<-.246)return vec4(0.);
+ float ledge=x+.019*sin(x*21.);
+ vec3 color=vec3(.0);
+ float alpha=0.;
+ float size=.000813+.00118*nearCity;
+ float busy=fb(vec2(12.*x,65.*y));
+ if(y<hill+.00085){
+   float woods=fb(a*vec2(581.,217.));
+   color=vec3(.013,.036,.079)+vec3(.059,.085,.112)*woods;
+   color+=vec3(.143,.051,.029)*busy*exp(-7.08*y);
+   alpha=1.;
  }
- float leaf=st(-.026,.035,r-q)*st(.07,.17,y);
- cover=sat(leaf+trunk);
- vec3 wood=vec3(.097,.061,.044)+.088*st(.0,.03,-x);
- vec3 dark=vec3(.018,.065,.069);
- float autumn=st(.77,.99,key)*(1.-st(.2,.73,cone));
- vec3 hue=mix(vec3(.143,.223,.095),vec3(.41,.251,.051),autumn);
- hue=mix(hue,vec3(.07,.158,.103),.58*cone);
- float sunward=st(-.37,.96,-x+.4*y+.18*shadeLeaf+.7*rough);
- float rim=st(0.,.95,1.-(r-q)*4.35)*sunward;
- float sunlit=sat(.45*shadeLeaf+.49*sunward+.52*rough);
- vec3 leafCol=mix(dark,hue,.22+.77*sunlit);
- leafCol+=vec3(.423,.235,.062)*shade*(pow(sunlit,2.75)+.37*rim);
- leafCol*=(.48+.68*sat(y+.19)+.50*rough)*(.75+.37*shade);
- return mix(wood,leafCol,leaf);
-}
-void arbol(vec3 ro,vec3 rd,vec2 at,float high,float span,float key,float cone,float light,inout float dist,inout vec3 col){
- vec2 v=rd.xz;
- float u=dot(at-ro.xz,v)/dot(v,v);
- if(u>dist+span||u<0.)return;
- vec3 p=ro+rd*u;
- vec2 offset=p.xz-at;
- float s=length(v);
- float x=dot(offset,vec2(v.y,-v.x))/(s*span);
- float y=p.y/high;
- if(abs(x)>1.25||y<-.015||y>1.032)return;
- float a;
- vec3 c=canopy(vec2(x,y),key,cone,light,a);
- float depth=u-.79*span*sqrt(max(0.,1.-x*x))*(1.-.33*y)/s;
- if(a>.24&&depth<dist){dist=depth;col=mix(col,c,st(.15,.75,a));}
-}
-vec3 hazeTown(vec3 c,vec2 p){
- float shade=fb(p*.0061+4.7);
- float warm=.58+.42*st(.37,.65,shade);
- c*=mix(vec3(.80,.91,1.07),vec3(1.13,1.01,.89),warm);
- float a=st(348.,2150.,p.y)*.46;
- return mix(c,vec3(.405,.516,.593),a)+vec3(.082,.033,.016)*st(560.,1810.,p.y);
-}
-// An oblique survey of the lake end of town. A small grid traversal
-// limits ray intersections to the sites crossed below the tree canopy.
-const mat2 axes=mat2(.913089,.407760,-.407760,.913089);
-const vec2 origin=vec2(-6.,747.);
-const float plot=28.;
-vec2 mapTown(vec2 p){return axes*(p-origin);}
-vec2 world(vec2 q){return q*axes+origin;}
-float forestEdge(float x){return 1548.-211.*bell((x-314.)/231.)+.349*x+106.*sin((x+21.)*.006);}
-float channel(vec2 p){return abs(p.y-1467.-.132*p.x-20.*sin(p.x*.013)-5.*sin(p.x*.048));}
-bool plaza(vec2 lot){
- vec2 block=floor(lot*.25);
- return (block.x==4.&&block.y==1.)||(block.x==8.&&block.y==2.);
-}
-vec3 ground(vec2 p,vec2 q,float coast,float creek){
- float detail=N(p*1.5);
- vec2 d=abs(mod(q+2.*plot,4.*plot)-2.*plot);
- float road=min(d.x,d.y);
- float hall=1.-st(.0,.1,abs(q.y-112.)-8.);
- float width=4.76+hall*3.;
- float cover=fb(p*.012);
- vec3 grass=mix(vec3(.060,.11,.074),vec3(.271,.241,.103),cover);
- grass*=.71+.46*detail;
- vec3 c=grass;
- if(road<width+1.91){
-   c=vec3(.344,.311,.282)*(.81+.22*detail);
-   if(road>width)c=vec3(.49,.432,.356);
-   if(road<.105&&fract(max(d.x,d.y)*.26)>.38)c+=.256;
-   if(road<width&&road>width-1.7&&max(d.x,d.y)>10.){
-     float k=hsh(floor(p/5.));
-     if(k>.59)c=mix(vec3(.06,.064,.071),vec3(.73,.689,.617),st(.74,.96,k));
+ for(int i=0;i<23;i++){
+   float j=float(i);
+   float d=.032*j+.00059*j*j;
+   float base=.0027+.137*d*d+.019*d+.003*cos(x*26.+d)*d;
+   float unit=size/(1.+2.93*d);
+   float height=(y-base)/unit;
+   if(height< -1.15||height>25.)continue;
+   float phaseX=(x*(1.1-.54*nearCity)+.068*st(.17,.52,x))*(1.+2.93*d)/.0332+j*.36;
+   float lot=floor(phaseX);
+   vec3 seed=seeds(vec2(lot,j)+74.);
+   vec3 more=seeds(vec2(lot,j)+127.);
+   float dx=(fract(phaseX)-.5)*26.3;
+   float localHill=hill-(.025+.127*seed.y)*unit*18.;
+   bool terminal=j<.5&&x>.118&&x<.242;
+   float k=terminal?1.:0.;
+   if(base>localHill||x<-.22)continue;
+   if((seed.z<.245||more.x>.71||j<1.||y>hill)&&!terminal){
+     float h=10.+14.*seed.y;
+     float r=abs(dx+.62*sin(j+lot));
+     float f=sat((h-height)/h);
+     float g=.41+.53*N(vec2(dx*1.69,height*2.29))+.15*sin(4.*height+r);
+     float crown=(more.y>.51?7.8*pow(f,.64):6.2*sqrt(max(0.,1.-sq((f-.42)/.412))))*g;
+     if((r<crown||r<.51)&&height<h&&height>-.5){
+       color=vec3(.006,.019,.033)+vec3(.028,.056,.081)*g*(.55+.49*seed.x);
+       color+=vec3(.191,.073,.015)*g*exp(-.067*sq(4.-height))*(.3+.71*seed.z);
+       alpha=1.;break;
+     }
+     continue;
+   }
+   float dd=.187*seed.x+.12+.26*sin(x*8.62);
+   vec3 rd=normalize(vec3(dd,-.079,1.));
+   vec3 ro=vec3(dx,height,0.)-rd*61.;
+   vec2 dim=vec2(6.7+3.5*more.z,6.2+1.21*seed.z);
+   float best=1000.;
+   vec3 paint=vec3(.0);
+   float floors=terminal?2.:(1.+floor(4.6*more.y));
+   casa(ro,rd,dim,3.3*floors,seed.y,k,best,paint);
+   if(best<999.){
+      color=paint;
+      color+=vec3(.17,.046,.005)*seed.x*bell((height-1.72)/3.);
+      color+=vec3(.048,.061,.093)*d;
+      alpha=1.;break;
    }
  }
- if(road<width+4.&&max(d.x,d.y)>6.){
-   vec2 lamp=vec2(road-width-.81,mod(max(d.x,d.y)+8.,24.)-12.);
-   float lum=dot(lamp,lamp);
-   float lit=st(.34,.67,hsh(floor((q+5.)/24.)));
-   c+=vec3(1.,.475,.115)*lit*(1.26*exp(-lum*1.81)+.17*exp(-lum*.129));
+ if(y<hill&&x>-.21){
+   vec2 b=vec2(1.08*ledge,y);
+   float stripe=b.y+.009*sin(b.x*12.3);
+   vec2 local=vec2(b.x*98.+11.*b.y,stripe*116.);
+   vec3 rand=seeds(floor(local)+5.);
+   vec2 p=fract(local)-.5-(rand.xy-.5)*.51;
+   float sizeLamp=.05+.134*rand.z;
+   float d=length(p);
+   float lamp=bell(d/sizeLamp)*1.31+.26*bell(d/(sizeLamp*2.9));
+   float streets=st(.28,.68,busy+.37*rand.x);
+   if(rand.y>.43&&y>.013)color+=mix(vec3(1.,.455,.143),vec3(1.,.838,.58),rand.x)*streets*lamp;
+   color+=vec3(.131,.051,.017)*st(.48,.67,busy);
  }
- if(coast<55.){
-   c=mix(vec3(.068,.129,.088)*(.67+detail),c,st(49.,57.,coast));
-   float w=coast-33.;
-   if(abs(w)<5.8){
-     c=vec3(.38,.346,.306)*(.67+.35*detail);
-     if(abs(w)<.23)c+=.36;
-   }
-   float beach=22.+4.75*sin(p.y*.016)+3.*sin(p.y*.069)+2.4*detail;
-   if(coast<beach){
-     float ramp=st(.4,6.,coast);
-     float wet=.03*cos(2.2*coast);
-     c=mix(vec3(.25,.25,.232),vec3(.655,.548,.431),ramp)*(.838+.245*detail+wet);
-   }
-   c+=vec3(.32,.31,.264)*bell((coast-1.)*2.);
+ if(y<.018&&x>-.161){
+   float width=.021;
+   float r=(x+.207)/width;
+   vec3 z=seeds(vec2(floor(r),11.));
+   float h=.0068+.003*z.x;
+   float b=abs(fract(r)-.5)*width;
+   float dist=length(vec2(b,y-h));
+   if(y<.0023){color=vec3(.144,.102,.093);alpha=1.;}
+   if(y<h&&b<.00031){color=vec3(.051,.043,.04);alpha=1.;}
+   float glow=.39*bell(dist/.0044)+1.87*bell(dist/.00105);
+   color+=mix(vec3(1.,.553,.174),vec3(.934,.889,1.),step(.874,z.z))*glow*(.66+.43*z.y);
+   color+=vec3(.42,.19,.042)*bell(b/.005)*bell((y-.002)/.003);
+   alpha=max(alpha,sat(3.*glow));
  }
- if(creek<7.&&d.x>7.)c=vec3(.049,.157,.196);
+ return vec4(color,alpha);
+}
+
+// Austrocedrus. Coordinates in tree heights, looking through the foliage.
+float cpSpine(float y,float key){
+ float u=clamp(y/.97,0.,1.);
+ return u*(1.-u)*(.041*sin(5.*u+key)+.014*sin(13.*u+1.7*key)+.005*sin(33.*u+key));
+}
+// A tapered shoot. At this scale fine twigs are narrower than a pixel.
+void cpMark(vec2 p,vec2 a,vec2 b,float ra,float rb,float tone,inout vec2 ink){
+ vec2 v=b-a;
+ float t=sat(dot(p-a,v)/max(dot(v,v),1.e-10));
+ vec2 d=p-a-v*t;
+ float r=mix(ra,rb,t);
+ float sd=length(d)-r;
+ if(sd>.0011)return;
+ float cover=1.-st(-.0011,.0011,sd);
+ float light=sat(dot(d,vec2(-.72,.69))/max(.0006,r));
+ float glint=tone*(.15+.85*light*light)*st(-.002,.0001,sd);
+ ink=vec2(max(ink.x,cover),max(ink.y,glint*cover));
+}
+vec2 cpShoot(float u,float w,float rise,float sag,float side){
+ return vec2(side*w*u,w*(rise*u-sag*u*(1.-u)));
+}
+vec4 pine(vec2 uv,float seed){
+ vec2 p=vec2(.55*(uv.x-.5),uv.y);
+ float h=p.y;
+ if(h<0.||h>.99)return vec4(0.);
+ float key=1.8+seed*45.31;
+ vec3 form=seeds(vec2(key,3.13));
+ float ground=.128+.129*form.z;
+ float crown=.97-ground;
+ float width=.189+.039*form.x;
+ float shaft=cpSpine(h,key);
+ float barkN=N(p*vec2(113.,178.)+key);
+ float dx=p.x-shaft;
+ float r=(.0118+.003*form.y)*max(0.,1.-h/.975)+.00042+.008*bell(h*42.);
+ r*=.946+.11*barkN;
+ float trunk=(1.-st(-.00083,.00083,abs(dx)-r))*(1.-st(.967,.973,h));
+ vec2 ink=vec2(trunk,trunk*st(.47,.97,-dx/r)*(.3+.4*barkN));
+ // Wind-pruned limbs under the crown.
+ for(int i=0;i<9;i++){
+  vec3 k=seeds(vec2(key,24.4+float(i)));
+  float y=.05+(.08+ground)*k.z;
+  float side=k.y>.5?1.:-1.;
+  vec2 a=vec2(cpSpine(y,key),y);
+  vec2 b=a+vec2(side*(.012+.035*k.x),.043*(k.y*2.-1.));
+  cpMark(p,a,b,.00238,.0005,.16,ink);
+  cpMark(p,mix(a,b,.7),b+vec2(.011*side,.016*k.x),.0008,.00019,.28,ink);
+ }
+ // Alternating boughs. Each one has its own bend, reach and missing fans.
+ for(int i=0;i<65;i++){
+  float id=float(i);
+  vec3 rand=seeds(vec2(id+4.72,key));
+  float tier=floor(id/3.);
+  float u=(tier*3.+1.34+2.88*(rand.z-.5))/65.;
+  u=clamp(u,.002,.996);
+  float y=ground+crown*u;
+  if(abs(p.y-y)>.236)continue;
+  float side=i%3==2?(rand.x<.53?1.:-1.):(i%3==0?1.:-1.);
+  vec2 root=vec2(cpSpine(y,key),y);
+  float span=width*(.63+.37*rand.x)*pow(1.-u,.704)*(.68+.32*st(.0,.22,u));
+  vec3 bend=seeds(vec2(key+3.89,id+1.));
+  if(bend.x<.19&&u<.65)span*=.24+.39*rand.y;
+  float reach=span*(.64+.33*st(.12,.79,rand.x));
+  if(i%3==2)reach*=.18+.38*bend.z;
+  float slope=-.275+.65*rand.y+.74*u+.47*u*u;
+  float sag=.18+.5*bend.z;
+  vec2 tip=cpShoot(1.,reach,slope,sag,side);
+  vec2 q=p-root;
+  if(q.x*side<-.074||q.x*side>reach+span*.46+.009)continue;
+  if(q.y<min(0.,tip.y)-span*.52-.004||q.y>max(tip.y,0.)+span*.73+.004)continue;
+  float thick=.0031*sqrt(1.-u)+.00029;
+  float light=(.47+.53*rand.y)*(side<0.?1.:.7);
+  vec2 a=root;
+  for(int j=0;j<11;j++){
+   float stepB=float(j);
+   float t=(stepB+1.)/11.;
+   vec3 twig=seeds(vec2(id*12.31+stepB,key+.47));
+   vec2 b=root+cpShoot(t,reach,slope,sag,side);
+   b.y+=span*.038*(twig.z-.5);
+   cpMark(p,a,b,thick*(1.09-t)+.00014,thick*(1.-t)+.00014,.46*light,ink);
+   a=b;
+   if(t<.09+.19*bend.y&&u<.5&&i%3!=2)continue;
+   float len=span*(.17+.257*twig.x)*(1.07-.51*t);
+   if(length(p-b)>len*1.59+.005)continue;
+   float ang=(j%3==0?-.68:.78)+1.13*(twig.y-.5)+.41*slope;
+   if(i%3==2)ang+=1.19;
+   vec2 axis=vec2(side*cos(ang),sin(ang));
+   vec2 perp=vec2(-axis.y,axis.x)*side;
+   vec2 head=b+len*(axis+vec2(-.14*side,.23));
+   cpMark(p,b,head,.00142*(1.-u*.57),.00031,light,ink);
+   // Flattened sprays of scale leaves branch from both sides of every twig.
+   for(int k=0;k<9;k++){
+    float v=(float(k)+1.)*.1;
+    vec3 bud=seeds(vec2(id+stepB*61.71,float(k)+key*2.));
+    float hand=k%2==0?1.:-1.;
+    vec2 x=mix(b,head,v);
+    float l=len*(.27+.34*bud.y)*(1.-.66*v);
+    vec2 leaf=x+l*(axis*.59+perp*hand*(.54+.48*bud.x)+vec2(0.,.25));
+    if(length(p-x)>l*1.62+.003)continue;
+    float size=.00061+.0024*min(1.,l*71.);
+    float tint=(.46+.54*bud.z)*light;
+    cpMark(p,x,leaf,size,.00023,tint,ink);
+    vec2 off=perp*hand*(.23+.36*bud.x)*l;
+    cpMark(p,mix(x,leaf,.51),leaf+off,size*.67,.00019,tint,ink);
+    cpMark(p,mix(x,leaf,.35),leaf-off,size*.63,.00019,tint,ink);
+   }
+  }
+ }
+ if(ink.x<=0.)return vec4(0.);
+ float holes=N(p*vec2(343.,475.)+key);
+ vec3 base=vec3(.012,.025,.043)*(.77+.28*holes);
+ vec3 moon=vec3(.044,.136,.181)*(.42+.58*holes);
+ return vec4(base*ink.x+moon*ink.y,ink.x);
+}
+
+// At the mooring. All dimensions below are in fractions of the vessel's length.
+// Premultiplied strokes preserve the fine shrouds through atlas minification.
+void yaPaint(inout vec4 c,vec3 dye,float weight){
+ c=mix(c,vec4(dye,1.),sat(weight));
+}
+float yaEdge(float d){return 1.-st(-.0014,.0014,d);}
+float yaRope(vec2 p,vec2 a,vec2 b,float w){
+ float d=lineD(p,a,b);
+ return sat((w+.00118-d)*423.)*min(1.,w*1220.);
+}
+float yaSheer(float x){
+ return .117+.101*sq(x-.60)+.0015*x;
+}
+vec4 yacht(vec2 uv,float seed){
+ vec2 p=uv;
+ float x=p.x,y=p.y;
+ vec4 c=vec4(0.);
+ vec3 metal=vec3(.44,.57,.67);
+ vec3 rim=vec3(.76,.87,.92);
+ vec3 blue=vec3(.045,.094,.139);
+ vec3 black=vec3(.012,.024,.043);
+ vec3 amber=vec3(1.,.563,.178);
+ if(y<.033||y>.996||x<.003||x>.997)return c;
+ // Furled headsail, backstay, halyards and a mast with a gentle aft rake.
+ float mx=.428+.028*(y-.16);
+ vec2 head=vec2(.4503,.958);
+ if(y>.107){
+  yaPaint(c,metal*.64,yaRope(p,head,vec2(.936,.149),.00087));
+  yaPaint(c,metal*.59,yaRope(p,head,vec2(.698,.262),.00074));
+  yaPaint(c,metal*.64,yaRope(p,vec2(.447,.857),vec2(.298,.139),.0009));
+  float foil=lineD(p,vec2(.045,.157),vec2(.449,.917));
+  float roll=.0032+.00166*st(.60,.725,1.-y)+.00055*sin(y*179.);
+  float sun=sat((y-.157-(x-.045)*1.881)*73.);
+  vec3 canvas=mix(vec3(.107,.157,.206),vec3(.468,.567,.638),sun);
+  yaPaint(c,canvas*(.95+.05*sin(y*237.)),yaEdge(foil-roll));
+  yaPaint(c,metal*.51,yaRope(p,vec2(.458,.944),vec2(.444,.166),.001));
+  for(int i=0;i<2;i++){
+   float f=float(i);
+   float a=.482+.247*f;
+   vec2 base=vec2(.428+.028*(a-.16),a);
+   vec2 saddle=base+vec2(.063-.017*f,.004);
+   vec2 farEnd=base-vec2(.052-.015*f,.004);
+   yaPaint(c,metal,yaRope(p,farEnd,saddle,.00174-.0003*f));
+   yaPaint(c,blue,yaRope(p,saddle,i==0?vec2(.457,.16):vec2(.500016,.486),.00092));
+   yaPaint(c,metal*.70,yaRope(p,farEnd,i==0?vec2(.408,.166):vec2(.385016,.478),.00091));
+   if(i==1){
+    yaPaint(c,metal*.73,yaRope(p,saddle,head,.00095));
+    yaPaint(c,metal*.55,yaRope(p,farEnd,head,.00093));
+   }
+  }
+  // Cylindrical spar with a highlight on its port edge and track in shade.
+  float mr=.0073-.0034*y;
+  vec3 mast=metal*(.38+.42*st(-.006,.005,mx-x))+.51*rim*bell((x-mx+.49*mr)/.0019);
+  mast*=1.-.38*st(.43,.83,(x-mx)/mr);
+  yaPaint(c,mast,yaEdge(max(abs(x-mx)-mr,max(y-.962,.154-y))));
+  yaPaint(c,metal*.59,yaRope(p,head,head+vec2(.001,.028),.00086));
+  yaPaint(c,metal,yaRope(p,head-vec2(.011,.006),head+vec2(.014,-.005),.00167));
+  yaPaint(c,blue,yaRope(p,vec2(.414,.158),vec2(.441,.89),.001));
+  vec2 mastLamp=head+vec2(-.004,.008);
+  float r=length(p-mastLamp);
+  vec3 lamp=fract(seed*.764+.169)<.58?vec3(1.,.12,.055):vec3(.089,.896,.53);
+  yaPaint(c,lamp,.33*bell(r/.013)+.67*bell(r/.0057));
+  yaPaint(c,mix(lamp,vec3(1.),.58),yaEdge(r-.0025));
+ }
+ if(y>.31){
+  yaPaint(c,metal*.75,yaRope(p,vec2(.441,.632),vec2(.346,.132),.00093));
+  yaPaint(c,metal*.68,yaRope(p,vec2(.500016,.486),vec2(.535,.119),.00103));
+  return c;
+ }
+ // Raised stern rail, lifebuoy, wheel and bimini frame.
+ float deck=yaSheer(x);
+ yaPaint(c,metal,yaRope(p,vec2(.742,.132),vec2(.768,.205),.0016));
+ yaPaint(c,metal*.68,yaRope(p,vec2(.794,.13),vec2(.768,.205),.0013));
+ yaPaint(c,metal,yaRope(p,vec2(.712,.141),vec2(.737,.199),.00156));
+ yaPaint(c,blue,yaRope(p,vec2(.727,.201),vec2(.781,.207),.0054));
+ yaPaint(c,metal*.64,yaRope(p,vec2(.806,.122),vec2(.814,.15),.0031));
+ yaPaint(c,metal,yaEdge(abs(length((p-vec2(.815,.157))*vec2(1.57,1.))-.0217)-.0016));
+ yaPaint(c,metal*.8,yaRope(p,vec2(.838,.166),vec2(.969,.183),.00143));
+ yaPaint(c,metal*.83,yaRope(p,vec2(.963,.126),vec2(.969,.183),.002));
+ yaPaint(c,metal*.82,yaRope(p,vec2(.911,.154),vec2(.917,.221),.0018));
+ yaPaint(c,vec3(.637,.19,.10),yaEdge(abs(length(p-vec2(.939,.157))-.014)-.0041));
+ // Fibreglass hull. The near transom is foreshortened. Both paint and
+ // gunwale follow the sheer line instead of extending straight across.
+ float dry=.04+.005*sq(2.*x-1.)+.018*st(.791,.915,x);
+ float yHull=(y-dry)/max(.025,deck-dry);
+ float prow=.019+.58*(.15-y)+.018*bell((y-.043)/.022);
+ float stern=.962-.62*(.14-y)-.017*st(.03,.113,.136-y);
+ float endX=.877+.48*(y-.085);
+ float hull=max(max(prow-x,x-stern),max(dry-y,y-deck-.015*st(.83,.95,x)));
+ if(hull<.002){
+  float cool=.26+.38*st(.02,.87,yHull)+.25*blob(yHull,.77,.31);
+  cool*=.42+.57*blob(x,.224,.314)+.15*blob(x,.73,.127);
+  cool*=1.-.51*st(endX-.013,endX+.03,x);
+  vec3 paint=cool*vec3(.72,.829,.925);
+  paint+=vec3(.036,.080,.125)*blob(yHull,.247,.098);
+  paint+=rim*.19*blob(x,.124,.057)*blob(yHull,.739,.123);
+  paint+=amber*.09*blob(x,.511,.147)*st(.39,1.,yHull);
+  paint*=.962+.038*N(vec2(x*179.,y*694.));
+  paint=mix(paint,vec3(.032,.105,.168),.86*yaEdge(abs(yHull-.135)*.073-.0039));
+  paint=mix(paint,blue,yaEdge(abs(deck-y-.0086)-.0033));
+  paint=mix(paint,rim*(.34+.58*blob(x,.141,.354)),yaEdge(abs(y-deck)-.0025));
+  paint*=.38+.62*st(0.,.007,y-dry);
+  yaPaint(c,paint,yaEdge(hull));
+  for(int i=0;i<3;i++){
+   float at=.325+.123*float(i);
+   float port=length((p-vec2(at,yaSheer(at)-.027))*vec2(.54,1.));
+   yaPaint(c,metal,yaEdge(port-.0071));
+   yaPaint(c,blue*.72,yaEdge(port-.0055));
+  }
+ }
+ if(y>.106){
+  // Low coachroof, varnished trim, glazed ports and illuminated saloon.
+  float roofY=.184-.29*sq(x-.55);
+  float cabin=max(max(.257+.96*(y-.136)-x,x-.725+.43*(y-.134)),max(deck-.001-y,y-roofY));
+  float lit=blob(x,.508,.13);
+  yaPaint(c,vec3(.27,.337,.40)+amber*.34*lit,yaEdge(cabin));
+  if(cabin<.002){
+   float wtop=roofY-.013;
+   float xo=(x-.313-.38*(y-.14))/.074;
+   float pane=max(abs(fract(xo)-.5)*.074-.029,abs(y-wtop+.012)-.0115);
+   pane=max(pane,max(-xo,xo-5.)*.074);
+   float iv=floor(xo);
+   float intensity=.42+.58*fract(.78*seed+.719*iv);
+   yaPaint(c,black,yaEdge(pane-.0031));
+   vec3 glass=mix(vec3(.058,.098,.14),vec3(1.,.669,.273),intensity);
+   glass+=vec3(.24,.162,.09)*st(wtop-.018,wtop-.003,y);
+   yaPaint(c,glass,yaEdge(pane));
+   yaPaint(c,rim*(.62+.26*lit),yaEdge(abs(y-roofY+.002)-.0026));
+   yaPaint(c,vec3(.168,.088,.051),yaEdge(abs(y-deck-.007)-.003));
+  }
+  // Furled mainsail over the boom. Clipped straps and little folds.
+  float axis=.236+.033*(x-.428);
+  float q=sat((x-.439)/.32);
+  yaPaint(c,metal*.79,yaRope(p,vec2(.427,.234),vec2(.777,.246),.0043));
+  yaPaint(c,blue,yaRope(p,vec2(.438,.183),vec2(.602,.237),.0022));
+  yaPaint(c,metal*.79,yaRope(p,vec2(.681,.131),vec2(.708,.244),.0021));
+  float fold=N(vec2(x*67.,seed+4.));
+  float thick=(1.-.55*q)*(.038+.011*fold);
+  float z=(y-axis)/thick;
+  float bundle=max(max(.435-x,x-.763),max(axis-y,y-axis-thick));
+  vec3 sail=mix(vec3(.055,.087,.138),vec3(.284,.390,.486),st(.39,.964,z));
+  sail*=.76+.35*fold+.08*sin(287.*x+z*2.);
+  sail*=.30+.70*st(.002,.005,abs(fract(13.2*x)-.65)/13.2);
+  yaPaint(c,sail,yaEdge(bundle));
+  yaPaint(c,blue,yaRope(p,vec2(.056,.151),vec2(.215,.136),.0054));
+  // Rod rigging and lifelines, foreground.
+  yaPaint(c,metal*.75,yaRope(p,vec2(.441,.632),vec2(.346,.132),.00093));
+  yaPaint(c,metal*.68,yaRope(p,vec2(.500016,.486),vec2(.535,.119),.00103));
+  for(int i=0;i<=8;i++){
+   float at=.048+.108*float(i);
+   float ht=yaSheer(at);
+   yaPaint(c,metal*.78,yaRope(p,vec2(at,ht),vec2(at-.003,ht+.049),.00109));
+  }
+  float wire=deck+.047+.003*cos(58.17*(x-.048));
+  yaPaint(c,metal*.89,yaEdge(max(max(.045-x,x-.94),abs(y-wire)-.00089)));
+  yaPaint(c,metal,yaRope(p,vec2(.044,.198),vec2(.027,.147),.00194));
+  yaPaint(c,metal*.65,yaRope(p,vec2(.916,.180),vec2(.929,.123),.0021));
+ }
+ // Fenders in front of the hull and a warm leak from the companionway.
+ for(int j=0;j<3;j++){
+  float tx=.633+.028*float(j)+.121*step(1.5,float(j));
+  float yy=yaSheer(tx);
+  yaPaint(c,metal,yaRope(p,vec2(tx,yy+.04),vec2(tx-.007,yy-.011),.0011));
+  yaPaint(c,blue,yaRope(p,vec2(tx-.003,yy-.005),vec2(tx-.006,yy-.033),.0092));
+  yaPaint(c,mix(blue,rim*.7,blob(x,tx-.009,.005)),yaRope(p,vec2(tx-.003,yy-.005),vec2(tx-.006,yy-.033),.0079));
+ }
+ c.rgb+=c.a*vec3(.278,.129,.037)*blob(x,.53,.193)*blob(y,.15,.032);
+ c.rgb=min(c.rgb,vec3(c.a));
  return c;
 }
-vec4 pueblo(vec2 uv,vec4 bg){
- if(uv.y>.579||uv.x<.017)return bg;
- vec3 dw=rayAt(uv);
- float plane=-altitude/dw.y;
- vec2 pos=plane*dw.xz;
- float coast=pos.x-shoreX(pos.y);
- float maxZ=forestEdge(pos.x);
- if(coast< -65.||pos.y>maxZ*1.23||pos.y<380.)return bg;
- vec2 q=mapTown(pos);
- vec2 cityEye=mapTown(vec2(0.));
- vec2 cityDir=axes*dw.xz;
- vec3 ro=vec3(cityEye.x,altitude,cityEye.y),rd=vec3(cityDir.x,dw.y,cityDir.y);
- float riv=channel(pos);
- bool land=coast>=0.&&pos.y<maxZ;
- vec3 shade=land?ground(pos,q,coast,riv):bg.rgb;
- float best=plane;
- float enter=(altitude-34.)/(-rd.y);
- vec2 cell=floor((cityEye+cityDir*enter)/plot);
- vec2 direction=sign(cityDir);
- vec2 delta=plot/max(abs(cityDir),vec2(.0000001));
- vec2 nearT=((cell+.5+.5*direction)*plot-cityEye)/cityDir;
- for(int i=0;i<min(int(iResolution.x),22);i++){
-  vec2 center=(cell+.5)*plot;
-  vec2 loc=world(center);
-  float edge=loc.x-shoreX(loc.y);
-  float river=channel(loc);
-  bool park=plaza(cell);
-  if(edge>13.&&loc.y<forestEdge(loc.x)+20.){
-    vec3 key=seeds(cell+31.1);
-    vec3 more=seeds(cell+124.94);
-    vec2 b=mod(cell,4.);
-    vec2 front=step(vec2(2.),b)*2.-1.;
-    vec2 shift=vec2(b.x==0.?3.25:(b.x==3.?-3.25:0.),b.y==0.?3.25:(b.y==3.?-3.25:0.));
-    bool block=!park&&edge>61.&&river>11.&&more.y>.091;
-    float density=st(.5,2.7,key.x+1.86*more.z);
-    vec2 off=center+shift+(key.xy-.5)*3.1;
-    vec2 sz=vec2(4.93+2.86*key.x,5.51+3.05*more.z);
-    float wall=3.18*(1.+floor(3.44*more.x));
-    if(more.y>.81){sz=vec2(8.5,9.4);wall=10.24+3.*key.x;}
-    if(block){
-      vec3 o=ro-vec3(off.x,0.,off.y);
-      if(more.z>.56)casa(o,rd,sz,wall,key.z,0.,best,shade);
-      else casa90(vec3(o.z,o.y,-o.x),vec3(rd.z,rd.y,-rd.x),sz,wall,key.z,0.,best,shade);
-      vec2 sh=q-off;
-      if(land&&best==plane&&abs(sh.y+.11*sh.x)<sz.y+2.&&sh.x>0.&&sh.x<sz.x+2.*wall)shade*=vec3(.41,.51,.64);
-    }
-    vec2 tree=block?center-front*vec2(8.7,9.2):center+(key.xy-.5)*6.;
-    float height=block?mix(8.,19.,key.y):mix(17.,32.,key.x);
-    float con=block?step(.6,more.x):step(.75,key.z);
-    if(edge>49.||edge<30.){
-     if(river>5.){
-       float span=(con>.5?.235:.35)*height;
-       if(land&&best==plane&&length((q-tree-vec2(.56,-.16)*height)*vec2(.57,1.))<span)shade*=vec3(.34,.42,.64);
-       arbol(ro,rd,tree,height,span,key.x,con,.35+.63*more.z,best,shade);
-     }
-    }
-    if(!block||more.x>.55){
-      tree=center+vec2(7.8,-7.9)*(key.y<.5?-1.:1.);
-      arbol(ro,rd,tree,12.+14.*key.z,5.1+2.4*more.x,more.z,.11,.89,best,shade);
-    }
-  }
-  if(min(nearT.x,nearT.y)>best)break;
-  bool east=nearT.x<nearT.y;
-  if(east){cell.x+=direction.x;nearT.x+=delta.x;}else{cell.y+=direction.y;nearT.y+=delta.y;}
- }
- if(!land&&best>=plane)return bg;
- float cloud=fb(best*dw.xz*.0034);
- shade*=.76+.34*st(.29,.69,cloud);
- return vec4(hazeTown(shade,best*dw.xz),1.);
-}
-// Port and the line of sailing dinghies off the promenade.
-vec4 puerto(vec2 uv,vec4 bg){
- if(uv.y>.51||uv.y<.056||uv.x>.575||uv.x<.051)return bg;
- vec3 d=rayAt(uv);
- vec2 at=-altitude*d.xz/d.y;
- float delta=at.x-shoreX(at.y);
- if(delta>89.||delta< -315.)return bg;
- float nearZ=-altitude/d.y;
- vec3 c=bg.rgb;
- vec2 moor=vec2(-144.,619.);
- const mat2 port=mat2(.88,.475,-.475,.88);
- vec2 eye=port*(-moor);
- vec2 v=port*d.xz;
- vec3 ro=vec3(eye.x,altitude,eye.y),rd=vec3(v.x,d.y,v.y);
- // Three timber buildings, projecting eaves, terminal and boat shed.
- if(uv.y>.109&&uv.y<.311&&uv.x>.20&&uv.x<.475){
-   casa(ro-vec3(13.,0.,-49.),rd,vec2(7.,20.6),5.1,.762,1.,nearZ,c);
-   casa(ro-vec3(12.,0.,-9.),rd,vec2(7.8,16.9),6.8,.878,1.,nearZ,c);
-   casa(ro-vec3(13.,0.,33.),rd,vec2(6.8,21.9),4.2,.526,1.,nearZ,c);
-   casa(ro-vec3(10.,0.,73.),rd,vec2(5.7,12.),4.,.336,1.,nearZ,c);
- }
- vec2 p=eye+v*((2.12-altitude)/d.y);
- float x=p.x,y=p.y;
- float dock=max(max(-100.-x,x-5.),abs(y)-2.28);
- float arm=max(abs(x+94.)-5.9,max(-42.-y,y-28.));
- float quay=min(dock,arm);
- float inner=arm<dock?abs(x+94.)-5.9:abs(y)-2.28;
- if(quay<.04){
-    vec3 slats=vec3(.57,.472,.37)*(.78+.33*hsh(floor(vec2(x,y)*2.)));
-    if(inner>-.45)slats=vec3(.88,.852,.715);
-    return vec4(slats,1.);
- }
- if(min(max(abs(y+2.35)-.7,abs(x+45.)-39.),max(abs(x+100.)-.75,abs(y+7.)-35.))<0.)
-    return vec4(.12,.135,.133,1.);
- if(x<2.&&x> -88.){
-   float f=abs(fract((x-.47)*.126)-.5)*7.94;
-   if(abs(abs(y)-2.1)<.4||((abs(y-3.35)<2.&&f<.26)))return vec4(.86,.86,.825,1.);
- }
- if(nearZ< -altitude/d.y)return vec4(c,1.);
- // The excursion boat alongside the pier.
- if(abs(x+108.)<12.&&abs(y+5.)<26.){
-    vec2 q=p+vec2(107.,6.);
-    float keel=max(abs(q.x)-5.+.011*q.y*q.y,abs(q.y)-19.);
-    if(keel<0.){
-      vec3 hull=vec3(.98,.941,.817);
-      if(keel>-.98&&q.y< -9.)hull=vec3(.121,.161,.183);
-      if(abs(q.x)<3.6&&abs(q.y)<13.3){
-        if(abs(q.x)>3.||q.y< -11.)hull=vec3(.042,.092,.149);
-        if(abs(q.x)<2.4&&abs(q.y)<5.)hull=vec3(.591,.143,.076);
-      }
-      return vec4(hull,1.);
-    }
- }
- if(bg.a<.1&&delta< -22.){
-  for(int i=0;i<19;i++){
-   vec3 k=seeds(vec2(float(i),41.2));
-   float z=722.+26.*float(i)+12.*k.x;
-   vec2 place=vec2(shoreX(z)-50.-117.*k.y,z);
-   vec2 a=screen(vec3(place.x,0.,place.y));
-   float size=(.61+.75*k.z)*lens/z;
-   vec2 b=(uv-a)*vec2(ASPECT,1.)/size;
-   if(abs(b.x)>8.||b.y< -1.7||b.y>15.2)continue;
-   float base=abs(b.x)*.084;
-   if(length(vec2(b.x*.21,b.y-.42+base))<.84){
-      vec3 hull=mix(vec3(.966,.966,.89),vec3(.64,.068,.049),step(.81,k.x));
-      return vec4(mix(vec3(.12,.136,.175),hull,st(-.37,.22,b.y)),1.);
-   }
-   if(k.z>.24&&b.y>0.&&b.y<11.){
-      if(abs(b.x+.5)<.19||abs(b.x+3.3-b.y*.254)<.095)
-           return vec4(.942,.857,.766,1.);
-   }
-  }
- }
- // Tall poplars and coihues cast uneven shadows across the paths.
- if(at.y>505.&&at.y<1490.&&delta>0.){
-   float t0=nearZ;
-   for(int j=0;j<11;j++){
-     float n=floor(at.y/15.)-float(j);
-     vec3 k=seeds(vec2(n,8.));
-     float z=15.*n+4.+7.*k.x;
-     if(z<486.||z>1443.||k.z<.11)continue;
-     float x=shoreX(z)+((k.y<.46&&z>720.)?21.:43.)+6.*k.x;
-     float height=10.+16.*k.y;
-     float width=k.z>.72?height*.18:height*.36;
-     arbol(vec3(0.,altitude,0.),d,vec2(x,z),height,width,k.x,.16,.82,t0,c);
-   }
-   if(t0<nearZ)return vec4(hazeTown(c,at),1.);
- }
- return bg;
-}
-// Alpha carries a material tag: water 0, sky 0.66 and opaque terrain 1.
-void mainImage(out vec4 color,in vec2 fc){
+
+// All imagery below is computed locally. The 4:3 render target holds
+// mountain and sky radiance, three tree profiles, sailboats and town.
+void mainImage(out vec4 c, in vec2 fc){
  vec2 uv=fc/iResolution.xy;
- vec4 base=landscape(uv);
- color=puerto(uv,pueblo(uv,base));
+ if(uv.y>=1./3.){
+  vec2 a=vec2((uv.x-.5)*2.56,(uv.y-1./3.)*1.92);
+  c=cordillera(a);
+ }else if(uv.y<1./6.){
+  c=costanera(vec2(uv.x*1.632-.32,uv.y*1.224-.009));
+ }else{
+  float h=6.*uv.y-1.;
+  if(uv.x<.4125){
+    float id=uv.x/.06875;
+    c=pine(vec2(fract(id),h),fract(.182+.619*floor(id)));
+  }else if(uv.x<.6625){
+    float id=(uv.x-.4125)*8.;
+    c=yacht(vec2(fract(id),h),id>1.?.91:.312);
+  }else{
+    vec2 p=vec2((uv.x-.6625)/.3375,h);
+    c=vec4(fb(p*vec2(47.,13.)),fb(p*vec2(40.,80.)+11.1),N(p*vec2(442.,264.)),N(p*vec2(194.,110.)));
+  }
+ }
 }
+
 /*
 Contains code and techniques adapted from gokayfem/shader-skills,
 templates/{terrain,cloudline-forest,ocean}.glsl and glsl/shading.glsl.
@@ -677,3 +809,4 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 */
+
