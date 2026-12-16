@@ -14,7 +14,7 @@ Cada carpeta contiene una demo, su punto de entrada en `index.html` y una guía 
 
 | Demo | Exploración | Código |
 | --- | --- | --- |
-| [Lácar](https://franpiaggio.github.io/visualizador/demos/lacar/?v=2) | Un vuelo nocturno sobre el lago, entre los cipreses y las luces de San Martín de los Andes. | [`lacar/`](lacar/) |
+| [Lácar](https://franpiaggio.github.io/visualizador/demos/lacar/?v=3) | Un vuelo al atardecer sobre los techos, la costanera y el muelle de San Martín de los Andes. | [`lacar/`](lacar/) |
 | [Surco](https://franpiaggio.github.io/visualizador/demos/surco/) | El cañón por el que vuela la cámara resulta ser el surco de un vinilo. | [`surco/`](surco/) |
 | [Dune](https://franpiaggio.github.io/visualizador/demos/dune/) | ¿Qué hace que una nave parezca enorme en medio del espacio vacío? | [`dune/`](dune/) |
 | [Pleamar](https://franpiaggio.github.io/visualizador/demos/pleamar/) | El peso de una ballena se siente en el agua antes y después del salto. | [`pleamar/`](pleamar/) |
@@ -50,7 +50,7 @@ Abrí [la galería local](http://localhost:8000/) o entrá directo en [Dune](htt
 
 ## Para leer el código
 
-- [Lácar](lacar/) combina un panorama de alta resolución con un recorrido en tres dimensiones. Las luces de la costa y del velero se reflejan en las olas.
+- [Lácar](lacar/) usa trazado de rayos en GLSL para recorrer la ciudad en 3D. Al arrastrar podés rodear la hostería o mirar la cubierta del velero.
 - [Surco](surco/) calcula el paisaje, el vinilo, la púa y la cámara en un solo fragment shader. El [making of](https://franpiaggio.github.io/visualizador/demos/surco/?making-of) permite ver el relieve y las piezas por separado.
 - [Dune](dune/) genera la geometría de la flota y anima la cámara con JavaScript. Los shaders calculan los materiales y la luz.
 - [Supernova](supernova/) permite comparar la imagen final con cada paso del render.

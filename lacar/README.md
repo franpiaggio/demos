@@ -1,26 +1,28 @@
 # Lácar
 
-[Ver la demo](https://franpiaggio.github.io/visualizador/demos/lacar/?v=2) · [Velero](https://franpiaggio.github.io/visualizador/demos/lacar/?v=2#t=10) · [Aurora](https://franpiaggio.github.io/visualizador/demos/lacar/?v=2#t=20) · [Galería](https://franpiaggio.github.io/visualizador/demos/)
+[Ver la demo](https://franpiaggio.github.io/visualizador/demos/lacar/?v=3) · [Hostería](https://franpiaggio.github.io/visualizador/demos/lacar/?v=3#t=7.5) · [Velero](https://franpiaggio.github.io/visualizador/demos/lacar/?v=3#t=12.5) · [Bahía](https://franpiaggio.github.io/visualizador/demos/lacar/?v=3#t=21) · [Galería](https://franpiaggio.github.io/visualizador/demos/)
 
-[![La Vía Láctea sobre la bahía del Lácar](portada.webp)](https://franpiaggio.github.io/visualizador/demos/lacar/?v=2)
+[![La hostería vista desde la costanera del Lácar](portada.webp)](https://franpiaggio.github.io/visualizador/demos/lacar/?v=3)
 
-Un vuelo de 28 segundos sobre el lago. La cámara pasa entre cipreses, baja hasta dos metros sobre el agua y se acerca a un velero fondeado. Cuando vuelve a tomar altura aparece una aurora sobre las cumbres.
+Un vuelo de 24 segundos sobre San Martín de los Andes al atardecer. La cámara baja entre los techos, pasa frente a una hostería de madera y sale al lago. Desde la proa de un velero se alcanza a ver el muelle, y al tomar altura aparece la curva de la bahía.
 
-La curva de la costa, el muelle y las fachadas de madera toman referencias de San Martín de los Andes. La silueta de la cordillera, la posición de las casas y el cielo son una interpretación libre. Todas las imágenes de la escena se generan en GLSL. La portada se usa en la galería y en esta guía.
+La costa, la forma del muelle y la arquitectura se inspiran en mapas y fotos de San Martín de los Andes. Las calles, las casas y el relieve son una interpretación libre. El visor genera toda la escena con dos fragment shaders en WebGL 2. La imagen de portada se usa en la galería y en esta guía.
 
-## Cómo se dibuja
+## Explorar
 
-[**valle.glsl**](valle.glsl) construye un atlas en la GPU, una sola vez por sesión. La parte superior contiene la cordillera, el cielo y las siluetas de los bosques. Un rayo busca la primera intersección con el relieve a cada altura y azimut. La inclinación de cada ladera determina cuánta nieve acumula. Un segundo recorrido comprueba si otra cumbre le tapa la luz. El resto del atlas contiene los barrios de la costa, los perfiles de seis cipreses y dos variantes del velero. La resolución máxima del atlas es de 4096 × 3072.
+Tocá o hacé clic para pausar. Arrastrá en cualquier dirección para mover la cámara alrededor del punto de interés, incluso en pausa. Cuando soltás, la cámara vuelve al recorrido. Probalo frente a los balcones o cuando el velero pasa por debajo de la cámara.
 
-[**lacar.glsl**](lacar.glsl) calcula un rayo desde la cámara en movimiento por cada píxel de pantalla. Los cipreses y los veleros se proyectan sobre planos situados en el espacio. Las dos secciones del muelle, la orilla, el agua y el fondo están a distancias distintas. Las olas modifican la dirección del reflejo y la intensidad de la luz según el ángulo de la mirada. El mismo pase anima la niebla, el balanceo de los barcos, los meteoros y la aurora.
+La barra espaciadora pausa y R vuelve al inicio. Las flechas izquierda y derecha avanzan o retroceden un segundo durante el vuelo y 1/30 de segundo en pausa. Con Mayús y las flechas podés saltar un segundo en pausa.
 
-[**index.html**](index.html) conecta los dos fragment shaders mediante WebGL 2. Solo necesita el navegador y el código de esta carpeta. El visor ajusta la resolución durante la reproducción y la aumenta al pausar. Los shaders incluyen el aviso MIT de las funciones y técnicas adaptadas de [shader-skills](https://github.com/gokayfem/shader-skills).
+## Cómo funciona
 
-## Controles
+[**valle.glsl**](valle.glsl) calcula las elevaciones de la cordillera, la luz sobre las laderas, el cielo y un mapa de sombras de la ciudad. Estos datos quedan en una textura generada en la GPU al abrir la demo.
 
-Tocá o hacé clic para pausar y reanudar. Arrastrá en horizontal para recorrer el plano. La barra espaciadora pausa, R vuelve al inicio y las flechas avanzan o retroceden de a un segundo. En pausa, cada toque de flecha mueve 1/30 de segundo.
+[**lacar.glsl**](lacar.glsl) lanza un rayo por píxel desde la posición actual de la cámara. Recorre las manzanas en orden de distancia y busca la intersección más cercana con los árboles, las casas y sus detalles. En la costa comprueba también los bancos, los faroles, las piedras, el muelle y los barcos. Cuando el rayo llega al agua, la pendiente de las olas desvía un segundo rayo hacia la misma escena para calcular el reflejo. Los interiores iluminados se simulan en los vidrios.
 
-Para correrlo localmente, ejecutá `python3 -m http.server 8000` desde la raíz del repositorio y abrí [Lácar](http://localhost:8000/lacar/).
+[**index.html**](index.html) conecta los dos pases y gestiona los controles. Ajusta la resolución durante el vuelo y la aumenta al pausar. Para correrlo localmente, ejecutá `python3 -m http.server 8000` desde la raíz del repositorio y abrí [Lácar](http://localhost:8000/lacar/).
+
+Los dos archivos GLSL incluyen el aviso MIT de las funciones y técnicas adaptadas de [shader-skills](https://github.com/gokayfem/shader-skills).
 
 ## Referencias del paisaje
 
