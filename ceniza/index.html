@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#060306">
+<meta name="description" content="Un viaje de 43 segundos por una ciudad orbital. WebGL 2 y GLSL en tiempo real.">
+<title>Anillo de ceniza</title>
+<style>
+*{margin:0}html,body{overflow:hidden;background:#060306}
+canvas,video{position:fixed;inset:0;width:100%;height:100%;outline:none;touch-action:none;cursor:grab;-webkit-tap-highlight-color:transparent;user-select:none}
+canvas:active{cursor:grabbing}video{object-fit:cover;cursor:pointer}
+</style></head>
+<body><canvas role="button" tabindex="0" aria-label="Pausar Anillo de ceniza"></canvas>
+<video playsinline muted loop hidden aria-label="Anillo de ceniza, versión en video"></video>
+<script src="shaders.js"></script>
+<script src="city.js"></script>
+<script src="main.js"></script>
+</body>
+</html>

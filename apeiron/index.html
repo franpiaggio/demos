@@ -1,0 +1,1419 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#030307">
+  <meta name="description" content="Un viaje de 46 segundos por un templo fractal infinito. Gráficos generados en vivo con WebGL 2.">
+  <title>Ápeiron</title>
+  <style>
+    * { box-sizing:border-box }
+    [hidden] { display:none !important }
+    body { margin:0; font:14px system-ui,sans-serif; overflow:hidden; color:white; background:#030307 }
+    main { display:grid; place-items:center; height:100vh; height:100dvh; isolation:isolate; position:relative }
+    canvas { width:min(100vw,177.77778vh); width:min(100vw,177.77778dvh); height:auto; aspect-ratio:16/9; display:block }
+    header,footer { position:absolute; left:0; right:0; display:flex; align-items:center; z-index:2;
+      padding: clamp(16px,3.1vw,44px); transition:opacity .45s; gap:18px; text-shadow:0 1px 8px black }
+    header { top:0; pointer-events:none; padding-top:max(22px,env(safe-area-inset-top)); gap:12px;
+      background:linear-gradient(#02020a90,transparent); padding-bottom:55px }
+    h1 { font-size:13px; font-weight:600; letter-spacing:.34em; margin:0 }
+    #chapter { margin-left:auto; font-size:10px; letter-spacing:.17em; text-transform:uppercase; color:#e4e3f4 }
+    footer { bottom:0; padding-top:72px; padding-bottom:max(20px,env(safe-area-inset-bottom)); background:linear-gradient(transparent,#020209db) }
+    .idle header,.idle footer {opacity:0}
+    .idle { cursor:none }
+    .idle footer {pointer-events:none}
+    .idle footer:focus-within {opacity:1;pointer-events:auto}
+    button { appearance:none; background:none; border:0; padding:0; display:grid; place-items:center;
+      color:#fff; border-radius:50%; min-width:40px; height:42px; cursor:pointer; font:inherit; touch-action:manipulation }
+    button:hover { background:#ffffff26 }
+    svg { width:20px; height:20px; fill:currentColor; display:block }
+    #colors::before { content:''; width:16px; height:16px; border-radius:50%;
+      background:conic-gradient(from var(--angle,0deg),#ffbc46,#ff5e88,#845dff,#5ccfff,#62ffdc,#ffbc46);
+      box-shadow:0 0 0 1px #fff4; mask-image:radial-gradient(circle,transparent 35%,#000 43%);
+      -webkit-mask-image:radial-gradient(circle,transparent 35%,#000 43%) }
+    #colors::after { content:''; width:4px; height:4px; position:absolute; border-radius:100%; background:white;
+      transform:rotate(var(--angle,0deg)) translateY(-6px); transition:transform .35s; box-shadow:0 0 2px #00111e70 }
+    #play svg {width:18px;height:18px}
+    #play .pause,#play[aria-label="Pausar"] .start {display:none}
+    #play[aria-label="Pausar"] .pause {display:block}
+    .timeline { display:flex; flex:1; align-items:center; position:relative; min-width:40px }
+    .track { position:absolute; width:100%; height:2px; background:#ffffff50; pointer-events:none }
+    .track::after {content:''; position:absolute; top:0; left:0; width:var(--progress,0%); height:2px; background:white }
+    .track i { display:block; width:2px; height:6px; background:#fff8; position:absolute; top:-2px }
+    input { appearance:none; width:100%; height:42px; border:0; background:transparent; margin:0; cursor:pointer; position:relative }
+    input::-webkit-slider-thumb { appearance:none; width:10px; height:10px; border-radius:50%; background:white }
+    input::-moz-range-thumb { width:10px; height:10px; background:white; border:0; border-radius:50% }
+    input::-moz-range-track { background:none }
+    :focus-visible { outline:2px solid white; outline-offset:2px }
+    output,#speed { font:12px ui-monospace,monospace; font-variant-numeric:tabular-nums; white-space:nowrap }
+    output span {opacity:.6}
+    #status {position:absolute; max-width:min(80vw,430px); line-height:1.6; text-align:center; margin:0}
+    @media(max-width:680px) {
+      footer {padding-inline:8px;gap:5px}
+      header {gap:7px}
+      #chapter {font-size:9px}
+      output span {display:none}
+      output {padding-inline:4px}
+    }
+    @media(max-width:360px) {
+      footer {padding-inline:3px;gap:3px}
+      button {min-width:35px}
+      output {display:none}
+    }
+    @media(orientation:portrait) {
+      header {top:calc(50% - 28.125vw - 68px);padding:18px}
+      footer {bottom:calc(50% - 28.125vw - 76px);padding-block:16px}
+    }
+    @media(prefers-reduced-motion: reduce) {header,footer,#colors::after {transition:none}}
+  </style>
+</head>
+<body>
+  <main id="stage">
+    <canvas id="screen" width="640" height="360" aria-label="Un templo de oro suspendido en el cosmos se abre. La cámara atraviesa un laberinto de fractales, un altar, una galería infinita y la bóveda."></canvas>
+    <header>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path stroke="currentColor" stroke-width="1.45" fill="none" d="M12 1 22 19H2ZM12 23 2 5H22ZM12 8 16 15H8Z"/></svg>
+      <h1>ÁPEIRON</h1>
+      <div id="chapter">01 / Umbral</div>
+    </header>
+    <p role="status" id="status">Preparando los shaders…</p>
+    <footer>
+      <button id="play" aria-label="Reproducir" title="Reproducir o pausar (espacio)">
+        <svg class="start" viewBox="0 0 24 24"><path d="M5 2 22 12 5 22Z"/></svg>
+        <svg class="pause" viewBox="0 0 24 24"><path d="M5 3h5v18H5zm9 0h5v18h-5z"/></svg>
+      </button>
+      <output><time id="clock">0:00</time><span> / 0:46</span></output>
+      <div class="timeline">
+        <div class="track" aria-hidden="true"></div>
+        <input type="range" aria-label="Tiempo en segundos" min="0" max="46" step="0.01" value="0">
+      </div>
+      <button id="colors" aria-label="Cambiar colores (C) · Paleta 1 de 4" title="Cambiar colores (C) · Paleta 1 de 4"></button>
+      <button id="speed" aria-label="Cambiar velocidad" title="Velocidad">1×</button>
+      <button id="full" aria-label="Pantalla completa" title="Pantalla completa (F)">
+        <svg viewBox="0 0 24 24" fill="none"><path fill="none" stroke="currentColor" stroke-width="2" d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg>
+      </button>
+    </footer>
+    <noscript>Ápeiron requiere JavaScript y WebGL 2.</noscript>
+  </main>
+  <script>window.apeiron = {};</script>
+  <script>
+// The aperture mechanism consists of twenty-four triangular plaques in three
+// concentric octahedra. One plane test per plaque, then barycentric folding.
+(() => {window.apeiron.shrine = `
+const vec3 fire=vec3(1.43,.38,.04);
+const vec3 cyan=vec3(.008,.72,1.6);
+float braid(float x,float w){return 1./(1.+sq(x/w));}
+float tripleMin(vec3 xyz){return min(min(xyz.x,xyz.y),xyz.z);}
+float tripleMax(vec3 xyz){return max(max(xyz.x,xyz.y),xyz.z);}
+vec3 tiles(vec3 eye, vec3 rd, float t, float k, vec3 bg){
+  float unwrap=sm(.65+1.44*k,5.44+1.05*k,t);
+  float align=sm(4.95,7.62,t);
+  float parity=k==1.?-1.:1.;
+  float spin=.12+.84*unwrap+.18*unwrap*sin(t*2.+k);
+  float tilt=unwrap*(.53+.32*sin(1.7*t+k))*(1.-align);
+  float a=parity*(t*(.23+.046*k)+.41*k+.17+align*.74);
+  mat2 ry=rot((1.-align)*(.37+.63*t+1.13*k-PI));
+  mat2 rx=rot((1.-align)*(.35*sin(.94*t)+.25-.82*k));
+  rd.xy=rot(a)*rd.xy;
+  eye.xz=ry*eye.xz; rd.xz=ry*rd.xz;
+  eye.yz=rx*eye.yz; rd.yz=rx*rd.yz;
+  float scale=exp2(-.87*k);
+  float r=scale*(1.+unwrap*(.53+.17*cos(2.*t-.8*k)));
+  float best=100.;
+  vec3 bary=vec3(.0),norm=vec3(0.);
+  float face=0., view=0.;
+  for (int i=0;i<8;i++){
+    vec3 o=vec3((i&1)==0?1.:-1.,(i&2)==0?1.:-1.,(i&4)==0?1.:-1.);
+    vec3 n=o*.57735027, u=vec3(o.x,-o.y,0.)*.70710678, v=cross(n,u);
+    vec3 pole=n*cos(tilt)+u*sin(tilt);
+    vec3 tangent=u*cos(tilt)-n*sin(tilt);
+    vec3 center=r*n*.57735027;
+    float f=dot(rd,pole);
+    float depth=dot(center-eye,pole)/(f+1.e-8);
+    if(depth<.01||depth>best)continue;
+    vec3 hit=(eye+rd*depth-center)/scale;
+    if(dot(hit,hit)>.68)continue;
+    vec2 p=rot(spin)*vec2(dot(hit,tangent),dot(hit,v));
+    vec3 b=vec3(p.x*.70710678,p.x*-.70710678,0.)+p.y*vec3(.40824829,.40824829,-.81649658)+.33333333;
+    float lo=tripleMin(b);
+    float hi=tripleMax(b);
+    if(lo<.002)continue;
+    float di=min(abs(hi-.5),abs(lo-.166667));
+    if(lo>.049 && di>.031 && hi<.83 && lo>.34-.315*unwrap)continue;
+    best=depth; bary=b; norm=pole; face=float(i); view=abs(f);
+  }
+  if(best>90.)return bg;
+  vec3 q=bary;
+  float lo=tripleMin(q), hi=tripleMax(q), d=length(q-.333333);
+  float px=clamp(.61*best/(uResolution.y*max(.22,view)*scale),.00085,.017);
+  vec3 rfl=reflect(rd,norm);
+  float l=.5+.5*dot(norm,normalize(vec3(.84,.7,-.35)));
+  float rays=pow(sat(.5+.5*cos(rfl.y*13.+rfl.x*6.+t*1.8)),6.);
+  float roll=.5+.5*cos(.96*face-3.2*t+hi*6.+k);
+  float star=min(abs(hi-.5),abs(lo-.166667));
+  float ridge=braid(lo-.008,px*1.5)+braid(lo-.039,px)+braid(star-.014,px);
+  float nail=braid(hi-.955,.009)+braid(hi-.914,.006);
+  float wire=0.,petal=0.;
+  float unit=1.;
+  for(int j=0;j<4;j++){
+    float w=px*unit;
+    float edge=abs(tripleMax(q)-.5);
+    float core=length(q-.333333);
+    float ring=abs(core-.22);
+    float key=braid(ring,w)+.73*braid(edge,w);
+    wire+=key*sm(.043,.007,w);
+    petal+=braid(core-.09,max(w,.012))*sm(.051,.014,w);
+    vec3 v=step(.5,q);
+    q=dot(v,v)<.5?1.-2.*q:2.*q-v;
+    unit*=2.;
+  }
+  float glint=braid(sin(52.*lo+4.*rfl.y-1.1*t),.16);
+  vec3 base=k==1.?cyan:fire;
+  vec3 gem=k==1.?fire:cyan;
+  vec3 col=(base*.021+vec3(.003,.006,.021))*(1.+l);
+  col+=base*(.038+.23*l+.66*rays)*(.47*wire+.23*glint+.34*braid(star,.022));
+  col+=base*(.21+roll*1.33)*ridge;
+  col+=gem*(1.+.75*roll)*(.81*nail+.17*petal);
+  col+=vec3(1.,.84,.5)*(1.+rays)*braid(1.-hi,.022)*4.1;
+  float fleck=braid(abs(lo-.025),px*.66)*(.45+.45*sin(162.*hi+4.*t));
+  float lacquer=braid(.5-fract(lo*36.),px*20.)*sm(.009,.002,px);
+  float threads=braid(.009-abs(.474-hi),px*.72)+braid(.009-abs(.145-lo),px*.72);
+  col+=base*(.51*fleck+(.074*lacquer+.13*threads)*(1.+rays*2.));
+  col+=base*.62*braid(view-.075,.052);
+  col+=vec3(1.,.77,.45)*(.11+.66*roll)*wire*braid(.97-hi,.034);
+  return mix(bg,col,sm(.012,.082,view));
+}
+vec3 scene(vec2 p,float t){
+  float zoom=sm(5.15,10.4,t);
+  float open=sm(1.,5.,t);
+  float dist=mix(2.98-.116*t+.17*cos(t*1.48),.09,zoom);
+  vec2 x=rot(.068*t)*p*(.94-.33*zoom)+vec2(.57+.033*t,-.25);
+  vec3 c=sky(x,t)*vec3(.29,.62,1.04);
+  vec2 dir=p/(.00001+length(p));
+  float r=length(p), a=atan(p.y,p.x+.0001);
+  float grain=fbm(dir*4.+t*.11)+.44*fbm(dir*22.-t*.18);
+  float shafts=exp(grain*1.73-2.77*r);
+  c+=mix(cyan,vec3(.31,.069,.92),.5+.5*cos(3.*a+t*.47))*.26*shafts;
+  c+=stars(x-.044*t,18.,t)*.81;
+  float distR=r*dist/2.;
+  for(int i=0;i<3;i++){
+    float k=float(i);
+    float ang=a+.225*t*(k==1.?1.:-1.)+k*.61;
+    float sector=TAU/(8.+k*4.);
+    float local=mod(ang+.5*sector,sector)-.5*sector;
+    float span=1.18+.239*k+.39*open+.08*sin(t+k);
+    vec2 q=distR*vec2(cos(local),sin(local));
+    float d=q.x-span;
+    float w=clamp(dist/uResolution.y,.001,.006);
+    float tick=abs(fract(ang*144./TAU)-.5);
+    float rim=braid(d,w)+.46*braid(d+.053,w)+.26*braid(d-.02,w);
+    rim+=.59*braid(tick,w*16.)*sm(.015,.019,-d)*sm(.047,.042,-d);
+    vec2 u=rot(.6*t+k)*vec2(d,q.y);
+    float l=max(abs(u.x),abs(u.y));
+    float bevel=abs(d)+abs(q.y);
+    float box=braid(l-.071,w)+braid(l-.055,w)+braid(bevel-.139,w);
+    float gem=braid(length(u)-.031,w);
+    float pulse=.5+.5*sin(3.*t+k*2.+ang*(4.+k*2.));
+    vec3 tint=k==1.?cyan:fire;
+    c+=tint*((.15+.42*pulse)*rim+box*(.4+.7*pulse)+2.*gem);
+    c+=mix(tint,vec3(1.),.27)*(.0038/(.001+dot(u,u)*6.))*(.42+.58*pulse);
+    c+=tint*.08*bell(7.*d);
+  }
+  vec3 eye=vec3(.0,.0,dist),ray=normalize(vec3(p,-2.));
+  vec3 sun=flare(rot(.2*t)*p*max(.76,1.4*dist),vec3(1.,.59,.17))*(1.+zoom*2.);
+  c+=sun;
+  c=tiles(eye,ray,t,2.,c);
+  c=tiles(eye,ray,t,1.,c);
+  c=tiles(eye,ray,t,0.,c);
+  c+=sun*(.042+.46*sm(7.6,10.3,t));
+  for(int i=0;i<3;++i){
+    float id=float(i);
+    float depth=fract(.116*t+.33333*id+.14*zoom);
+    vec2 skyPos=rot(.09*t+.17*id)*p*1.43*(1.-depth)+id;
+    c+=stars(skyPos,34.-6.*id,t)*sm(.0,.25,depth)*sm(1.,.7,depth)*(.53+.95*zoom);
+  }
+  return c;
+}
+`;})();
+
+</script>
+  <script>
+(() => {window.apeiron.city=`
+  // Periodic Menger towers with four recursive subdivisions.
+  float cityMap(vec3 p){
+    vec3 q=abs(fract(p*.5+.5)*2.-1.);
+    vec3 root=q;
+    float h=max(.342-root.x,.33-root.y);
+    h=max(h,.344-root.z);
+    h=min(max(.83-root.x,max(.405-root.z,.13-root.y)),h);
+    h=min(max(.89-root.y,max(.41-root.z,.13-root.x)),h);
+    h=min(max(.61-root.x,max(.64-root.y,.027-root.z)),h);
+    h=min(max(.275-root.x,max(.275-root.y,.788-root.z)),h);
+    h=min(max(.396-max(root.x,root.y),.924-root.z),h);
+    h=min(max(.516-max(root.x,root.y),.84-root.z),h);
+    float scale=1.;
+    q=abs(3.*q-2.*step(.3333333,q));
+    scale=.333333;
+    for(int i=0;i<3;i++) {
+      vec3 d=(.348-q)*scale;
+      h=max(h,max(min(d.x,d.y),min(d.z,max(d.x,d.y))));
+      q=abs(3.*q-2.*step(.3333333,q));
+      scale*=.3333333;
+    }
+    return h;
+  }
+  vec3 facade(vec3 p,vec3 rd,float d,float t,float steps) {
+    float e=.00019+d*.000071;
+    vec2 a=vec2(1.,-1.);
+    vec3 n=normalize(a.xyy*cityMap(p+a.xyy*e)+a.yyx*cityMap(p+a.yyx*e)+
+      a.yxy*cityMap(p+a.yxy*e)+a.xxx*cityMap(p+a.xxx*e)+.00000001);
+    float ao=sat(.5*cityMap(p+n*.031)/.031+.5*cityMap(p+n*.16)/.16);
+    float occ=exp(-.041*steps)*(.11+.89*ao);
+    vec3 an=abs(n);
+    vec2 uv=an.x>an.y && an.x>an.z?p.zy:an.z>an.y?p.xy:p.xz;
+    float day=max(0.,dot(n,normalize(vec3(.57,.38,.77))));
+    float side=max(0.,dot(n,normalize(vec3(-.61,-.74,-.31))));
+    vec3 gold=vec3(1.82,.53,.063);
+    vec3 blue=vec3(.003,.81,1.94);
+    float veil=.5+.5*sin(t*1.7+p.z*6.2);
+    vec3 stone=(gold*(.004+.41*day)+blue*(.008+.17*side));
+    vec3 mat=stone*(.83+.37*fbm(uv*9.))*occ;
+    float fog=.32+.68*exp(-.37*d);
+    vec2 v=uv*.5+.5;
+    float halo=0.;
+    float width=1./(uResolution.y*1.47)*d;
+    for(int k=0;k<4;k++){
+      vec2 f=abs(fract(v)-.5)*2.;
+      float mx=max(f.x,f.y),mn=min(f.x,f.y);
+      float w=.011+width;
+      float edge=bell((mx-.36)/w);
+      float rim=bell((mx-.405)/w)*.21;
+      float panel=bell((mn-.353)/w);
+      float dia=bell((mx-.966)/w);
+      float lights=.22+.78*sq(sin(mn*25.+t*1.66));
+      float heat=.5+.5*sin(2.3*p.z+float(k)*1.09-t*.67+2.*p.x);
+      vec3 col=mix(blue,gold,sm(.31,.64,heat));
+      float dim=.011/w;
+      mat+=col*(edge+rim+panel*.18+dia*.12)*lights*dim*(.09+2.48*occ)*(.44+.84*heat);
+      halo+=exp(-26.*abs(mx-.368))*.12;
+      v=3.*v;
+      width*=3.;
+    }
+    mat+=mix(gold,blue,veil)*halo*.22;
+    vec3 u=abs(fract(p*.5+.5)-.5)*2.;
+    float q=max(u.x,u.y);
+    float r=min(u.x,u.y);
+    float line=bell((u.z-.93)*222.);
+    float rail=bell((u.z-.953)*300.);
+    float tower=bell((q-.342)*128.)+bell((r-.348)*127.);
+    vec3 band=mix(gold,blue,sm(.32,.64,.5+.5*cos(5.*p.z-1.41*t)));
+    mat+=band*(line*2.+rail)*(.26+2.14*sq(sin(88.*r)));
+    mat+=band*tower*(.11+1.14*sq(sin(u.z*88.)))*(1.-max(an.x,an.y)*.98);
+    mat+=mix(gold,blue,.76)*exp(-32.*abs(u.z-.93))*.5*(1.-an.z);
+    mat+=band*exp(-22.*abs(q-.42))*.17;
+    float rnd=hash21(floor(uv*54.));
+    vec2 win=abs(fract(uv*54.)-.5);
+    float lux=sat(20.*(.23-win.x))*sat(16.*(.31-win.y))*sat((rnd-.65)*8.);
+    mat+=mix(gold,blue,sm(.86,.887,rnd))*lux*veil*sm(.9,.18,width)*(.25+occ*1.35);
+    mat+=vec3(.022,.064,.16)*bell((p.z-1.93*t)*3.7);
+    return mat*fog;
+  }
+
+  float thread(float x,float width){ return .5/(.5+sq(x/width)); }
+  vec2 rose(vec2 q,float count) {
+    float angle=atan(q.y,q.x+.000001);
+    float b=TAU/count;
+    float a=abs(mod(angle+.5*b,b)-.5*b);
+    return length(q)*vec2(cos(a),sin(a));
+  }
+
+  // A pentagonal nave assembled from repeating shutters at different depths.
+  vec3 nave(vec3 c,vec3 ro,vec3 rd,float reach,float t,float curve) {
+    vec3 gold=vec3(1.83,.535,.069);
+    vec3 blue=vec3(.018,.68,1.69);
+    float pitch=.856;
+    float first=floor(ro.z/pitch);
+    for(int i=5;i>=0;--i){
+      float key=first+1.+float(i);
+      float delta=key*pitch-ro.z;
+      float d=delta/rd.z;
+      if(d>reach+.004 || d<.05) continue;
+      float theta=curve*delta+.34*key+.34*t+.34*sin(t*.88+key);
+      vec2 q=rot(theta)*(ro.xy+rd.xy*d);
+      float open=sm(1.23,.18,delta);
+      float radius=.312+.079*open;
+      q/=radius;
+      float r=length(q);
+      if(r<.235 || r>2.35) continue;
+      float width=clamp(.43*d/(uResolution.y*radius*rd.z),.002,.022);
+      float angle=atan(q.y,q.x+.000001);
+      float pulse=.5+.5*sin(2.42*t+7.*r-key);
+      float facet=pow(.5+.5*cos(5.*angle+3.14),4.);
+      vec2 a=rose(q,5.);
+      vec2 b=rose(rot(.62832)*q,5.);
+
+      float wall=abs(a.x-1.08);
+      float face=abs(b.x-1.);
+      float l=dot(a,vec2(.309017,.951057));
+      float m=dot(a,vec2(.809017,-.587785));
+      float hole=.315+.36*open+.043*sin(key+1.66*t);
+      float point=abs(l-hole);
+      float inner=abs(m-hole*.79);
+      float tracery=min(point,inner);
+      float path=min(wall*.76,face);
+      float band=sm(.043+width,.043-width,tracery)+sm(.048+width,.048-width,path);
+      float mask=sm(.03,.17,d)*sm(4.05,2.44,d)*sm(1.67,1.29,r);
+      vec3 plate=vec3(.002,.009,.025)+gold*.018+gold*.016*cos(171.*r);
+      vec3 metal=mix(gold,blue,.94*sm(.6,.9,.5+.5*sin(key*2.3)));
+      float fire=thread(tracery,width*1.53)+.55*thread(tracery-.031,width);
+      float crown=thread(path,width*1.75)+.31*thread(path-.042,width);
+      float gild=thread(r-1.144,width)+thread(r-.936,width);
+      float tooth=.5+.5*cos(angle*100.+t*1.4);
+      float fillet=thread(a.y-.029,width)*sm(.83,1.13,a.x);
+      float gem=length(a-vec2(1.062,0.));
+      float boss=thread(gem-.103,width*1.4);
+      vec2 mini=rose((a-vec2(1.062,0.))*8.,5.);
+      float jewel=thread(dot(mini,vec2(.309017,.951056))-.32,width*8.);
+      float stud=thread(gem,.032)+thread(length(b-vec2(1.,0.)),.025);
+      vec3 ring=metal*(fire*1.02+fillet*.65+crown+.34*gild*tooth+.67*boss);
+      ring*=.28+.56*facet+1.12*pulse;
+      ring+=blue*(.47*jewel+2.33*stud);
+      ring+=gold*(thread(tracery,.084)*.07+thread(path,.087)*.07);
+      ring+=metal*thread(gem,.038)*4.3;
+      float iris=abs(b.x-(.39+.32*open));
+      ring+=blue*(thread(iris,.008)*(.62+1.21*facet)+thread(iris-.052,width)*.32);
+      float leaf=dot(a,vec2(-.809017,.587785))+.887;
+      float blade=sm(.0,.013,-leaf)*sm(1.56,1.11,r);
+      float prism=abs(a.y*.67+a.x*.52-.757);
+      float hair=thread(leaf,width*1.12)+thread(leaf+.046,width)*.57;
+      float panel=thread(prism,width)+thread(prism-.027,width)*.46;
+      float chip=thread(fract((leaf-a.y)*19.)-.5,width*15.);
+      float rib=thread(a.y-.009,.014);
+      float lobe=pow(sat(.5+.5*sin(1.2*t+key*2.2+11.*a.y+5.*a.x)),5.);
+      float flash=pow(sat(.5+.5*sin(t*2.11+4.*a.x-key*1.37)),7.);
+      float seam=thread(tracery-.056,.016);
+      float flute=thread(abs(m-hole*.79)-.116,width);
+      ring+=metal*(.17*seam+.29*flute*facet)*(.31+1.17*flash);
+      ring+=metal*blade*(.052+.18*chip+.44*panel+.38*hair+.48*rib+1.12*lobe)*(.37+.86*flash);
+      ring+=blue*blade*thread(gem-.161,.008);
+      float aim=thread(a.y,.003)*sm(1.,1.16,a.x)*sm(2.33,1.14,a.x);
+      c+=metal*aim*2.3*sm(.03,.17,d);
+      c=mix(c,plate,mask*sat(band+blade)*.93);
+      c+=ring*mask;
+    }
+    return c;
+  }
+  vec3 scene(vec2 p,float seconds) {
+    float t=seconds-9.4;
+
+    float end=sm(7.2,11.,t);
+    vec3 ro=vec3(.082*sin(.92*t),.081*cos(1.08*t),.612*t+.096*sin(t*1.79)+1.28*end);
+    float roll=.22*sin(1.41*t)-.37+1.82*sm(1.2,6.25,t)+1.18*sm(7.,11.,t);
+    vec3 rd=normalize(vec3(rot(roll)*p,1.37+.19*cos(t*1.58)));
+    rd.xz=rot(-.13*cos(t*1.52))*rd.xz;
+    rd.yz=rot(.147*sin(1.03*t))*rd.yz;
+    vec2 aim=rd.xy/max(.16,rd.z);
+    float dist=.0;
+    vec3 c=vec3(0.);
+    float it=0.;
+    bool hit=false;
+    vec3 pos;
+    float glimmer=0.;
+    float twist=.41+.49*sin(.69*t-1.4);
+    for(int i=0;i<62;++i){
+      pos=ro+rd*dist;
+      pos.xy=rot(twist*dist*rd.z)*pos.xy;
+      float h=cityMap(pos);
+      glimmer+=.019*exp(-35.*abs(h))*exp(-3.41*abs(fract(.5*pos.z)-.5));
+      if(h<.00005+dist*.00034){hit=true;break;}
+      dist+=h*.81;
+      if(dist>6.8)break;
+      it+=1.;
+    }
+    vec3 lamp=vec3(1.,.34,.079);
+    vec3 mist=mix(vec3(.005,.041,.153),lamp,.017+.017*sin(ro.z));
+    if(hit)c=facade(pos,rd,dist,t,it);
+    float fog=1.-exp(-.19*dist);
+    c=mix(c,mist,fog);
+    c+=glimmer*mix(lamp,vec3(.003,.25,1.),.5+.48*sin(pos.z*4.74-t*1.17))*.47;
+    vec3 glow=mix(lamp,vec3(.02,.27,1.57),sm(.32,.88,.5+.5*sin(ro.z*2.1)));
+    c+=glow*sq(fog)*.32;
+    c+=flare(aim*2.7,lamp)*(.53+end);
+    c+=vec3(.006,.023,.075)*bell(2.3*length(aim));
+    c+=glow*exp(-6.*length(aim))*.17;
+    c+=flare(aim*2.1,glow)*.54;
+    c*=.265;
+    c=nave(c,ro,rd,dist,t,twist);
+    return c;
+  }
+`;})();
+
+</script>
+  <script>
+(() => { window.apeiron.altar = `
+  const vec3 gold=vec3(1.13,.379,.038),cyan=vec3(.005,.69,1.2),violet=vec3(.81,.025,.25);
+  float fil(float d,float w){return 1./(1.+sq(d/w));}
+  // Aperture of articulated, perforated plates. Each tier rotates independently.
+  vec3 scene(vec2 p,float time){
+    float t=time-19.4;
+    float open=sm(1.7,6.4,t);
+    float dive=sm(6.1,10.25,t);
+    float dist=mix(4.71+.58*cos(1.17*t)-.47*open,.635,dive);
+    vec3 ro=vec3(0.,0.,dist);
+    vec2 screen=rot(.21*t-.41*sin(.8*t))*p;
+    vec3 rd=normalize(vec3(screen,-2.03));
+    float pitch=(.76*sin(.79*t+1.1)+.19)*(1.-dive);
+    float yaw=1.04*cos(.86*t+.61)*(1.-dive);
+    ro.yz=rot(pitch)*ro.yz; rd.yz=rot(pitch)*rd.yz;
+    ro.xz=rot(yaw)*ro.xz; rd.xz=rot(yaw)*rd.xz;
+    float R=length(p);
+    float phi=atan(p.y,p.x+.0001);
+    vec3 bg=sky(rot(-.25*t)*p*.86+vec2(.08*t,-.56),t)*vec3(.34,.23,.55);
+    vec2 dir=p/max(.0001,R);
+    float beams=fbm(dir*9.+t*.21)+.41*fbm(dir*28.+.17*t);
+    bg+=mix(violet,cyan,.5+.45*sin(phi*6.+.48*t))*exp(beams*2.-1.53*R)*.092;
+    // Receding vault in the sanctuary, past the rings.
+    float radius=R*(1.-.44*dive);
+    for(int m=0;m<3;m++){
+       float id=float(m);
+       float a=phi+id*.38+t*.061*(1.-id);
+       float q=abs(fract(.5+a*12./TAU)-.5);
+       float base=radius-.85-.28*id-.55*sq(q);
+       float d=abs(base);
+       float stud=fil(length(vec2(base,q)),.011);
+       float ribs=fil(d,.0026)+.19*fil(d-.014,.0036);
+       float spindle=fil(q-.475,.005)*sm(.37,.09,d);
+       float crown=fil(length(vec2(base,q))-.062,.0037);
+       bg+=mix(violet,gold,id*.45)*(.064*ribs+.41*stud+.051*spindle+.046*crown);
+    }
+    float px=1./uResolution.y;
+    vec3 c=bg;
+    float closest=80.;
+    // Stellar dynamo at the axle
+    float b=dot(ro,rd),rad=.235+.066*open;
+    float h=b*b-dot(ro,ro)+rad*rad;
+    if(h>0.){
+      closest=-b-sqrt(h);
+      vec3 n=(ro+rd*closest)/rad;
+      float rim=sat(1.+dot(n,rd));
+      n.xz=rot(.57*t)*n.xz;
+      float a=fbm(n.xy*3.22+n.z+t*.11),f=fbm(n.yz*6.82+.57*a+n.x);
+      float g=fbm(n.xy*17.4+f);
+      float ridge=bell(6.8*sin(3.*g+f*6.+a*8.));
+      c=mix(violet,vec3(1.08,.28,.11),sm(-.23,.56,a+f))*exp(1.89*a+.83*f+.71*g)*1.17;
+      c+=mix(violet,cyan,sm(.08,.42,g))*ridge*(1.+.5*f);
+      c+=vec3(1.43,.37,.04)*(.065+1.74*pow(rim,2.));
+    }
+
+    float material=-1.,side=0.,angle=0.,width=0.,sg=0.;
+    vec2 plate=vec2(0.);
+    for(int j=0;j<3;j++){
+      float layer=float(j);
+      float o=sm(1.2+.86*layer,5.4+.93*layer,t);
+      float s=1.-.26*layer;
+      float phase=.54*layer+t*(j==1?-.28:.27)+.16*sin(t*1.4+layer);
+      float tilt=1.19-1.57*o+.09*cos(1.67*t+layer);
+      float ct=cos(tilt),st=sin(tilt);
+      float twist=.24+.22*o+.08*sin(t*2.+layer);
+      float wing=cos(twist),spin=sin(twist);
+      for(int i=0;i<9;i++){
+        float k=float(i);
+        float a=phase+k*TAU/9.;
+        vec3 x=vec3(cos(a),sin(a),0.);
+        vec3 y=vec3(-x.y,x.x,0.);
+        vec3 u=x*ct+vec3(0.,0.,st),v=y*wing+cross(u,y)*spin;
+        vec3 n=cross(u,v);
+        vec3 base=x*((.47+.08*o)*s)+vec3(0.,0.,-.27+.066*layer);
+        float face=dot(n,rd);
+        float z=dot(base-ro,n)/(face+.000001);
+        if(z<.012||z>closest)continue;
+        vec3 hit=(ro+z*rd-base)/s;
+        vec2 q=vec2(dot(hit,u),dot(hit,v));
+        if(q.x<0.||q.x>1.39||abs(q.y)>.36)continue;
+        q.y=abs(q.y);
+        float d=min(.142+.22*q.x,.82*(1.39-q.x))-q.y;
+        if(d<0.)continue;
+        float hoop=abs(length(q-vec2(.77,0.))-.235);
+        if(d>.066&&q.y>.057&&q.x>.24&&hoop>.044&&abs(q.x-.77)>.046&&abs(q.x+.99*q.y-1.22)>.043)continue;
+        closest=z;material=layer;side=k;plate=q;width=d;
+        angle=face;sg=dot(reflect(rd,n),vec3(.61,.67,.41));
+      }
+    }
+    if(material>=0.){
+      float inv=closest*px/(1.-.245*material);
+      float w=clamp(inv*.67,.0021,.014);
+      vec2 q=plate;
+      float d=width;
+      vec2 heart=q-vec2(.77,0.);
+      float a=atan(heart.y,heart.x+.0001),r=length(heart);
+      float ring=abs(r-.235);
+      float pattern=fil(abs(fract(.5+21.*q.x)-.5),w*22.)*fil(q.y-.027,.013);
+      float lip=fil(d-.009,w*.65)+fil(d-.046,w);
+      float arc=fil(ring-.027,w)+fil(ring,w*.68)*2.;
+      float bead=fil(length(q-vec2(.77,.236)),.018);
+      float crest=fil(q.y-.052,w)+fil(q.y-.012,w);
+      float gem=fil(r-.029,w*.75)+fil(r,.024);
+      float ripple=.56+.43*cos(13.*r-3.*t+side*1.39);
+      float nick=sin(36.*q.x+12.*sg+9.*q.y+material*4.);
+      float glint=pow(sat(.5+.5*sin(9.*sg+8.*q.x+nick*.78)),6.);
+      vec3 metal=material==1.?vec3(.017,.38,.67):gold;
+      vec3 accent=material==1.?violet:cyan;
+      c=metal*(.013+.28*glint+.046*nick+.17*pattern+.25*crest+.71*lip+arc*.62)*(.22+ripple+glint);
+      c+=accent*(4.*gem+bead*3.2+fil(ring,w*1.36)*pow(.5+.5*cos(16.*a+t),4.)+fil(abs(q.x-.77)-.035,w)*.42);
+      float glyph=fil(abs(heart.x)-.016,w)*.56+fil(ring-.01,w)*.41;
+      vec2 iris=rot(PI/6.*floor(.5-a*6./PI))*heart;
+      iris.x-=.23;
+      float kite=fil(abs(iris.x)*.74+abs(iris.y)-.023,w*.83);
+      vec2 tip=q-vec2(1.17,0.);
+      float pattern2=fil(dot(abs(tip),vec2(.62,.84))-.092,w);
+      c+=(metal*glyph+accent*kite)*(.14+.81*glint);
+      c+=accent*(pattern2+fil(length(tip),.019))*1.41;
+      c+=vec3(.02,.033,.07)*sq(1.-abs(angle));
+      c+=metal*fil(d-.027,w*.56)*pow(.5+.5*cos(q.x*107.),4.);
+    }
+    // Nested rings of the armillary, each with its own orbiting jewels.
+    for(int j=0;j<5;j++){
+      float i=float(j),az=i*1.25+.41*t;
+      float tilt=.76+.65*sin(i*1.91+.7*t);
+      vec3 u=vec3(cos(az),sin(az),0.);
+      vec3 v=vec3(-u.y*cos(tilt),u.x*cos(tilt),sin(tilt));
+      vec3 n=cross(u,v);
+      float radius=(1.17+.179*i)*(1.+.48*open);
+      float face=dot(rd,n);
+      float z=-dot(ro,n)/(face+.000001);
+      if(z<.012||z>closest)continue;
+      vec3 hit=(ro+z*rd)/radius;
+      float r=length(hit),d=r-1.;
+      if(abs(d)>.19)continue;
+      float a=atan(dot(hit,v),dot(hit,u)+.00001)+.57*t*(mod(i,2.)-.5);
+      float w=clamp(px*z/radius,.0013,.014);
+      float f=sin(a*5.);
+      float satellite=length(vec2(f*.2,d));
+      float tick=abs(fract(.5+a*120./TAU)-.5);
+      float big=fil(d,.008)+fil(d-.018,w)+fil(d+.018,w);
+      float fine=fil(d-.042,w)*(.33+.4*cos(10.*a))+.41*fil(d+.038,w);
+      float spokes=fil(tick,.11)*fil(d+.011,.021);
+      float iris=fil(satellite-.061,w)+fil(satellite-.039,w);
+      float stud=fil(satellite,.011)*4.;
+      float spec=pow(.5+.5*cos(8.*a+.57*t),8.);
+      vec3 jewel=j%2==0?cyan:violet;
+      float lace=fil(tick-.38,.043)*(fil(d+.063,.016)+fil(d-.063,.016));
+      vec3 collar=(big+spokes+fine+iris+lace)*gold*(.08+.36*spec+.19*sq(sin(5.*a)));
+      float theta=atan(f*.2,d+.000001);
+      float spoke=fil(sin(theta*5.+t),.11)*fil(satellite-.056,.014);
+      float grain=fil(satellite-.027+.01*cos(theta*8.-t*1.3),w*.7);
+      collar+=jewel*(stud+fil(d-.007,w)*spec+iris*.27+spoke*.66+grain*.74);
+      collar*=sm(.174,.09,abs(d));
+      if(abs(d)<.021||satellite<.033){
+         closest=z;c=collar;
+      }else c+=collar;
+    }
+    float core=rad*2.03/dist;
+    vec3 sunlight=flare(rot(.46*t)*p/(.32+5.7*core),vec3(1.3,.48,.11));
+    c+=sunlight*(.17+.17*open);
+    c+=gold*exp(-19.*abs(R-core))*(.106+.35*open);
+    c+=stars(p*(1.-.49*dive)+.043*t,19.,t)*.54;
+    return c;
+  }
+`; })();
+
+</script>
+  <script>
+(() => {window.apeiron.nave=`
+  // A hypostyle hall on an infinite black lake. Rays that reach the
+  // surface are reflected back into the same architecture.
+  const vec3 amber=vec3(1.82,.445,.042),blue=vec3(.004,.83,1.54);
+  float fret(float f,float w){return 1./(1.+sq(f/w));}
+  float line8(vec2 q){
+    q=abs(q);return max(max(q.x,q.y),.7071*(q.x+q.y));
+  }
+  vec3 folded(vec3 p){
+    return vec3(abs(mod(p.x+2.92,5.84)-2.92),p.y,abs(mod(p.z+2.,4.)-2.));
+  }
+  float arch(vec3 q){
+    return length(vec2((q.x+1.28),max(.0,q.y-3.28)))-3.76;
+  }
+  float hall(vec3 p){
+    vec3 q=folded(p);
+    vec2 a=vec2(2.92-q.x,q.z);
+    float h=line8(a);
+    float foot=.65*max(.0,.53-q.y);
+    float cap=max(.0,q.y-2.94);
+    float d=max(h-.34-foot-min(.3,cap*.8),q.y-3.47);
+    d=min(d,max(h-.57,abs(q.y-3.24)-.24));
+    d=min(d,max(h-.52,abs(q.y-.48)-.079));
+    float curve=arch(q);
+    float lip=max(-curve,q.z-.361);
+    d=min(d,lip);
+    d=min(d,max(abs(curve-.098)-.086,q.z-.43));
+    d=min(d,max(max(.0,abs(curve-.281))-.033,q.z-.402));
+    d=min(d,max(2.8-q.x,abs(q.y-3.5)-.1));
+    return min(d,7.98-p.y);
+  }
+  vec2 fold8(vec2 p){
+    p=abs(p);
+    if(p.x<p.y)p=p.yx;
+    p=abs(rot(-PI/8.)*p);
+    return p;
+  }
+  float jewel(vec2 p,float w){
+    vec2 q=fold8(p);
+    float d=1e3;
+    for(int i=0;i<3;++i){
+      float b=dot(q,vec2(.53,.848));
+      float f=min(abs(b-.426),abs(q.x-.789));
+      d=min(d,f);
+      q=fold8((q-vec2(.592,.0))*2.74);
+    }
+    return fret(d,w*1.44)*sm(1.08,.96,length(p));
+  }
+  vec3 masonry(vec3 p,float d,vec3 n,vec3 ray,float t,float steps) {
+    vec3 q=folded(p);
+    float ar=arch(q);
+    vec2 at=vec2(2.92-q.x,q.z);
+    float ang=atan(at.y,at.x+.00001);
+    float arc=atan(q.y-3.28,1.28+q.x);
+    float b=length(at);
+    float patina=fbm(p.xy*2.81+p.z*.23);
+    float w=.005+.93*d/uResolution.y;
+    float day=max(.0,dot(n,normalize(vec3(sin(p.z*1.57),.37,-.72))));
+    float lamp=sin(.86*t-p.z*.58);
+    float heat=.5+.5*lamp;
+    vec3 brass=mix(vec3(.7,.19,.016),vec3(1.24,.61,.094),sat(.6+patina));
+    vec3 metal=mix(brass*.67,blue*.32,heat*.29);
+    vec3 light=mix(blue,amber,sm(-.31,.31,lamp));
+    float ao=.35+.65*exp(-.072*steps);
+    float gloss=pow(sat(dot(reflect(ray,n),normalize(vec3(-.33,.53,-.63)))),14.);
+    float rim=pow(1.-sat(-dot(n,ray)),5.);
+    vec3 c=(.011+.14*day+.17*rim+1.14*gloss)*metal*ao*(1.+.47*patina);
+    if(q.y<3.48&&q.x>2.1){
+      float row=abs(fract((q.y-.47)*.78)-.5);
+      vec2 panel=vec2(ang*2.546-.997,row);
+      vec2 u=vec2(abs(panel.x),row);
+      float diamond=abs(.5*u.x+row-.438);
+      float line=.69*fret(diamond,w*1.3)+.31*fret(diamond-.04,w*1.1);
+      float ribs=fret(sin(ang*16.),w*39.);
+      float signet=jewel(panel*3.32,w*2.3);
+      float trim=min(abs(q.y-3.06),abs(q.y-.54));
+      c+=brass*(.37*ribs+fret(trim,w+.012)*.47+.52*line+.21*signet);
+      c+=light*signet*(.36+day)+light*1.4*fret(abs(u.x)-.94,w*3.);
+      float pike=abs(q.y-1.76);
+      c+=amber*.56*fret(pike-.6,w)*(.52+.48*sin(62.*ang));
+      c+=blue*.59*fret(pike-1.21,w);
+      c+=amber*.4*exp(-3.27*q.y)+blue*.22*bell((q.y-3.12)*4.);
+    }else{
+      float tics=abs(fract(arc*24.)-.5);
+      float trim=fret(ar-.015,w+.012)+.6*fret(ar-.17,w)+.21*fret(ar-.23,w);
+      vec2 u=vec2(ar-.525,(fract(arc*6.)-.5)*.67);
+      float lace=jewel(u*3.2,w*3.);
+      float borders=.84*fret(ar-.37,w)+.27*fret(ar-.682,w);
+      float bars=fret(tics,w*4.)*sm(.31,.27,ar);
+      vec2 qd=vec2(mod(q.x+.28,.56)-.28,mod(q.y+.28,.56)-.28);
+      float fresc=jewel(qd*3.97,3.*w);
+      c+=brass*(trim+.52*bars+.36*lace+.27*borders);
+      c+=light*(1.05*trim+.56*lace+.22*fresc*sm(.42,.87,ar));
+      c+=blue*.28*fret(q.z-.311,w+.004);
+      float star=jewel((q.xy-vec2(0.,6.13))*2.,.02+w);
+      c+=amber*1.37*star;
+    }
+    float star=sin(3.*q.y+1.29*t-p.z*.41);
+    float band=pow(sat(.5+.5*star),4.);
+    float lustre=pow(sat(.5+.5*sin(p.x*2.-p.z*.68+q.y*2.61-.83*t)),3.);
+    float gleam=.06+.29*lustre+.38*band;
+    c*=gleam*(.99+.52*patina);
+    c+=amber*fret(ar-.061,.012)*(.42+.22*star)*sm(3.3,3.59,q.y);
+    c+=blue*.26*fret(ar-.307,.006)*sm(3.2,3.4,q.y);
+    return c;
+  }
+  vec3 scene(vec2 p,float time){
+    float t=time-28.4;
+    float tilt=sm(5.1,9.6,t);
+    float rise=sm(7.65,10.0,t);
+    float z=2.26*t+.48*sin(t*1.67)+.06*t*t+rise*4.;
+    vec3 ro=vec3(.96*sin(.84*t),.81+.38*cos(t*1.02)+2.67*tilt,z);
+    float roll=.16*sin(1.32*t)+.71*rise;
+    vec3 ray=normalize(vec3(rot(roll)*p,1.25+.23*sin(t*.97)));
+    ray.xz=rot(-.12*cos(.91*t))*ray.xz;
+    ray.yz=rot(-.19-.085*sin(t*1.051)+.16*tilt)*ray.yz;
+    vec2 aim=ray.xy/max(.08,ray.z);
+    float water=ray.y<0.?(-ro.y/ray.y):200.;
+    vec3 eye=ro;
+    vec3 v=ray;
+    float d=0.;
+    vec3 pos=ro;
+    float steps=.0;
+    float rip=0.;
+    float s=1.;
+    float side=1.;
+    for(int i=0;i<64;++i){
+      if(d>water && side>0.){
+        vec2 l=ro.xz+water*ray.xz;
+        rip=fbm(l*vec2(1.17,4.12)+.19*t)+.28*fbm(l*13.3-.31*t);
+        v.y=abs(ray.y)+.014*rip;
+        eye=ro+(ray-v)*water;
+        side=-1.;
+      }
+      pos=eye+d*v;
+      s=hall(pos);
+      if(s<max(.00076,.00061*d)||d>31.)break;
+      d+=s*.91;
+      steps+=1.;
+    }
+    float fog=exp(-.066*d);
+    float key=exp(-2.92*length(aim));
+    vec3 mist=mix(vec3(.001,.006,.054),vec3(.128,.037,.023),.70*key);
+    vec3 bg=sky(aim*.83+vec2(2.12,-.52+.029*t),time)*vec3(.48,.33,.75);
+    vec3 c=bg;
+    if(s<.003+.001*d&&d<31.){
+      vec2 a=vec2(.00069,-.00069);
+      vec3 normal=normalize(a.xyy*hall(pos+a.xyy)+a.yyx*hall(pos+a.yyx)+a.yxy*hall(pos+a.yxy)+a.xxx*hall(pos+a.xxx)+.00001);
+      c=masonry(pos,d,normal,v,t,steps);
+    }
+    c=mix(mist,c,fog);
+    for(int i=0;i<7;++i){
+      float j=floor((ro.z-.1)*.25)+1.+float(i);
+      float dist=4.*j-ro.z;
+      vec2 u=eye.xy+v.xy*dist/v.z;
+      u.x=abs(u.x);
+      vec2 drift=u-vec2(2.42,2.68);
+      float vis=sm(.0,.38,dist)*sm(d+1.7,d-.46,dist/v.z);
+      float rad=length(drift);
+      vec3 tint=mix(amber,blue,.5+.5*cos(j*.71-t*.79));
+      float glint=.014/(.001+rad*rad);
+      c+=tint*vis*exp(-.053*dist)*(.43*exp(-3.7*rad)+glint*2.51+.25*exp(-62.*abs(drift.x)-1.21*abs(drift.y)));
+      float curtain=bell((u.x-2.39)*3.)*sm(.6,3.1,u.y);
+      c+=tint*.068*vis*curtain*exp(-.093*dist);
+    }
+    // Hovering lamps cast their reflections, and illuminate the aisle.
+    float tw=.81*t+.28*sin(t*2.);
+    for(int i=0;i<4;++i) {
+      float j=floor(ro.z*.125)+1.+float(i);
+      float dep=j*8.-2.-ro.z;
+      if(dep<.1) continue;
+      float show=sm(.1,1.22,dep)*sm(d+1.,d-.33,dep/v.z)*sm(29.,19.,dep);
+      vec2 pt=eye.xy+v.xy*dep/v.z;
+      vec2 q=vec2(abs(pt.x)-1.94,pt.y-1.34-.21*sin(j+tw));
+      float rr=length(q);
+      float x=atan(q.y,q.x+.00001);
+      vec2 cut=fold8(rot(tw*.73+j)*q);
+      vec3 gem=mix(amber,blue,.55+.45*sin(j*.91+tw*.5));
+      c+=show*gem*(.014/(.001+rr*rr)+fret(cut.x-.27,.009)*.83+fret(rr-.39,.005)*.6);
+      c+=show*amber*fret(q.x,.006)*(1.+.73*sin(23.*q.y))*exp(-1.21*abs(q.y));
+      c+=show*gem*fret(rr-.35+.061*cos(8.*x+tw),.006)*.62;
+      c+=show*gem*.053*exp(-.4*abs(q.y)-17.*abs(q.x));
+    }
+    vec2 vanishing=aim-vec2(0.,.036);
+    float spin=atan(vanishing.y,vanishing.x+.00001);
+    float len=length(vanishing);
+    vec2 point=fold8(rot(.39*t)*vanishing);
+    c+=amber*fret(dot(point,vec2(.44,.898))-.043,.0016)*sm(.115,.082,len)*1.47;
+    c+=blue*fret(len-.086,.0015)*.74;
+    c+=flare(vanishing*3.41,vec3(1.26,.51,.092))*(.43+.83*rise);
+    c+=amber*exp(-14.*len+.56*fbm(vec2(cos(spin),sin(spin))*11.+t*.2))*.32;
+    if(side<0.){
+      vec2 tile=ro.xz+water*ray.xz;
+      vec2 u=abs(fract(tile*.5+.5)-.5);
+      float gold=abs(abs(tile.x)-1.34);
+      float light=.24*jewel(u*2.11,.008+.001*water)+fret(gold,.008);
+      light+=.21*fret(max(u.x,u.y)-.47,.003);
+      c=c*vec3(.21,.31,.49)*(.88+.24*rip)+amber*light*.36*sm(19.,.4,water);
+    }
+    c+=stars(rot(roll)*p*.79+vec2(.27*t,-.39*t),19.,time)*vec3(1.54,.66,.12)*.52;
+    for(int k=0;k<3;k++) {
+       float id=float(k);
+       float z=fract(.221*t+.3333*id);
+       vec2 pt=rot(roll)*p*(1.-z)*1.18+vec2(id,.122*t);
+       c+=stars(pt,14.,time)*sm(.0,.22,z)*sm(1.,.78,z)*vec3(1.74,.78,.24);
+    }
+    return c;
+  }
+`;})();
+
+</script>
+  <script>
+(() => {window.apeiron.vault=`
+  // Successive nested star vaults. Local similarity transforms keep the
+  // carving sharp as the viewpoint crosses several orders of magnitude.
+  const vec3 brass=vec3(1.63,.58,.103), opal=vec3(.012,.83,1.42);
+  float inlay(float x,float w){return 1./(1.+sq(x/w));}
+  vec2 segment8(vec2 p){
+    p=abs(p);
+    if(p.y>p.x)p=p.yx;
+    return vec2(.92387953*p.x+.38268343*p.y,abs(.38268343*p.x-.92387953*p.y));
+  }
+  vec3 iris(vec2 q,float w,vec3 bg,float id,float t,float spin,float fade){
+    float radius=length(q);
+    if(radius<.689||radius>2.36)return bg;
+    float a=atan(q.y,q.x+.000001);
+    vec2 h=segment8(q);
+    float x=h.x;
+    float y=h.y;
+    float rim=x-1.065;
+    float open=x+1.19*y-1.15;
+    float ledge=1.565-x;
+    float blade=x-.795*y-.871;
+    float tip=1.611-1.54*y-x;
+    float crest=min(1.304-1.1*y-x,x-.91*y-.729);
+    float diamond=min(blade,tip);
+    float shape=max(min(open,ledge),max(diamond,crest));
+    float mask=sm(-w,w,shape);
+    if(mask<.0001)return bg;
+    float stripe=fract(38.*x-.24*t);
+    float wave=.5+.5*cos(t*1.71-id*1.37+4.*a+3.17*x);
+    vec3 hue=.5+.5*cos(vec3(.4,2.5,4.53)+.48*t-.69*id+1.1+sin(4.*a+spin)*.33);
+    hue=hue*hue+.007; hue=mix(hue,opal,.24*sm(.0,2.41,t));
+    vec3 tint=mix(opal,hue,.77);
+    vec3 metal=mix(brass,tint,.12+.27*wave);
+    float m=fbm(vec2(3.1*x+id,y*3.1));
+    float ix=min(abs(open),abs(ledge));
+    float keys=.54*inlay(ix-.018,w+.004)+.51*inlay(ix-.059,w);
+    float tick=abs(fract(y*68.+.5)-.5);
+    float filigree=sm(.0,.025,ledge)*sm(.141,.087,ledge)*inlay(tick,.058+24.*w);
+    float facet=pow(sat(.5+.5*cos(8.*a+34.*x+3.*m+t*1.42)),6.);
+    float pane=.43*inlay(crest-.048,w+.003)+.38*inlay(diamond-.037,w+.002);
+    float trim=.41*inlay(diamond,w)+.62*inlay(crest,w)+.46*inlay(blade-.111,w);
+    vec2 v=vec2(x-1.23,y);
+    float cell=abs(v.x)+1.18*v.y;
+    vec2 k=rot(.47*sin(t+id*1.71))*v*3.80;
+    float struts=0.,bevel=0.,gems=0.;
+    float filt=w*3.8;
+    // Recursively inset rosettes along the tips of the previous star.
+    for(int j=0;j<4;j++){
+      vec2 b=segment8(k);
+      float z=abs(b.x-1.54*b.y);
+      float edge=max(b.x-.88,1.428*b.y+.61*b.x-.741);
+      struts+=inlay(edge,filt+.009)*(.007/(.005+filt));
+      gems+=inlay(length(b)-.113,.014+filt)*(.013/(.011+filt));
+      bevel+=inlay(z-.08,filt+.018)*sm(.84,.42,b.x)*.23;
+      k=(b-vec2(.662,0.))*2.87;
+      filt*=2.87;
+    }
+    float rays=pow(sat(.5+.5*cos(16.*a+1.61*id+2.56*t)),3.);
+    float shine=(.33+1.57*rays+.77*wave)*exp(m*.73);
+    vec3 baseMetal=(vec3(.002,.001,.008)+metal*.011)*(.5+.73*wave);
+    baseMetal+=metal*(.042*facet+.044*inlay(stripe-.5,.09));
+    vec3 tile=baseMetal+brass*(.23*keys+.28*pane+.11*trim+.28*filigree)*shine;
+    tile+=tint*inlay(shape-.017,w+.004)*shine*1.31;
+    tile+=tint*inlay(open-.087,w+.004)*.62;
+    tile+=hue*.74*inlay(cell-.341,w+.025)*(.63+wave);
+    tile+=brass*(struts+.47*bevel)*shine;
+    tile+=mix(tint,vec3(1.),.14)*(1.4*gems+.41*inlay(cell-.23,w));
+    tile+=brass*exp(-28.*abs(y))*inlay(x-1.47,.008)*7.;
+    tile+=brass*.47*inlay(rim,w)*(.4+.35*sin(54.*y-t));
+    float oculus=sm(.064,.138,cell);
+    tile=mix(bg*.13+2.9*tint*inlay(length(v),.021),tile,oculus);
+    float holes=sm(.021,.042,diamond)*sm(.091,.051,y)*sm(1.06,.93,x);
+    float seam=sm(.017,.073,abs(open))*sm(1.22,1.36,x);
+    float shutter=.5+.5*cos(4.*a-2.*t+id);
+    mask*=1.-holes*.9;
+    mask*=1.-seam*sm(.33,.39,y)*.8*shutter;
+    return mix(bg,tile,fade*mask);
+  }
+  vec3 scene(vec2 p,float time){
+    float t=time-37.4;
+    float climb=sm(.0,2.1,t), calm=sm(5.15,8.6,t);
+    float roll=.63-.52*sin(1.06*t)+.32*t;
+    vec2 aim=vec2(.21*sin(1.7*t),.19*cos(1.53*t))*(1.-calm);
+    vec2 q=rot(roll)*(p-aim);
+    float r=length(q),a=atan(q.y,q.x+.00001);
+    vec3 c=sky(.84*p+vec2(.1*t,.1),time)*.75;
+    float f=.99*t+.17*sin(1.4*t)+1.31*sm(3.9,6.13,t);
+    float zoom=1.+.43*sm(.0,2.41,t)+.81*calm;
+    for(int j=0;j<9;++j){
+      float id=floor(f)+5.-float(j);
+      float z=id-f;
+      float ratio=pow(1.83,z)/zoom;
+      float angle=.294*id+.17*sin(t*1.74+id*.68);
+      vec2 h=rot(angle)*q*ratio;
+      h+=vec2(.13*cos(id*.81+t*.58),.21*sin(id*.86+t*.27))*(1.-calm);
+      h.x*=1.+.26*sin(id*.78+t*.84);
+      float v=sm(-3.,-1.7,z)*sm(5.,3.34,z)*(1.-calm*.92);
+      if(v>.0001)c=iris(h,max(.002,ratio*1.31/uResolution.y),c,id,t,angle,v);
+    }
+    vec2 dir=q/max(r,.00001);
+    float dust=fbm(5.*dir-.15*t)+.49*fbm(13.*dir+.18*t);
+    vec3 sun=mix(brass,opal,.5+.38*sin(t*1.3));
+    c+=sun*.19*exp(1.61*dust-4.3*r);
+    c+=flare(q*1.78,mix(sun,vec3(1.),.19))*(.45+.7*sm(4.43,7.,t))*(1.-calm);
+    for(int i=0;i<3;i++){
+      float id=float(i);
+      float z=fract(.23*t+id*.3333);
+      vec2 u=rot(.21*t-z)*q*((1.-z)*1.3)+id;
+      c+=stars(u,11.,time)*sm(.0,.24,z)*sm(1.,.61,z)*mix(brass,opal,z)*1.32;
+    }
+    return c;
+  }
+`;})();
+
+</script>
+  <script>
+/* One fragment shader per scene. This file also owns the common math, sky,
+   noise atlas, HDR targets and final compositing pass. */
+(() => {
+  const vertex = `#version 300 es
+  out vec2 uv;
+  void main() {
+    uv = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2);
+    gl_Position = vec4(2.0 * uv - 1.0, 0, 1);
+  }`;
+
+  const header = `#version 300 es
+  precision highp float;
+  precision highp int;
+  precision highp sampler2D;
+  in vec2 uv;
+  out vec4 result;
+  uniform float uTime;
+  uniform vec2 uResolution;
+  uniform sampler2D uNoise;
+  const float PI = 3.141592653589793, TAU = 2.0*PI;
+  float sat(float x) {return clamp(x,0.,1.);}
+  float sq(float x) {return x*x;}
+  float bell(float x) {return exp(-x*x);}
+  float sm(float a, float b, float x) {
+    float u=sat((x-a)/(b-a));
+    return u*u*(3.-2.*u);
+  }
+  mat2 rot(float a){float s=sin(a),c=cos(a);return mat2(c,s,-s,c);}
+  float hash21(vec2 p){
+    vec3 q=fract(p.xyx*vec3(.1031,.1030,.0973));
+    q+=dot(q,q.yzx+33.33);
+    return fract((q.x+q.y)*q.z);
+  }
+  float noise(vec2 p){
+    vec2 x=floor(p), w=fract(p);
+    w=w*w*(3.-2.*w);
+    vec2 v=vec2(1,0);
+    return 2.*mix(mix(hash21(x),hash21(x+v),w.x),
+                  mix(hash21(x+v.yx),hash21(x+1.),w.x),w.y)-1.;
+  }
+  `;
+
+  const prelude = header + `
+  float fbm(vec2 p){return (textureLod(uNoise,p*.125,0.).r-.5)*2.8;}
+  vec3 stars(vec2 p,float n,float t){
+    vec2 cell=floor(p*n);
+    vec2 rnd=vec2(hash21(cell+71.),hash21(cell+99.));
+    vec2 d=fract(p*n)-.18-.64*rnd;
+    float energy=pow(hash21(cell),19.);
+    float br=energy*(.75+.25*sin(3.*t+93.*rnd.y));
+    float radius=max(n/uResolution.y*.72,.013+.018*energy);
+    float l=dot(d,d);
+    vec3 color=mix(vec3(.21,.49,1.),vec3(1.,.62,.38),rnd.x);
+    float glow=.067*exp(-l*78.)+1.17*exp(-l/(radius*radius));
+    glow+=.08*exp(-min(abs(d.x),abs(d.y))*125.-l*42.);
+    return color*br*glow;
+  }
+  vec3 sky(vec2 p,float t){
+    vec2 q=rot(.4)*p+vec2(.7,1.15);
+    float a=fbm(q), b=fbm(q*1.55+.37*a+2.63);
+    float h=fbm(q*3.+vec2(b,a)*.58);
+    float k=fbm(q*6.+.4*h+.34*b);
+    vec3 tint=mix(vec3(.033,.097,.29),vec3(.36,.033,.142),sm(-.36,.4,b));
+    float ridge=exp(-2.1*abs(q.y-1.07+.36*a+.47*b));
+    float dust=exp(1.67*a+1.49*h+.61*k)*(.1+ridge)*(.43-.37*sm(-.2,.4,b+h));
+    return vec3(.0009,.0011,.004)+tint*dust+
+           stars(p,6.,t)*2.3+stars(p,23.,t)*.78+stars(p,51.,t)*.14;
+  }
+  vec3 flare(vec2 p,vec3 tint) {
+    float r=length(p), a=atan(p.y,p.x+1.e-6);
+    float rays=pow(.5+.5*cos(6.*a),128.);
+    float halo=.0028/(.00013+r*r)+(.027+.23*rays)*exp(-4.*r)/(.08+r);
+    float beam=(.0024/(.002+abs(p.y+.018*p.x)))*exp(-1.1*abs(p.x));
+    return tint*halo+vec3(.29,.42,1.)*beam;
+  }`;
+
+  // Store sqrt(HDR) at 1/4 scale. RGBA8 mipmaps work on phone GPUs without
+  // requiring a floating-point color attachment or floating-point filtering.
+  const ending = `
+  void main(){
+    vec2 p=(uv-.5)*vec2(32./9.,2.);
+    vec3 col=scene(p,uTime);
+    result=vec4(.25*sqrt(clamp(col,0.,16.)),1.);
+  }`;
+
+  const composite = header + `
+  uniform sampler2D aScene, bScene;
+  uniform float phase;
+  uniform float hue;
+  // Turn around the grey axis, then recover the original value and chroma.
+  vec3 palette(vec3 v,float h) {
+    float lo=min(v.r,min(v.g,v.b)), hi=max(v.r,max(v.g,v.b));
+    vec3 k=vec3(.577350269);
+    vec3 w=v*cos(h)+cross(k,v)*sin(h)+k*dot(k,v)*(1.-cos(h));
+    float a=min(w.r,min(w.g,w.b)), b=max(w.r,max(w.g,w.b));
+    return lo+(hi-lo)*(w-a)/max(.000001,b-a);
+  }
+  uniform int transition;
+  vec3 readGlow(sampler2D image,vec2 q){
+    vec3 c=4.*textureLod(image,q,0.).rgb;
+    vec3 b1=4.*textureLod(image,q,1.7).rgb;
+    vec3 b2=4.*textureLod(image,q,3.6).rgb;
+    vec3 b3=4.*textureLod(image,q,5.3).rgb;
+    vec3 b4=4.*textureLod(image,q,6.5).rgb;
+    return c*c+.11*b1*b1+.17*b2*b2+.16*b3*b3+.12*b4*b4;
+  }
+  void main() {
+    vec2 p=uv*2.-1.;
+    vec3 c;
+    if(transition>0){
+      vec2 q=p*vec2(16./9.,1.);
+      float r=length(q);
+      float a=atan(q.y,q.x+.00001);
+      float pulse=sin(PI*phase);
+      float f=float(transition);
+      float signRot=transition%2==0 ? -1. : 1.;
+      float bloom=pulse*pulse;
+      float angle=signRot*.18*bloom;
+      float radial=r*(1.+.105*sin((6.+f)*a+.61*f+r*2.6-.7*phase));
+      float edge=phase*3.6-.48-radial;
+      float wipe=sm(-.42,.45,edge);
+      float lens=bell(edge*4.5);
+      vec2 x=rot(angle+.09*signRot*lens*bloom)*q*(1.-.41*bloom-.14*lens*bloom);
+      vec2 y=rot(-.12*bloom*signRot)*q*(1.-.13*bloom-.046*lens*bloom);
+      vec3 prev=readGlow(aScene,.5+.5*x*vec2(.5625,1.));
+      vec3 next=readGlow(bScene,.5+.5*clamp(y*vec2(.5625,1.),-1.,1.));
+      vec3 tint=mix(vec3(.012,.48,1.26),vec3(1.56,.48,.052),.5+.5*sin(7.*a+.71*f));
+      c=mix(prev,next,wipe);
+      c+=tint*bloom*(.27*lens+.32*bell(edge*47.));
+      c+=bloom*vec3(1.,.71,.38)*(.038+.24*bell(2.6*r));
+    }else c=readGlow(aScene,uv);
+    c*=1.-.22*dot(p,p);
+    c+=.011*max(0.,max(max(c.r,c.g),c.b)-1.42);
+    float l=dot(c,vec3(.22,.58,.20));
+    c=max(vec3(0.),1.103*c-.102*l);
+    vec3 film=sqrt(1.-exp(-c));
+    film*=.76+.24*sm(.0,.64,max(film.x,max(film.y,film.z)));
+    if(hue!=0.)film=palette(film,hue);
+    film+=(hash21(gl_FragCoord.xy+fract(uTime)*97.)-.5)/191.;
+    result=vec4(film,1.);
+  }`;
+
+  // Generate a seamless eight-unit tile once, in the same octave order as
+  // the CPU renderer. Sampling it costs just one bilinear texture lookup.
+  const atlas = header + `
+  void main(){
+    float n=0., gain=.63;
+    for(float scale=8.;scale<=1024.;scale*=2.){
+      vec2 q=uv*scale, f=fract(q), i=floor(q);
+      f=f*f*f*(f*(6.*f-15.)+10.);
+      float a=hash21(i+scale),b=hash21(mod(i+vec2(1,0),scale)+scale);
+      float c=hash21(mod(i+vec2(0,1),scale)+scale),d=hash21(mod(i+1.,scale)+scale);
+      n+=gain*(2.*mix(mix(a,b,f.x),mix(c,d,f.x),f.y)-1.);
+      gain*=.652;
+    }
+    result=vec4(n/2.8+.5,0.,0.,1.);
+  }`;
+
+  window.apeiron.create = function(canvas) {
+    const gl = canvas.getContext('webgl2', {
+      antialias: false, alpha: false, depth: false, stencil: false,
+      powerPreference: 'high-performance'
+    });
+    if (!gl) throw new Error('Este navegador necesita WebGL 2 para ejecutar Apeiron.');
+
+    function shader(type, code) {
+      const id = gl.createShader(type);
+      gl.shaderSource(id, code);
+      gl.compileShader(id);
+      if (!gl.getShaderParameter(id, gl.COMPILE_STATUS)) {
+        throw new Error(gl.getShaderInfoLog(id));
+      }
+      return id;
+    }
+    const vs = shader(gl.VERTEX_SHADER, vertex);
+    function program(code) {
+      const id = gl.createProgram();
+      const fragment = shader(gl.FRAGMENT_SHADER, code);
+      gl.attachShader(id, vs);
+      gl.attachShader(id, fragment);
+      gl.linkProgram(id);
+      gl.deleteShader(fragment);
+      if (!gl.getProgramParameter(id, gl.LINK_STATUS)) {
+        throw new Error(gl.getProgramInfoLog(id));
+      }
+      const keys = ['uTime','uResolution','uNoise','aScene','bScene','phase','transition','hue'];
+      const u = Object.fromEntries(keys.map(k => [k,gl.getUniformLocation(id,k)]));
+      return {id, u};
+    }
+
+    function target(w,h,repeat=false) {
+      const texture = gl.createTexture();
+      const fbo = gl.createFramebuffer();
+      gl.bindTexture(gl.TEXTURE_2D,texture);
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+      for (const side of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T]) {
+        gl.texParameteri(gl.TEXTURE_2D,side,repeat ? gl.REPEAT : gl.CLAMP_TO_EDGE);
+      }
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,repeat ? gl.LINEAR : gl.LINEAR_MIPMAP_LINEAR);
+      gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,texture,0);
+      if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
+        throw new Error('No se pudo crear la superficie WebGL.');
+      }
+      return {texture,fbo};
+    }
+    function bind(unit,tex) {
+      gl.activeTexture(gl.TEXTURE0+unit);
+      gl.bindTexture(gl.TEXTURE_2D,tex);
+    }
+
+    const noise = target(1024,1024,true);
+    const generator = program(atlas);
+    gl.viewport(0,0,1024,1024);
+    gl.useProgram(generator.id);
+    gl.drawArrays(gl.TRIANGLES,0,3);
+    gl.deleteProgram(generator.id);
+    const scenes = ['shrine','city','altar','nave','vault'].map(key => {
+      try { return program(prelude + window.apeiron[key] + ending); }
+      catch (error) {throw new Error(key + ' / ' + error.message);}
+    });
+    const post = program(composite);
+    gl.deleteShader(vs);
+    const buffers = [];
+    const cuts = [[9.4,10.4],[19.4,20.4],[28.4,29.4],[37.4,38.4],[44,46]];
+
+    function resize(width) {
+      width = Math.max(256,Math.round(width/16)*16);
+      if (canvas.width === width && buffers.length) return;
+      for(const item of buffers){
+        gl.deleteTexture(item.texture);
+        gl.deleteFramebuffer(item.fbo);
+      }
+      canvas.width = width;
+      canvas.height = width*9/16;
+      buffers.length = 0;
+      buffers.push(target(width,canvas.height),target(width,canvas.height));
+      gl.viewport(0,0,width,canvas.height);
+    }
+
+    function paint(scene,to,t) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER,to.fbo);
+      gl.useProgram(scene.id);
+      gl.uniform1f(scene.u.uTime,t);
+      gl.uniform2f(scene.u.uResolution,canvas.width,canvas.height);
+      bind(0,noise.texture);
+      gl.uniform1i(scene.u.uNoise,0);
+      gl.drawArrays(gl.TRIANGLES,0,3);
+      gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+      bind(0,to.texture);
+      gl.generateMipmap(gl.TEXTURE_2D);
+    }
+
+    function frame(t,angle=0) {
+      if(gl.isContextLost()) return;
+      let i=0;
+      while(i<cuts.length && t>=cuts[i][1]) ++i;
+      const fade=i<cuts.length && t>=cuts[i][0];
+      const amount=fade ? (t-cuts[i][0])/(cuts[i][1]-cuts[i][0]) : 0;
+      paint(scenes[i%5],buffers[0],i===5 ? t-46 : t);
+      if(fade) paint(scenes[(i+1)%5],buffers[1],i===4 ? t-46 : t);
+      gl.useProgram(post.id);
+      gl.uniform1f(post.u.uTime,t);
+      gl.uniform1f(post.u.phase,amount);
+      gl.uniform1f(post.u.hue,angle);
+      gl.uniform1i(post.u.transition,fade ? i+1 : 0);
+      bind(0,buffers[0].texture);
+      bind(1,buffers[fade ? 1 : 0].texture);
+      gl.uniform1i(post.u.aScene,0);
+      gl.uniform1i(post.u.bScene,1);
+      gl.drawArrays(gl.TRIANGLES,0,3);
+    }
+    return {resize,frame};
+  };
+})();
+
+</script>
+  <script>
+(() => {
+  'use strict';
+  const find = selector => document.querySelector(selector);
+  const stage = find('#stage');
+  const canvas = find('#screen');
+  const play = find('#play');
+  const speed = find('#speed');
+  const full = find('#full');
+  const colors = find('#colors');
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  let hue = 0, selection = 0, hueRequest;
+  const hues = [0, 72, 164, 258];
+  const range = find('input');
+  const track = find('.track');
+  const chapter = find('#chapter');
+  const clock = find('#clock');
+  const status = find('#status');
+  const chapters = ['Umbral','Laberinto','Altar','Galería','Bóveda'];
+  const cuts = [0,10,20,29,38];
+  const length = 46;
+  const params = new URLSearchParams(location.search);
+  const clamp = t => Math.max(0,Math.min(length,t));
+  let t = clamp(Number(params.get('t')) || 0);
+  let playing = !reduced.matches && !params.has('paused');
+  let rate = 1;
+  let renderer, idleTimer, request, prev, dragging = false;
+  let scale = 1;
+  let cost = 0, frames = 0;
+
+  for(const cut of cuts.slice(1)) {
+    const mark = document.createElement('i');
+    mark.style.left = cut/length*100 + '%';
+    track.appendChild(mark);
+  }
+
+  function draw() {
+    renderer.frame(t,hue*Math.PI/180);
+    range.value = t;
+    track.style.setProperty('--progress',t/length*100 + '%');
+    const i = cuts.filter(v => t >= v).length-1;
+    const text = '0' + (i+1) + ' / ' + chapters[i];
+    if (text !== chapter.textContent) chapter.textContent = text;
+    const stamp = '0:' + String(Math.floor(t)).padStart(2,'0');
+    if (stamp !== clock.textContent) clock.textContent = stamp;
+  }
+
+  function resize() {
+    const resolution = Math.min(1440,canvas.clientWidth*Math.min(devicePixelRatio,2));
+    renderer.resize(Math.max(320, resolution*scale));
+  }
+
+  function tick(now) {
+    request = null;
+    if (!playing || dragging || document.hidden) return;
+    if (prev !== undefined) {
+      const elapsed = now-prev;
+      t = (t+Math.min(elapsed,180)*rate/1000) % length;
+      // Adjust internal resolution only, keeping the lens and UI fixed.
+      cost += elapsed;
+      if(++frames >= 19) {
+        const mean = cost/frames;
+        const next = mean>37 ? Math.max(.36,scale*.78) : mean<20 ? Math.min(1,scale*1.09) : scale;
+        if(next !== scale) {scale=next; resize();}
+        frames=cost=0;
+      }
+    }
+    prev = now;
+    draw();
+    request = requestAnimationFrame(tick);
+  }
+
+  function wake() {
+    clearTimeout(idleTimer);
+    stage.classList.remove('idle');
+    if (playing && !dragging) {
+      idleTimer = setTimeout(() => {
+        if(!document.activeElement.matches(':focus-visible')) {
+          document.activeElement.blur();
+          stage.classList.add('idle');
+        }
+      },2200);
+    }
+  }
+
+  function sync() {
+    if(request != null) cancelAnimationFrame(request);
+    prev = undefined;
+    play.setAttribute('aria-label',playing?'Pausar':'Reproducir');
+    if(playing && !document.hidden && !dragging) request = requestAnimationFrame(tick);
+    wake();
+  }
+
+  function seek(value) {
+    t = clamp(value);
+    draw();
+    sync();
+  }
+
+  function toggle() {
+    playing = !playing;
+    if(playing && t >= length) t = 0;
+    sync();
+  }
+
+  const expand = stage.requestFullscreen || stage.webkitRequestFullscreen;
+  if(!expand) full.hidden = true;
+  async function fullscreen() {
+    if(!expand) return;
+    if(document.fullscreenElement || document.webkitFullscreenElement) {
+      await (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+    } else await expand.call(stage);
+  }
+
+  function boot() {
+    try {
+      renderer = window.apeiron.create(canvas);
+      resize();
+      draw();
+      status.hidden = true;
+      sync();
+    } catch (e) {
+      console.error(e);
+      status.textContent = 'No se pudo iniciar la animación. Activá WebGL 2 y la aceleración gráfica.';
+      status.hidden = false;
+      find('footer').hidden = true;
+    }
+  }
+
+  play.onclick = toggle;
+  speed.onclick = () => {
+    rate = rate===1 ? 1.5 : rate===1.5 ? .5 : 1;
+    speed.textContent = rate+'×';
+    wake();
+  };
+  function recolor() {
+    if (!renderer) return;
+    cancelAnimationFrame(hueRequest);
+    selection=(selection+1)%hues.length;
+    const begin=performance.now(), start=hue;
+    let end=hues[selection];
+    while(end<=start) end+=360;
+    const label='Cambiar colores (C) · Paleta '+(selection+1)+' de 4';
+    colors.title=label;
+    colors.setAttribute('aria-label',label);
+    colors.style.setProperty('--angle',hues[selection]+'deg');
+    function step(now) {
+      const f=reduced.matches?1:Math.min(1,Math.max(0,(now-begin)/470));
+      hue=f===1?hues[selection]:start+(end-start)*(f*f*(3-2*f));
+      if (renderer && (!playing || dragging)) draw();
+      if (f<1) hueRequest=requestAnimationFrame(step);
+    }
+    hueRequest=requestAnimationFrame(step);
+    wake();
+  }
+  colors.onclick = recolor;
+  full.onclick = fullscreen;
+  canvas.onclick = () => stage.classList.contains('idle') ? wake() : toggle();
+  range.onpointerdown = e => {dragging=true;range.setPointerCapture(e.pointerId);sync();};
+  range.onlostpointercapture = () => {dragging=false;sync();};
+  range.oninput = () => seek(range.valueAsNumber);
+  stage.addEventListener('click', e => {
+    // After a pointer click, keep space available to pause the animation.
+    if (e.detail>0) e.target.closest('button')?.blur();
+  });
+  stage.addEventListener('pointermove', e => {if(e.pointerType==='mouse') wake();});
+  stage.addEventListener('focusin',wake);
+  window.addEventListener('resize', () => {if(renderer){resize();draw();}});
+  document.addEventListener('visibilitychange',() => {if(renderer) sync();});
+  document.addEventListener('keydown',e => {
+    if (!renderer || e.altKey || e.ctrlKey || e.metaKey) return;
+    wake();
+    if(e.key===' ' && !e.target.closest('button')) {e.preventDefault();toggle();}
+    else if(e.key.toLowerCase()==='f') fullscreen();
+    else if(e.key.toLowerCase()==='c' && !e.repeat) recolor();
+    else if(e.key==='ArrowRight' || e.key==='ArrowLeft') {
+      e.preventDefault();
+      seek(t+(e.key==='ArrowLeft' ? -2 : 2));
+    } else if(/^[1-5]$/.test(e.key)) seek(cuts[Number(e.key)-1]);
+  });
+  canvas.addEventListener('webglcontextlost', e => {
+    e.preventDefault();
+    cancelAnimationFrame(request);
+    renderer=null;
+    status.textContent='Recuperando la imagen…';
+    status.hidden=false;
+  });
+  canvas.addEventListener('webglcontextrestored',boot);
+  boot();
+})();
+
+</script>
+</body>
+</html>

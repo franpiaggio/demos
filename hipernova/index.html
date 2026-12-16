@@ -1,0 +1,1356 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#030307">
+  <meta name="description" content="Un viaje cósmico de 44 segundos. Gráficos generados en vivo con WebGL 2.">
+  <title>Hipernova</title>
+  <style>
+    * { box-sizing:border-box }
+    [hidden] { display:none !important }
+    body { margin:0; font:14px system-ui,sans-serif; overflow:hidden; color:white; background:#030307 }
+    main { display:grid; place-items:center; height:100vh; height:100dvh; isolation:isolate; position:relative }
+    canvas { width:min(100vw,177.77778vh); width:min(100vw,177.77778dvh); height:auto; aspect-ratio:16/9; display:block }
+    header,footer { position:absolute; left:0; right:0; display:flex; align-items:center; z-index:2;
+      padding: clamp(16px,3.1vw,44px); transition:opacity .45s; gap:18px; text-shadow:0 1px 8px black }
+    header { top:0; pointer-events:none; padding-top:max(22px,env(safe-area-inset-top)); gap:12px;
+      background:linear-gradient(#02020a90,transparent); padding-bottom:55px }
+    h1 { font-size:13px; font-weight:600; letter-spacing:.34em; margin:0 }
+    #chapter { margin-left:auto; font-size:10px; letter-spacing:.17em; text-transform:uppercase; color:#e4e3f4 }
+    footer { bottom:0; padding-top:72px; padding-bottom:max(20px,env(safe-area-inset-bottom)); background:linear-gradient(transparent,#020209db) }
+    .idle header,.idle footer {opacity:0}
+    .idle { cursor:none }
+    .idle footer {pointer-events:none}
+    .idle footer:focus-within {opacity:1;pointer-events:auto}
+    button { appearance:none; background:none; border:0; padding:0; display:grid; place-items:center;
+      color:#fff; border-radius:50%; min-width:40px; height:42px; cursor:pointer; font:inherit; touch-action:manipulation }
+    button:hover { background:#ffffff26 }
+    svg { width:20px; height:20px; fill:currentColor; display:block }
+    #play svg {width:18px;height:18px}
+    #play .pause,#play[aria-label="Pausar"] .start {display:none}
+    #play[aria-label="Pausar"] .pause {display:block}
+    .timeline { display:flex; flex:1; align-items:center; position:relative; min-width:40px }
+    .track { position:absolute; width:100%; height:2px; background:#ffffff50; pointer-events:none }
+    .track::after {content:''; position:absolute; top:0; left:0; width:var(--progress,0%); height:2px; background:white }
+    .track i { display:block; width:2px; height:6px; background:#fff8; position:absolute; top:-2px }
+    input { appearance:none; width:100%; height:42px; border:0; background:transparent; margin:0; cursor:pointer; position:relative }
+    input::-webkit-slider-thumb { appearance:none; width:10px; height:10px; border-radius:50%; background:white }
+    input::-moz-range-thumb { width:10px; height:10px; background:white; border:0; border-radius:50% }
+    input::-moz-range-track { background:none }
+    :focus-visible { outline:2px solid white; outline-offset:2px }
+    output,#speed { font:12px ui-monospace,monospace; font-variant-numeric:tabular-nums; white-space:nowrap }
+    output span {opacity:.6}
+    #status {position:absolute; max-width:min(80vw,430px); line-height:1.6; text-align:center; margin:0}
+    @media(max-width:680px) {
+      footer {padding-inline:8px;gap:5px}
+      header {gap:7px}
+      #chapter {font-size:9px}
+      output span {display:none}
+      output {padding-inline:4px}
+    }
+    @media(orientation:portrait) {
+      header {top:calc(50% - 28.125vw - 68px);padding:18px}
+      footer {bottom:calc(50% - 28.125vw - 76px);padding-block:16px}
+    }
+    @media(prefers-reduced-motion: reduce) {header,footer {transition:none}}
+  </style>
+</head>
+<body>
+  <main id="stage">
+    <canvas id="screen" width="640" height="360" aria-label="Dos estrellas colisionan y forman una nebulosa. El viaje atraviesa cristales y un ojo cósmico hasta un planeta con anillos."></canvas>
+    <header>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 0 13.3 9 20 4 15 10.7 24 12 15 13.3 20 20 13.3 15 12 24 10.7 15 4 20 9 13.3 0 12 9 10.7 4 4 10.7 9 Z"/></svg>
+      <h1>HIPERNOVA</h1>
+      <div id="chapter">01 / Binaria</div>
+    </header>
+    <p role="status" id="status">Preparando los shaders…</p>
+    <footer>
+      <button id="play" aria-label="Reproducir" title="Reproducir o pausar (espacio)">
+        <svg class="start" viewBox="0 0 24 24"><path d="M5 2 22 12 5 22Z"/></svg>
+        <svg class="pause" viewBox="0 0 24 24"><path d="M5 3h5v18H5zm9 0h5v18h-5z"/></svg>
+      </button>
+      <output><time id="clock">0:00</time><span> / 0:44</span></output>
+      <div class="timeline">
+        <div class="track" aria-hidden="true"></div>
+        <input type="range" aria-label="Tiempo en segundos" min="0" max="44" step="0.01" value="0">
+      </div>
+      <button id="speed" aria-label="Cambiar velocidad" title="Velocidad">1×</button>
+      <button id="full" aria-label="Pantalla completa" title="Pantalla completa (F)">
+        <svg viewBox="0 0 24 24" fill="none"><path fill="none" stroke="currentColor" stroke-width="2" d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg>
+      </button>
+    </footer>
+    <noscript>Hipernova requiere JavaScript y WebGL 2.</noscript>
+  </main>
+  <script>window.hipernova = {};</script>
+  <script>
+// The binary system and its expanding bipolar remnant, 0–14 s.
+(() => {
+  window.hipernova.ignition = `
+struct Sun {
+  vec2 center;
+  float radius;
+  float phase;
+  float depth;
+  vec3 ember;
+  vec3 whiteHot;
+};
+
+Sun binaryOrbit(float t, bool red) {
+  float phase = -.41 + t*(.64 + .072*t + .027*t*t)
+              + 1.46*sq(sm(3.72, 5.8, t)) + (red ? PI : 0.);
+  float roll = -.14 + .35*sin(.89*t);
+  float tilt = .46 + .36*sm(1.7, 4.55, t);
+  float z = sin(phase)*sqrt(1. - tilt*tilt);
+  float radius = (.94 + .42*exp(-.78*t) - .12*sin(1.35*t))*(1. - .991*sm(3.43, 5.65, t));
+  float lens = 1./(1.1 - .32*z*radius);
+  vec2 center = rot(roll)*vec2(cos(phase), tilt*sin(phase))*radius*lens;
+  float size = (red ? .59 : .49)*lens*(.79 + .54*exp(-1.42*t) + .08*sin(2.96*t));
+  return Sun(center, size*(1. - .95*sm(5.2, 5.85, t)), phase+roll, z,
+             red ? vec3(1.18,.12,.006) : vec3(.009,.265,1.28),
+             red ? vec3(.52,.286,.016) : vec3(.09,.84,1.26));
+}
+
+// Two filaments wound into elliptical arcs behind the orbiting surfaces.
+vec3 magneticTail(vec2 p, Sun star, float t) {
+  vec2 q = p/vec2(1., .59 + .29*sm(1.7,4.55,t));
+  vec2 origin = star.center/vec2(1., .59 + .29*sm(1.7,4.55,t));
+  float phi = mod(atan(origin.y, origin.x) - atan(q.y, q.x) + .2, TAU) - .2;
+  float u = phi/(3.53 + 1.11*sm(3.,5.,t));
+  if (u < -.05 || u > 1.) return vec3(0.);
+  float r = (length(origin)+u*(1.42-.38*sin(t))+.08*sin(1.6*t+4.*u))*(1.-.32*u);
+  float coarse = fbm(2.7*p + vec2(.3,-.5)*t);
+  float fine = fbm(12.*p + vec2(coarse-.5*t,.6*t));
+  float dist = length(q)-r+.113*coarse+.072*fine;
+  float w = .075 + .14*u;
+  float twist = w*sin(9.*u+1.51*t);
+  float braid = bell((dist-twist)*37.) + bell((dist+twist)*47.);
+  float power = (.078*bell(dist/w)+.121*braid)*exp(1.27*fine+.8*coarse);
+  return mix(star.ember, star.whiteHot, .41)*power*sm(1.,.21,u)*sm(5.9,5.3,t);
+}
+
+// Alpha describes the opaque limb. Outside the limb, RGB is additive emission.
+vec4 stellarDisc(vec2 p, Sun star, bool red, float t) {
+  vec2 delta = p - star.center;
+  float radius = max(length(delta), .00001);
+  vec2 axis = rot(-star.phase)*delta/radius;
+  float pull = .17 + .33*sm(3.8, 5.18, t);
+  float d = radius/star.radius*(1.-.82*pull*sq(min(0., axis.x)));
+  if (d > 4.33) return vec4(0.);
+  float m = fbm(4.21*axis + vec2(.64*t,0.));
+  float n = fbm(11.15*axis + vec2(0.,.84*t));
+  float e = d-1.-.011*m-.007*n-.005*fbm(21.*axis+.12*t);
+  vec3 col;
+  if (e < 0.) {
+    float shift = t*(red ? 1.2 : -1.15);
+    vec2 local = rot(-star.phase*.66-.48*shift)*delta/star.radius;
+    float z = sqrt(max(.0001,1.-d*d));
+    vec2 uv = (2.75-vec2(.78,.87)*z)*local + vec2(.43*shift+1.89,-.29*t);
+    float flow = fbm(uv+vec2(-.58*shift,.87));
+    float q = fbm(uv+vec2(.27*flow,2.85+.28*t));
+    float w = fbm(uv*2.6+vec2(.34*q+.17*shift,.22*flow));
+    vec2 plasma = uv + vec2(.41*flow+.16*w,.47*q+.11*w);
+    float convection = fbm(plasma*3.2+vec2(.32*t,.22*q));
+    float cracks = abs(fbm(plasma*4.+vec2(.23*q,.11*flow-.33*t))+.1*fbm(19.*uv));
+    float l = .18+.64*q-.56*flow+.53*convection-.22*w+.133*fbm(24.*plasma);
+    float energy = .27*exp(2.33*l)+.6*exp(-21.*cracks)*(.42+sm(-.14,.47,l))+.47*exp(8.*e);
+    col = star.ember*(energy+.04)+star.whiteHot*(.21*energy*energy+.2*energy);
+    col += red ? vec3(1.,.013,.007)*(.29+.27*convection)
+               : vec3(.021,.048,.99)*(.22+.19*convection);
+    col = mix(col, vec3(1.3,.92,1.81)*(.37+energy), .83*sm(4.2,5.82,t));
+  } else {
+    float a = fbm(axis*5./(1.+.55*e)+vec2(-.65*t,.34*e));
+    float b = fbm(12.*axis+vec2(.31*a+.33*t,.49*e+.52*a));
+    float wind = exp(-e*(9.2-4.7*m)+1.84*m+.98*n+1.42*a+.75*b);
+    float jets = exp(-5.4*e+1.38*m+2.36*a+1.7*b)*sm(-.4,.7,n+.25*a);
+    col = star.ember*(.47*wind+.32*jets+.088*exp(-1.92*e)*(.92+.84*n+.6*a));
+    col += star.whiteHot*exp(-41.*e);
+  }
+  col += (star.ember+1.43*star.whiteHot)*exp(-abs(e)*135.);
+  col += star.ember*(.15*exp(-1.52*d)+.058*exp(-abs(delta.y+.018*delta.x)*164.));
+  return vec4(col*sm(4.33,3.5,d), float(e<0.));
+}
+
+vec3 binaryStars(vec2 p, float t, vec3 backdrop) {
+  Sun blue = binaryOrbit(t,false);
+  Sun red = binaryOrbit(t,true);
+  float collapse = sm(4.93,5.86,t);
+  vec3 col = backdrop*(.72-.50*collapse);
+  col += magneticTail(p,blue,t) + magneticTail(p,red,t);
+  vec2 axis = blue.center-red.center;
+  float v = sat(dot(p-red.center,axis)/max(.00001,dot(axis,axis)));
+  float off = length(p-mix(red.center,blue.center,v));
+  float gas = fbm(5.*p+vec2(t*.39,-t*.77));
+  col += mix(red.ember,blue.ember,v)*(.039+.071*sm(3.18,4.87,t))
+       * bell((off+.125*gas)/.153)*exp(1.54*gas)*sm(5.6,5.16,t);
+
+  vec4 a = stellarDisc(p,blue,false,t);
+  vec4 b = stellarDisc(p,red,true,t);
+  col *= (1.-a.a)*(1.-b.a);
+  col += mix(a.rgb*(1.-b.a)+b.rgb, b.rgb*(1.-a.a)+a.rgb, sm(-.265,.265,blue.depth));
+  if (collapse>0.) {
+    float ring = bell((length(p)-.97*(1.-collapse))/.014);
+    col += flare(p,vec3(.83,.43,1.2))*collapse*(.39+1.62*sm(5.84,6.,t));
+    col += vec3(.99,.16,.066)*ring*collapse;
+    col *= 1.-.763*bell((t-5.81)*9.);
+  }
+  return col;
+}
+
+// Intersect the view ray with both sides of a turbulent shell. The front
+// and back surfaces have independent filament patterns and move in parallax.
+vec3 gasLobe(vec3 eye, vec3 ray, float side, float t) {
+  vec3 center = vec3(side*.88,0.,0.);
+  vec3 invAxes = vec3(1./.77,1./.63,1./.63);
+  vec3 o = (eye-center)*invAxes;
+  vec3 v = ray*invAxes;
+  float iv = 1./dot(v,v);
+  float closest = -dot(o,v)*iv;
+  vec3 limb = o + v*closest;
+  float l2 = dot(limb,limb);
+  if (l2>1.72) return vec3(0.);
+  vec3 color = vec3(0.);
+  float delta = sqrt(max(.0, (1.-l2)*iv));
+  for (int i=0;i<2;++i) {
+    float depth = closest + (i==0 ? -delta : delta);
+    if (depth < .05) continue;
+    vec3 pos = eye + ray*depth;
+    float u = side*pos.x/1.58;
+    vec2 radial = rot(-.26*t)*pos.yz;
+    vec2 p = vec2(4.12*u-.3*side+radial.y*2.31, radial.x*3.+1.2);
+    float rough = fbm(p);
+    float fold = fbm(vec2(1.74*u-radial.x*2.43,2.33+3.2*radial.y));
+    float strands = fbm(p*2.7+vec2(.39*rough,.44*fold));
+    float dust = fbm(5.1*p+vec2(1.8*u+.38*strands,.23*strands+4.94*u));
+    float height = fold+.52*rough+.43*strands+.18*dust+.13*fbm(17.*p);
+    float shell = sqrt(l2)-1.-.145*height-.061*strands;
+    float wisp = exp(-14.*abs(height))+.67*exp(-9.*abs(dust+.46*rough));
+    float emission = exp(.74*rough+.98*strands+.84*dust-.51*fold)
+                   * (.38+.77*wisp+.37*bell(shell*23.));
+    float q = u+.077*height+.068*strands+.05*dust;
+    vec3 ink = mix(vec3(.43,.032,1.37),vec3(.008,.77,1.28),sm(.05,.47,q));
+    ink = mix(ink,vec3(.016,1.38,.55),sm(.39,.68,q));
+    ink = mix(ink,vec3(1.67,.068,.113),sm(.57,.82,q-.10*fold));
+    ink = mix(ink,vec3(1.51,.54,.044),sm(.70,.96,q+.06*rough));
+    ink = mix(ink,vec3(.97,.012,.83),sm(.19,.85,-rough+.26*dust)*.89);
+    float thickness = .067+.222*exp(-abs(shell)*7.);
+    color += ink*emission*thickness*sm(.23,-.022,shell)*sm(1.72,1.34,l2)
+           * sm(-.04,.44,u)*sm(.05,.44,depth);
+  }
+  return color;
+}
+
+// Polar cells carry dust away from the explosion. Log radius keeps the
+// projected velocity proportional to distance from the bright center.
+vec3 ejecta(vec2 p, float r, float scale, float dive) {
+  float angle = atan(p.y,p.x)/TAU+.5;
+  float u = log(r/scale);
+  vec3 col = vec3(0.);
+  for (int i=0;i<3;i++) {
+    float layer = float(i);
+    vec2 uv = vec2(angle*(416.+96.*layer), u*(31.+7.*layer)-dive*layer*9.);
+    vec2 cell = floor(uv);
+    float seed = hash21(cell+31.*layer);
+    vec2 point = fract(uv)-.18-.64*vec2(hash21(cell+2.),hash21(cell+3.));
+    point *= vec2(15.,5.-2.3*dive);
+    vec3 tint = mix(vec3(1.3,.18,.02),vec3(.08,.49,1.26),hash21(cell+7.));
+    col += tint*sq(sq(seed))*exp(-dot(point,point));
+  }
+  return col*sm(.12,.5,r)*sm(2.,1.4,r)*sm(4.7,1.3,r/scale);
+}
+
+vec3 hypernova(vec2 p, float t, vec3 backdrop) {
+  float dive = sm(4.2,8.3,t);
+  float yaw = -1.11 + 2.64*sm(.06,7.9,t);
+  float roll = -.57 + .93*sm(.4,5.67,t) + 1.3*dive*dive;
+  float scale = .045+.125*t+.305*(1.-exp(-1.31*t));
+  float distanceToStar = 3.90-2.61*dive;
+  float R = scale*(1.+.74*dive);
+  vec2 v = rot(-roll)*p;
+  float r = max(.0001,length(v));
+  vec2 n = v/r;
+  float heat = exp(-1.385*t);
+  float f0 = fbm(n*3.7+vec2(0.,.2));
+  float f1 = fbm(n*15.+vec2(0.,1.));
+  float z = log(.012+r/R);
+  float f2 = fbm(n*41.+vec2(.21*t-.81*z,1.04*z));
+  float rays = exp(1.9*f0+1.5*f1+1.06*f2+.54*fbm(80.*n));
+  float pin = abs(v.x)/R;
+  float plume = bell((pin-.87)*1.54)*bell(v.y*1.62/(R+.27*abs(v.x)));
+  float a = fbm(v/R*3.14+vec2(1.3*f0+.17*t,.72*f1));
+  float b = fbm(v/R*5.+vec2(.22*a,.18*f0));
+  float clouds = exp(.96*f1+.97*a+1.66*b+.63*f2);
+  vec3 col = backdrop*(.49-.21*dive);
+  vec3 core = mix(vec3(1.41,.161,.016),vec3(.033,.26,1.04),sm(.1,2.1,t));
+  col += core*(.029+.66*heat+.11*dive)*rays*exp(-r/R);
+  col += vec3(.67,.009,.078)*(plume*(1.-.67*dive)+.3*exp(-r/R))*.075*clouds;
+  col += vec3(.22,.03,1.12)*(.008*clouds+.024*rays)*sm(1.72,.19,r/R);
+
+  vec3 eye = vec3(0.,0.,distanceToStar/scale);
+  vec3 ray = vec3(v/3.74,-1.);
+  eye.xz = rot(-yaw)*eye.xz;
+  ray.xz = rot(-yaw)*ray.xz;
+  col += (gasLobe(eye,ray,-1.,t)+gasLobe(eye,ray,1.,t))*sm(.04,.56,t);
+  col += ejecta(v,r,R,dive);
+
+  float blast = .07+1.72*t;
+  vec2 ellipse = rot(.435)*p;
+  ellipse.y /= .31+.24*sm(0.,2.,t);
+  float wave = abs(r/blast-1.+.026*f1);
+  float ring = abs(length(ellipse)/blast-1.+.014*f0+.013*f1);
+  col += vec3(.145,.57,1.2)*(2.*exp(-85.*wave)+.47*exp(-13.*wave))*sm(1.6,0.,t);
+  col += vec3(1.51,.316,.016)*(3.*exp(-118.*ring)+.81*exp(-24.*ring))*sm(2.5,.87,t);
+  float torus = abs(length(v/vec2(.25+.57*abs(sin(yaw)),1.))/R-.95+.031*f1+.031*b);
+  col += vec3(1.42,.04,.214)*(.16*exp(-31.*torus)+.69*exp(-123.*torus))*sm(0.,1.2,t);
+  float jet = exp(-abs(v.y)*84./(.12+abs(v.x))-.86*pin);
+  col += vec3(.08,.63,1.51)*jet*(1.6+.66*a)*sm(0.,.68,t)*sm(6.58,4.52,t);
+  float power = .66+.45*bell((t-2.)*3.8)+.64*bell((t-4.)*3.8)+.27*cos(TAU*t);
+  col += flare(p,mix(vec3(.58,.75,1.4),vec3(1.4,.74,.19),heat))*(.8+.43*power+3.*heat);
+  col += vec3(.75,.93,1.34)*(3.4*exp(-4.22*t)+(2.*heat+.61)*bell(r/(.112+.34*heat+.24*dive)));
+  return col;
+}
+
+vec3 scene(vec2 p, float t) {
+  float dive = sm(10.2,14.3,t);
+  float zoom = .99+.08*sm(1.,6.,t)+.68*dive;
+  vec3 backdrop = sky(rot(.069*t-.25+.26*dive)*p/zoom,t);
+  // The original renderer uses a top-left pixel origin.
+  p.y = -p.y;
+  return t < 6. ? binaryStars(p,t,backdrop) : hypernova(p,t-6.,backdrop);
+}
+`;
+})();
+
+</script>
+  <script>
+/* Folding crystal vault. The distance field also carries two material
+   coordinates and the iteration that produced the closest surface. */
+(() => {
+  window.hipernova.cathedral = `
+struct Vault {
+    mat2 foldXZ, foldYZ, foldXY;
+    vec3 offset;
+    float scale, swirl, radius, time;
+};
+
+Vault makeVault(float t) {
+    return Vault(
+        rot(.36 + .33*sin(.79*t)),
+        rot(.37*sin(1.03*t+.7)),
+        rot(.45*cos(1.13*t)),
+        vec3(1.63+.16*sin(.72*t), .92+.16*cos(1.2*t), .47+.26*sin(1.5*t)),
+        2.54+.12*cos(.92*t), .27+.045*cos(.78*t), 2.12+.12*cos(1.69*t), t
+    );
+}
+
+vec4 vaultField(vec3 p, Vault v) {
+    float t = v.time;
+    p.xy = abs(rot(p.z*v.swirl + .46*sin(.36*p.z) - .1836*t) * p.xy);
+    p.xy = abs(rot(-PI/8.) * vec2(max(p.x,p.y), min(p.x,p.y)));
+
+    // Three nested, twisted glass ribs bound the central passage.
+    vec3 x = abs(p.xxx - vec3(2.12,1.83,1.63) +
+                 vec3(0.,.17*sin(2.42*p.z+.83*t),.29*sin(2.52*p.z+.91*t)));
+    vec3 y = abs(p.yyy - vec3(0.,.42,.32));
+    vec3 dx = vec3(.21,.038,.015), dy = vec3(.061,.047,.012);
+    vec3 gap = max(x-dx,y-dy);
+    vec3 detail = min(x/dx,y/dy);
+    vec4 best = vec4(gap.x, detail.x, p.y, -1.);
+    if (gap.y < best.x) best = vec4(gap.y, detail.y, p.y, -2.);
+    if (gap.z < best.x) best = vec4(gap.z, detail.z, p.y, -3.);
+
+    // Repeat in depth. Sort each reflected octant onto the same wedge
+    // before shrinking the next generation of faceted crystals.
+    p.x -= v.radius+.15*sin(4.2*p.y+.4*t);
+    p.y *= 1.46;
+    p.z = (fract(.252*p.z+.5)-.5)*4.404762;
+    float invScale = 1.;
+    for (int j=0; j<3; ++j) {
+        p = abs(p);
+        p.xz = v.foldXZ * p.xz;
+        p.xy = vec2(max(p.x,p.y), min(p.x,p.y));
+        p.xz = vec2(max(p.x,p.z), min(p.x,p.z));
+        p.yz = vec2(max(p.y,p.z), min(p.y,p.z));
+        p = p*v.scale-v.offset;
+        p.yz = v.foldYZ * p.yz;
+        p.xy = v.foldXY * p.xy;
+        invScale /= v.scale;
+        vec3 q = abs(p);
+        float d = max(q.z-1.33, max(.97*q.x+.31*q.z-.62,
+                      .96*q.y+.38*q.x+.23*q.z-.49))*invScale;
+        if (d < best.x) best = vec4(d, q.z, q.x+.7*q.y, float(j));
+    }
+    return best;
+}
+
+float lorentz(float x, float strength) {
+    return 1./(1.+strength*x*x);
+}
+
+// Fixed planes of dust in world space. As the camera moves the particles
+// drift independently of the much more distant vanishing point.
+vec3 dust(vec3 eye, vec3 ray, float t) {
+    vec3 color = vec3(0.);
+    for (int i=1; i<=4; i++) {
+        float z = floor(eye.z) + float(i);
+        float depth = z - eye.z;
+        vec2 p = (eye.xy+ray.xy*depth/ray.z)*16. + z*31.;
+        vec2 cell = floor(p);
+        float seed = hash21(cell);
+        vec2 offset = vec2(hash21(cell+7.1),hash21(cell-17.6));
+        vec2 uv = fract(p) - (.13+.74*offset);
+        float radius = max(.044, 21.*depth/uResolution.y);
+        float glow = exp(-dot(uv,uv)/(radius*radius));
+        float opacity = sm(.1,.46,depth)*sm(4.,2.1,depth)*sm(.52,1.,seed);
+        color += mix(vec3(1.19,.46,.11),vec3(.15,.67,1.39),offset.x)
+               * glow * opacity * (.64+.36*sin(4.27*t+seed*71.));
+    }
+    return color;
+}
+
+vec3 scene(vec2 uv, float seconds) {
+    float t = seconds-14.;
+    Vault v = makeVault(t);
+    float level = sm(8.35,7.14,t);
+    vec3 eye = vec3(.48*sin(t*1.2), .39*cos(t*1.8),
+                    1.83*t+.14*sin(t*2.)+.21*t*sm(6.,8.6,t));
+    vec3 ray = vec3(uv.x,-uv.y,1.20+.16*sin(t*1.53)+.62*sm(7.33,8.55,t));
+    ray.xy = rot(.37*t+.45*sin(1.14*t)+.22*sin(.71*t))*ray.xy;
+    ray.xz = rot((.19*cos(t*1.2)+.09*eye.x)*level)*ray.xz;
+    ray.yz = rot((-.16*sin(t*1.8)+.14*eye.y)*level)*ray.yz;
+    vec2 axis = ray.xy+ray.z*eye.xy/14.;
+    ray = normalize(ray);
+
+    float travel = .07, haze = 0.;
+    vec4 hit;
+    vec3 p;
+    float eps;
+    for (int stepIndex=0; stepIndex<56; ++stepIndex) {
+        p = eye+ray*travel;
+        hit = vaultField(p,v);
+        eps = .001+travel*max(.0016, .95/uResolution.y);
+        if (hit.x<eps || travel>15. || stepIndex==55) break;
+        haze += lorentz(hit.x,480.);
+        travel += hit.x*.62;
+    }
+    float visibility = sat(2.-hit.x/eps);
+    vec3 trap = hit.yzw;
+    vec3 e = vec3(eps,0.,0.);
+    vec3 grad = vec3(vaultField(p+e,v).x, vaultField(p+e.yxz,v).x,
+                     vaultField(p+e.zyx,v).x)-hit.x;
+    vec3 n = grad * inversesqrt(max(1.e-15,dot(grad,grad)));
+    vec3 key = normalize(vec3(.25-p.x,.08-p.y,1.65+.47*sin(1.62*p.z)));
+    float face = sat(-dot(n,ray)), rim = sq(1.-face);
+    float diffuse = sat(.18+dot(key,n));
+    float spec = pow(sat(dot(n,normalize(key-ray))),32.);
+    float ao = sat(.25+vaultField(p+n*.14,v).x*4.7)
+             * sat(.27+vaultField(p+n*.38,v).x*1.95);
+    float shadow = sat(.08+vaultField(p+key*.23,v).x*6.5)
+                 * sat(.23+vaultField(p+key*.49,v).x*3.1);
+    float backLight = sat(.08+dot(n,normalize(vec3(-p.xy,-1.85))));
+    vec3 ref = ray+2.*face*n;
+    float strips = lorentz(sin(6.*ref.z+2.*ref.y+ref.x+t*.85),226.);
+    float seam = lorentz(trap.x,1010.);
+    float lit = lorentz(trap.x-.75,13400.)+.5*lorentz(trap.x-.32,9520.);
+    float specBand = sat(2.19*sin(ref.x*5.+.73*t+ref.z*3.+.36*p.z)-.86);
+    float fog = lorentz(travel,.105);
+
+    // Spectral reflection and emissive edge bands.
+    float hue = 1.52*trap.y+1.83*trap.z+1.08*p.z-t*1.12+.73*sin(p.x*3.3);
+    vec3 purple = vec3(.18,.015,.99), cyan = vec3(.011,1.03,1.12);
+    vec3 pink = vec3(1.42,.011,.37), amber = vec3(1.94,.31,.022);
+    vec3 albedo = mix(mix(purple,cyan,sat(.77+.54*sin(hue*.48+1.24))),
+                      mix(pink,amber,sat(.23+.84*sin(hue*.8+.31*p.z+.2))),
+                      sat(.5+.75*sin(hue)));
+    float energy = visibility*ao*fog;
+    float keyLight = .013+sq(diffuse)*.38*shadow+.21*rim+.25*seam
+                   + backLight*.049+specBand*.133;
+    float pulse = .45+2.57*sat(sin(3.45*p.z-7.24*t+.65*trap.z));
+    float emission = (seam*seam+lit*.52)*visibility*pulse*(.26+.74*ao)*fog;
+    float shine = (.19+ao*.81)*visibility*fog*(.18+strips*5.1)*(.24+specBand+rim*.72);
+    vec3 body = (albedo*keyLight+spec*shadow*(3.64*albedo+.28))*energy;
+    body += (haze*.000756+visibility*.006*rim)*(purple*.4+pink*.5);
+    body += emission*mix(cyan,amber,sat(.5+.65*sin(.61*p.z-1.12*t)));
+    body += shine*(.48*albedo+.056);
+
+    if (trap.z<-.5) {
+        float rib = sin(trap.x*24.-6.*trap.z+.32*sin(p.z*23.-7.*t));
+        float ripple = sat(sin(p.z*19.-9.*t+trap.x*2.3)-.23);
+        float flicker = .5+.5*sin(5.*p.z+TAU*t);
+        float surf = .062+.68*strips+1.36*lorentz(trap.x,590.)
+                   + 1.07*lorentz(rib,28.)+.18*sq(ripple);
+        float gleam = sat(.45+.64*sin(.96*p.z-2.13*t));
+        float wireHue = sat(.41+.73*sin(1.28*p.z-1.7*t+trap.z*1.54-.74*trap.x-.81));
+        vec3 wire = mix(mix(cyan,purple,gleam),mix(pink,amber,gleam),wireHue);
+        body = .18*body + .31*shine + wire*visibility*fog*surf*(.54+sq(flicker)*1.21);
+    }
+
+    float r2 = dot(axis,axis);
+    float glare = 1./(.011+sq(dot(axis,vec2(.37,.928)))*1950.+r2*.21);
+    float arms = sin(6.*atan(axis.y,axis.x+1.e-7));
+    float beams = 1./(.018+arms*arms*288.+r2*1.76);
+    float glint = .76+.39*(.5+.5*cos(2.*TAU*t))+.8*sm(6.81,8.42,t);
+    glint *= 1./(.0009+r2*9.)+.38*glare+.42*beams;
+    return body + vec3(.001,.001,.007) + vec3(.011,.027,.065)*glint + dust(eye,ray,t);
+}
+`;
+})();
+
+</script>
+  <script>
+/* A nebula opens into an iris. Geometry in this scene is expressed in
+   eye space, so the pupil, lid and radial fibers travel together. */
+(() => {
+  window.hipernova.gaze = `
+vec3 irisFibers(vec2 p, float t, float flow, float morph, float dive, vec3 back) {
+    float aperture = .37+.102*sin(2.*t-.75)-.14*sm(1.51,.66,t)
+                   + .14*sm(5.4,6.3,t)+.21*dive;
+    float r = (length(p)/.55-aperture)/(1.01-aperture);
+    vec3 pupil = back*.058+vec3(.008,.009,.026)*exp(19.*min(r,0.));
+    if (r < -.12) return pupil;
+
+    // Each fiber spans the changing distance from the pupil to the limbus.
+    float angle = atan(p.y,p.x+1.e-7);
+    float spin = angle-.27*flow + .102*sin(3.1*r+.75*t)
+               + .012*sin(11.*angle+.21*t+2.*r)+.082*r*(1.-morph);
+    vec2 ray = vec2(cos(spin),sin(spin));
+    float plume = fbm(ray*5.12+vec2(r*1.2,.19*t));
+    float sector = fbm(ray*12.2+vec2(.37*r,.34*plume-.28*r));
+    float twist = fbm(ray*4.5+vec2(r*5.2-.51*t,r*4.7+.23*t));
+    float filament = fbm(ray*38.+vec2(.31*plume+1.49*r+.31*twist,
+                                        .67*sector+.23*t-.26*twist));
+    float fiber = fbm(ray*93.7+vec2(2.35*r,1.73*plume));
+    float gold = sm(.23,.81,sector+.63*plume+.23*filament);
+    float sharp = exp(-15.*abs(filament-.22*sector-.11*fiber));
+    float pattern = exp(1.65*sector+1.41*filament+.62*plume+.48*fiber);
+    float beam = pow(sat(.5+.5*sin(126.*spin+2.4*sector+3.*plume+3.3*r+1.5*twist)),5.);
+    float ridge = abs(r-.31-.166*plume-.11*sector-.046*filament);
+    float fire = exp(-ridge*13.)*.96+.24*exp(-ridge*51.);
+    float edge = sm(-.012,.09,r)*sm(1.07,.71,r);
+
+    vec3 dark = mix(vec3(.004,.19,1.06),vec3(.48,.002,.26),morph);
+    vec3 blue = mix(vec3(.002,1.41,1.01),vec3(1.63,.08,.002),morph);
+    vec3 base = mix(dark,blue,sm(-.32,.53,plume+.41*sector));
+    vec3 copper = mix(vec3(1.62,.45,.018),vec3(1.36,.026,.22),sm(.21,.83,r));
+    vec3 color = mix(base,copper,.82*gold);
+    vec3 col = back*.18+vec3(.003,.004,.011);
+    col += color*((.138+.53*beam+.191*sharp)*pattern+.217*sharp+.044)*edge;
+    col += mix(copper,blue,.5)*fire*edge*(.23+.45*pattern);
+    float vein = exp(-36.*abs(r-.65-.21*plume-.093*sector-.023*filament));
+    float lens = sm(.5,.91,r)*sm(1.04,.89,r);
+    col += blue*(vein*.38+lens*.27)*exp(.77*plume+1.35*filament);
+    col += blue*exp(-abs(fiber+.21*plume+.22*twist)*12.)*edge*.28;
+    col += vec3(.03,.57,1.64)*bell((r-.902-.047*plume)*42.)*(.21+.16*filament);
+    col += vec3(1.51,.47,.077)*(1.3*exp(-abs(r)*57.)+.92*exp(-abs(r)*11.))
+         * max(.13,.64+.65*sector+.36*filament);
+    col += dark*(.21*exp(-56.*abs(r-.96))+.05*exp(-15.*abs(r-1.)));
+    col += vec3(.56,.83,1.44)*.168*bell((p.x+.22)/.195)*bell((p.y+.21)/.089);
+    return mix(pupil,col,sm(-.12,-.016,r));
+}
+
+// In log-polar space the approaching points move at a constant speed.
+// Their radial streaks lengthen as the camera accelerates.
+vec3 eyeDust(vec2 p, float t, float flow, float dive) {
+    float r = max(.001,length(p));
+    float azimuth = atan(p.y,p.x+1.e-7)/TAU-.084*flow;
+    vec3 color = vec3(0.);
+    for (int i=0; i<3; ++i) {
+        float layer = float(i);
+        float sectors = 420.+150.*layer;
+        vec2 cells = vec2(azimuth*sectors,
+                          log(r)*22.-t*(1.6+.74*layer)-dive*(21.+14.*layer));
+        vec2 id = floor(cells);
+        id.x = mod(id.x,sectors);
+        vec2 delta = fract(cells)-.19-.62*vec2(hash21(id), hash21(id+8.21));
+        float seed = hash21(id+.27);
+        float width = clamp(sectors*.27/(uResolution.y*r),.045,.31);
+        float tail = .06+width*.25+dive*.21;
+        float glow = exp(-sq(delta.x/width)-sq(delta.y/tail));
+        color += mix(vec3(1.,.34,.014),vec3(.11,.43,1.14),hash21(id+44.))
+               * glow*sm(.82,1.,seed)*(.58+.81*dive);
+    }
+    return color * sm(.26,.79,r);
+}
+
+vec3 scene(vec2 uv, float seconds) {
+    float t = seconds-22.;
+    float lift = sm(-.54,1.72,t);
+    float dive = sm(6.44,10.28,t);
+    float opening = .037+(.945+.067*sin(2.52*t-.64))*sm(.12,2.14,t);
+    float tilt = -.72*sq(1.-lift)+.11*cos(1.24*t)+.18*dive+1.2*sq(dive);
+    float zoom = (.72+.21*lift+.13*sm(1.72,5.16,t)+.024*sin(t*2.41))
+               * exp(dive*(1.055+1.45*sq(dive)));
+    float flow = .31*t+.24*sin(2.1*t)+dive*.77;
+    float morph = sm(3.6,7.87,t);
+    vec2 aim = vec2(-.13+.22*sm(2.6,3.29,t)-.09*sm(4.77,5.51,t),
+                    .032*sin(t*1.83))*(1.-dive);
+    vec2 p = rot(-tilt)*vec2(uv.x,-uv.y)/zoom;
+    vec2 iris = p-aim;
+    float r = max(length(p),.0001);
+    float d = length(iris);
+    vec2 radial = p/r;
+    float theta = atan(p.y,p.x+1.e-7);
+
+    vec3 gold = vec3(1.38,.311,.022), ruby = vec3(1.36,.016,.14);
+    vec3 violet = vec3(.39,.014,1.16), blue = vec3(.013,.49,1.5);
+    vec3 back = sky(rot(.21-.085*t)*uv/(1.21-.31*lift+.63*dive),seconds)*.82;
+    vec3 col = back;
+
+    // The lid and its complement use the same noise domain. This keeps
+    // the plasma attached as the two edges separate.
+    float ay = abs(p.y);
+    float span = 1.-sq(p.x/(1.49+.06*sin(2.*t)));
+    float lid = .616*opening*span*(1.+.028*cos(p.x*6.+1.7*t))+.008;
+    float qx = p.x*2.12+1.64+.44*flow;
+    float qy = ay*2.2+(sm(-.19,.19,p.y)*2.-1.)*.118+.2*t;
+    float s = fbm(vec2(qx-.2*t,qy+1.));
+    float w = fbm(vec2(2.*qx+.22*s,qy*1.36+1.5));
+    float m = fbm(vec2(qx+.52*s,qy+.61*w));
+    float b = fbm(vec2(2.*qx+.71*m,3.*qy-.35*s));
+    float warp = .4*m+.077*b+.021*fbm(p*vec2(42.,28.));
+    float edge = ay-lid-.054*warp;
+    float rr = abs(edge);
+    float tongues = exp(-rr*(10.4-5.3*m)+1.68*s+.89*w+1.12*b+.51*m);
+    float ring = exp(-rr*24.)+1.3*exp(-rr*121.);
+
+    float crown = r-.61+.044*s;
+    float ang = theta+.22*flow+.12*crown;
+    float petals = cos(13.*ang+1.13*sin(4.*ang+1.14*t));
+    float thread = sin(32.*ang+.59*s+sin(7.*ang)*1.47+.82*t);
+    float shell = 1.09+.136*petals+.058*thread+.14*warp+.09*sin(6.*ang+.6*t);
+    float band = exp(-10.*abs(r-shell))+.29*exp(-61.*abs(r-shell));
+    float rays = exp(.92*fbm(15.*radial+vec2(flow,0.))
+                  + 1.14*fbm(46.*radial+vec2(.19*t,0.)));
+    vec3 field = mix(violet,ruby,sm(-.71,.31,b+.54*m+.15*morph));
+    field = mix(field,blue,sm(-.11,.62,w+.8*s));
+    float strands = sm(.2,.84,petals)*exp(-abs(crown-.31)*3.);
+    col += field*(.22*band+.19*strands+.018)*exp(1.47*s+1.14*b)*rays;
+    col += mix(violet,gold,.7*sm(-.4,.48,m))*(.017+.14*band)
+         * exp(1.24*s+.76*m+.91*w)*sm(2.45,.64,r);
+    col += field*(.101*exp(-abs(crown)*3.))*rays;
+
+    if (edge<.08) {
+        vec3 inner = back*(.29+.19*w);
+        inner += mix(blue,violet,sm(-.29,.49,m))
+               * (.078*exp(.95*b+.73*m)*(.33+sq(sq(radial.x))));
+        inner += ruby*(.026*exp(s+.87*m+.52*w));
+        if (d<.612) inner = mix(inner,irisFibers(iris,t,flow,morph,dive,back),sm(.61,.54,d));
+        col = mix(col,inner,sm(.064,-.014,edge));
+    }
+    col += mix(ruby,gold,.54+.38*m)*(ring*.66+.28*tongues*sm(-.28,-.084,edge))*(.72+.43*w);
+    col += vec3(.37,.026,.002)*exp(-rr*6.);
+    float wf = 9.*theta+.73*t+.43*sin(4.*theta-.78*t);
+    float flame = r-.88-.18*cos(wf)-.07*cos(wf*2.+.49*t)-.14*m;
+    float spiral = exp(-abs(flame)*38.)+.53*exp(-abs(flame-.041)*61.);
+    col += mix(blue,gold,.56+.44*sin(wf*2.))*(.18*spiral*exp(.93*m+.78*s+.71*b)*sm(0.,.21,edge));
+
+    vec2 reflection = iris + vec2(.21,.195);
+    float glint = sm(.2,.65,opening)*sm(1.4,.53,r)*sm(7.6,6.,t);
+    col += flare(reflection,vec3(.72,.81,1.3))*glint*.245;
+    col += vec3(.94,.35,.086)*glint*(.48*bell(length(reflection)*11.)
+         + 2.88*bell((reflection.x-.093)*66.)*bell((reflection.y-.008)*66.));
+    float burst = (1.-sm(-.41,1.34,t))*.69+sm(8.69,10.,t)*2.5;
+    col += flare(uv,vec3(.97,.46,1.29))*burst;
+    col *= .71+.26*sm(.17,.78,dot(col,vec3(1.)));
+    col *= 1.-.78*sm(-.062,-.17,edge)*sm(.24,.18,d)*sm(8.52,7.25,t);
+
+    // Thin arcs of hot coronal gas above and below the lid.
+    for (int i=0; i<5; i++) {
+        float n = float(i);
+        float phase = p.x*7.+.81*t+n*1.37;
+        float arc = edge-.03*n-.042*sin(phase)-.067*fbm(vec2(p.x*4.+n,phase*.23));
+        col += mix(gold,violet,n*.22)*exp(-abs(arc)*134.)*.185
+             * sm(.43,.7,r+.58*(1.-opening))*sm(1.71,.82,abs(p.x));
+    }
+    return col + eyeDust(p*zoom,t,flow,dive);
+}
+`;
+})();
+
+</script>
+  <script>
+// The ring plane and both satellites share the planet's frame of reference.
+// One world unit is the radius of the gas giant.
+(() => {
+  window.hipernova.worlds = `
+const vec3 SUN = vec3(-.391, .055, -1.);
+const vec3 TWIN = vec3(-.206, .071, -1.);
+const vec3 SIDE = vec3(.83, .51, .019);
+const vec3 FILL = vec3(-.6, -.51, .39);
+
+// Soft penumbra cast by the planet on its moons and rings.
+float sunlight(vec3 p, vec3 light) {
+    float d = min(0., dot(p, light));
+    return sm(.92, 1.08, dot(p,p) - d*d);
+}
+
+// Advect longitude and latitude through six counter-rotating storms.
+void vortex(inout vec2 uv, vec2 center, vec2 extent, float turns) {
+    vec2 d = (uv - center) / extent;
+    float r2 = dot(d,d);
+    if (r2 < 7.) uv = center + extent * (rot(-turns * exp(-1.065*r2)) * d);
+}
+
+vec3 bands(vec2 uv) {
+    float p = fbm(uv * vec2(6.,12.) + vec2(0.,2.));
+    float m = fbm(uv * vec2(2.6,6.) + vec2(3.,0.));
+    uv += vec2(.056,.006)*m + vec2(.019,.007)*p;
+    float storm = length((uv - vec2(.32,.196))*vec2(4.16,10.8));
+    vortex(uv, vec2(.32, .196), vec2(.23, .09), 5.74);
+    vortex(uv, vec2(-.31,-.233), vec2(.166,.073), -4.31);
+    vortex(uv, vec2(-.61,.35), vec2(.17,.069), 3.3);
+    vortex(uv, vec2(.92,.01), vec2(.31,.094), -4.6);
+    vortex(uv, vec2(.62,-.52), vec2(.223,.067), 4.13);
+    vortex(uv, vec2(-.07,.51), vec2(.25,.081), 4.12);
+
+    float a = uv.x;
+    float b = uv.y;
+    float u = fbm(vec2(a*3.1 + 1.31, b*19. + 1.));
+    float v = fbm(vec2(a*9.4 + u*.34, b*24. + p*.18));
+    float w = fbm(vec2(18.*a + .43*v, 31.*b + .17*u));
+    float y = b + .013*u + .009*v + .0054*w;
+    float q = fbm(vec2(a*5.34 + v*.43, y*105.));
+    float fine = fbm(vec2(a*34., y*163. + .18*w));
+    float wave = sin(y*24. + 1.43*sin(y*14. + .24) + .35*u)
+               + .32*cos(64.*y - 1.94) + .21*sin(97.*y) + .07*q;
+    float density = .97 + .52*q + .36*v + .37*w + .32*u + .34*fine + .11*sin(197.*y);
+    vec3 water = mix(vec3(.031,.06,.19), vec3(.093,.415,.66), sm(-.65,.3,wave+.25*w));
+    water = mix(water, vec3(.22,.85,1.17), sm(.13,.69,wave-.21*q));
+    vec3 gold = mix(vec3(.29,.023,.143), vec3(1.11,.21,.038), sm(-.56,.34,wave));
+    gold = mix(gold, vec3(1.46,.75,.32), sm(.23,.89,wave+.24*q));
+    float rose = sm(-.45,.7,sin(12.*y+1.18)-.22*sin(99.*y)+.19*v);
+    vec3 cloud = mix(water, gold, rose);
+    cloud = mix(cloud, vec3(1.59,.38,.088), .63*bell(storm*.97)*(1.+.35*q));
+    cloud += vec3(.45,.32,.16)*bell((storm-1.05)*12.);
+    return cloud * max(.09,density) * (.97-.6*sm(.53,.89,abs(b)));
+}
+
+// Attenuate fine radial bands as more of the ring fits inside each pixel.
+vec3 ringDust(float r, float footprint) {
+    float a = fbm(vec2(3.1, r*4.));
+    float b = fbm(vec2(r*37., 1.4))*sm(.055,.002,footprint);
+    float c = fbm(vec2(r*91., 2.))*sm(.019,.0006,footprint);
+    float width = clamp(footprint, .001, .056);
+    float w = .19*sm(1.14,1.39,r) + .5*sm(1.42-width,1.43+width,r) + .29*sm(1.53,1.675,r);
+    w *= 1. - .91*sm(1.86-width,1.863+width,r)*sm(1.954+width,1.947-width,r);
+    w *= 1. - .74*sm(2.05-width,2.06+width,r);
+    w += .32*sm(2.205,2.29,r);
+    w *= sm(2.42+width,2.417-width,r);
+    w += .114*sm(2.43,2.53,r)*sm(2.77,2.6,r);
+    w += sm(.015,.001,width)*(.64*bell(492.*(r-2.487))+.31*bell(483.*(r-1.407))
+                            + .34*bell(572.*(r-1.915)));
+    w *= 1. - sm(.036,.001,width)*(.81*bell(114.*(r-1.624))+.94*bell(176.*(r-2.306))
+                                 + .88*bell(223.*(r-1.556)));
+    w *= max(.03, 1.+.71*a+.58*b+.52*c);
+    vec3 grains = mix(vec3(.24,.45,.86),vec3(1.12,.54,.28),sm(-.75,.61,a+.6*b+.18*c));
+    return w*(grains + vec3(.51,.5,.51)*sm(.13,.98,w));
+}
+
+vec3 polarLights(float lon, float lat, float t, float altitude) {
+    if (abs(lat) < .387) return vec3(0.);
+    float a = lon*4.74 + .63*t;
+    float b = lon*18. - .78*t;
+    float d = abs(lat) - .745 - .064*sin(a) - .041*sin(1.75*a+.4*t)
+            - .036*fbm(vec2(a,lat+t*.12)) - .018*sin(b) - .3*altitude;
+    float n = fbm(vec2(b,.765*t)) + .33*fbm(vec2(lon*66.+t,.5*t));
+    float power = bell(d/.052) + 2.14*bell(d/.014) + .39*bell(d/.15);
+    float intensity = exp(1.76*n - 17.*altitude) * (.68+.31*sin(2.14*a));
+    vec3 hue = mix(vec3(.017,1.24,.45),vec3(.011,.43,1.97),sm(-.02,.13,d+.04*n));
+    return hue * power * intensity * (lat > 0. ? .49 : .23)
+         * sm(.142,.065,altitude) * sm(.387,.541,abs(lat));
+}
+
+vec3 giant(vec3 n, vec3 ray, float lon, float t) {
+    float key = dot(n,normalize(SIDE));
+    float fill = dot(n,normalize(FILL));
+    float sun = dot(n,normalize(SUN));
+    float angle = lon - (.095*t-.471) - .058*sin(n.y*13.3+.24*t) - .014*t*n.y;
+    float shadow = 1.;
+    if (n.y < 0.) shadow = exp(-3.6*ringDust(length(n-SIDE*(n.y/SIDE.y)),.007).g);
+    float visibility = .74 - .28*sm(3.,8.,t);
+    vec3 light = vec3(.0027,.0041,.0082)
+               + vec3(.54,.83,1.21)*visibility*sm(-.2,.18,key)*max(0.,key+.18)*shadow
+               + vec3(.38,.08,.065)*max(0.,fill+.05)*.157
+               + vec3(2.75,1.61,.84)*max(0.,sun);
+    vec3 result = bands(vec2(angle,n.y)) * light;
+
+    float dusk = sm(.25,-.1,key) * sm(-.09,-.46,sun);
+    float ribbon = abs(n.y+.162+.12*sin(lon*6.28)+.09*fbm(vec2(4.*lon,7.*n.y)));
+    if (dusk > .01 && ribbon < .132) {
+        float q = fbm(vec2(19.*lon-t*.105,44.*n.y));
+        float q2 = fbm(vec2(34.*n.y,8.*lon+.036*t));
+        float r = fbm(vec2(37.*lon-t*.05,89.*n.y+q));
+        float sparks = sq(sm(.13,.55,.6*q2+.4*r)) + .14*exp(-abs(q-.32*q2+.23*r)*23.);
+        result += vec3(1.12,.28,.094)*sparks*bell(ribbon*20.)*dusk*(.82+.18*cos(.83*t));
+    }
+    result += vec3(.009,.072,.19)*(.28+.62*sm(.52,.83,n.y))*sm(.47,.72,n.y);
+    float rim = sq(1.-sat(-dot(n,ray)));
+    result += vec3(.013,.089,.23)*rim*(.5+sat(key));
+    result += vec3(.94,.25,.069)*rim*sq(sat(sun+.38));
+    return result;
+}
+
+vec3 starburst(vec2 uv, vec2 offset, float span, vec3 hue, float radius, float angle) {
+    float visible = sm(-.024,.063,length(offset)-span);
+    if (visible < .0001) return vec3(0.);
+    vec2 d = uv-offset;
+    float r = length(d);
+    float glint = .011/(.003+abs(d.y+.017*d.x))*exp(-abs(d.x)*1.86);
+    float spoke = cos(5.*atan(d.y,d.x)+angle);
+    float beam = (sq(sq(sq(sq(sq(spoke)))))+.12)*exp(-r*7.4)*1.37;
+    float power = 1.5*exp(-r/.054)+.0036/(r*r+.00044)+.162*exp(-r*3.)+8.*sm(radius+.003,radius-.003,r);
+    return visible*(hue*(power+.24*glint+beam) + vec3(.042,.071,.18)*glint);
+}
+
+void moon(inout vec3 col, vec3 origin, vec3 ray, float hit, vec3 center,
+          float radius, float t, vec3 rock) {
+    vec3 delta = center-origin;
+    float z = dot(delta,ray);
+    if (z < 0. || z > hit) return;
+    vec3 norm = (ray*z-delta)/radius;
+    float d2 = dot(norm,norm);
+    if (d2 > 1.22) return;
+    vec3 n = norm - ray*sqrt(max(0.,1.-d2));
+    vec2 uv = vec2(atan(n.x,n.z)+.046*t,n.y);
+    float a = fbm(uv*vec2(2.9,3.6));
+    float b = fbm(uv*vec2(11.,13.)+vec2(-a,.23));
+    float c = fbm(uv*vec2(13.,-18.)+.7);
+    vec3 rough = normalize(n + vec3(.18*b,.17*c,.11*a));
+    vec3 surface = mix(vec3(.099,.16,.27),rock,sm(-.53,.54,a-.3*b+.08*c));
+    surface *= .8 + b*.31 + a*.23 + c*.26;
+    vec3 light = vec3(.006,.008,.013)
+               + vec3(.23,.49,.77)*sat(dot(rough,normalize(SIDE))+.05)*.67*sunlight(center,normalize(SIDE))
+               + vec3(2.22,1.06,.45)*sunlight(center,normalize(SUN))*sat(1.35*(dot(rough,normalize(SUN))+.034));
+    float aa = z/(radius*uResolution.y);
+    col = mix(col,surface*light,sm(1.+aa,1.-aa,d2));
+    vec3 edge = mix(vec3(.068,.21,.59),vec3(2.1,.63,.18),sat(dot(n,normalize(SUN))+.32));
+    col += edge*(.65*exp(-57.*abs(d2-1.))+.19*bell((d2-1.)*11.));
+}
+
+// Trace a lattice of icy debris in Keplerian motion just above the rings.
+void rocks(inout vec3 col, vec3 origin, vec3 ray, float t, float ceiling, float cells) {
+    if (ray.y >= -.009 || t > 6.) return;
+    float distanceToLayer = (ceiling-origin.y)/ray.y;
+    if (distanceToLayer > 1.5) return;
+    vec3 point = origin + ray*distanceToLayer;
+    float r = length(point.xz);
+    if (r < 1.28 || r > 2.68) return;
+    float phase = -.182*t/(r*sqrt(r));
+    vec2 tile = rot(phase)*point.xz*cells;
+    vec2 cell = floor(tile);
+    float seed = hash21(cell);
+    vec2 center = cell + .25 + .5*vec2(hash21(cell+.27),hash21(cell-.83));
+    vec2 d = transpose(rot(phase))*(tile-center);
+    vec3 delta = vec3(d.x,0.,d.y);
+    vec3 offset = delta - ray*dot(ray,delta);
+    float rad = .006 + .018*seed + .062*pow(seed,22.);
+    float q = length(offset)/rad;
+    float footprint = distanceToLayer*cells/uResolution.y/rad;
+    float alpha = sm(1.+footprint,1.-footprint,q)*sm(1.5,.8,distanceToLayer)
+                * sm(6.,3.25,t)*sm(.5,.27,max(abs(tile.x-center.x),abs(tile.y-center.y)));
+    if (alpha <= .001) return;
+    vec3 n = offset/rad - ray*sqrt(max(0.,1.-q*q));
+    float lit = sat(dot(n, normalize(SIDE))+.24*fbm(n.xy*2.+seed));
+    vec3 tint = mix(vec3(.24,.42,1.),vec3(1.,.42,.16),hash21(cell+.135));
+    col = mix(col,tint*(.014+lit*lit+pow(sat(q),12.)*.11),alpha/(1.+footprint));
+}
+
+vec3 scene(vec2 p, float time) {
+    float t = time - 32.;
+    float k = sm(.65,11.8,t);
+    float elevation = .028 + .012*t + .216*sm(2.,11.,t);
+    float roll = -.243 + .63*sm(.26,9.5,t) + .062*sin(.79*t);
+    float az = .59-.238*(1.-exp(-t*.44))-.385*k;
+    float dist = 1.927+.041*t+1.84*k;
+    float focal = 1.92+.055*t/12.;
+    vec2 offset = vec2(.104,-.066) + vec2(-.794,.52)*(1.-sm(-1.,5.7,t))
+                + vec2(.043*sin(.72*t),-.052*sin(.78*t));
+
+    vec3 axis = vec3(sin(az)*cos(elevation),sin(elevation),cos(az)*cos(elevation));
+    vec3 right = vec3(cos(az),0.,-sin(az));
+    vec3 up = cross(axis,right);
+    mat3 basis = mat3(right*cos(roll)-up*sin(roll),up*cos(roll)+right*sin(roll),axis);
+    vec3 eye = axis*dist;
+    vec2 uv = p-offset;
+    vec3 ray = normalize(basis*vec3(uv,-focal));
+    float along = -dot(eye,ray);
+    float h2 = max(0.,dist*dist-along*along);
+    float altitude = sqrt(h2)-1.;
+    float hit = 1e3;
+    vec2 drift = vec2(.06*t-.3,-.21*sin(.39*t));
+    vec3 col = sky(rot(roll*.58+.44)*(p+drift)/(1.08+.065*sin(.49*t)),time)*.65;
+
+    if (altitude < .143) {
+        float depth = along-sqrt(max(0.,1.-h2));
+        vec3 n = (eye+ray*depth)/max(1.,altitude+1.);
+        float lon = atan(n.x,n.z);
+        if (altitude <= 0.) {
+            hit = depth;
+            col = giant(n,ray,lon,t);
+        }
+        col += polarLights(lon,n.y,t,max(altitude,0.));
+        float haze = exp(-abs(altitude)*89.)+.18*exp(-abs(altitude)*21.);
+        float scatter = sm(-.52,.42,dot(n,normalize(SUN)));
+        vec3 rim = mix(vec3(.07,.26,1.18),vec3(2.54,.57,.083),scatter);
+        col += rim*haze*(.28+.84*sat(dot(n,normalize(SIDE)))+.69*scatter);
+    }
+
+    if (ray.y < -.0001) {
+        float depth = -eye.y/ray.y;
+        vec3 point = eye+depth*ray;
+        float r = length(point);
+        if (depth<hit && r>1.1 && r<2.91) {
+            float footprint = .86*depth*(1.+abs(dot(point,ray))/(r*(-ray.y)))/uResolution.y;
+            vec3 grains = ringDust(r,footprint);
+            float lit = sunlight(point,normalize(SUN));
+            float wall = sunlight(point,normalize(SIDE));
+            float opacity = 1.-exp(-grains.g*min(4.6,1.07*inversesqrt(-ray.y)));
+            float tr = depth*.5;
+            float shimmer = 1.;
+            if (tr<.68) {
+                float angle = atan(point.x,point.z)+.182*t/(r*sqrt(r));
+                float dust = fbm(vec2(angle*33.,r*219.))+.61*fbm(vec2(22.*r,7.*angle));
+                shimmer = max(.14,1.+sm(.68,.089,tr)*.86*dust);
+                shimmer *= 1.+sm(.42,.13,tr)*.58*fbm(point.xz*95.+vec2(-t,.72*t));
+            }
+            vec3 light = vec3(.005,.009,.025)+vec3(.033,.095,.24)*wall+vec3(.68,.26,.076)*lit;
+            light += vec3(.016,.004,.042)*sunlight(point,normalize(FILL));
+            light += vec3(.063,.1,.142)*sat(fbm(vec2(r*11.2,.07))+.57)*wall;
+            col = col*(1.-opacity)+grains*light*shimmer*(.23+.64*opacity);
+        }
+    }
+
+    float span = focal*inversesqrt(dist*dist-1.);
+    vec3 a = SUN*basis, b = TWIN*basis;
+    col += starburst(uv,-focal*a.xy/a.z,span,vec3(1.88,.61,.145),.024,.36);
+    col += starburst(uv,-focal*b.xy/b.z,span,vec3(.245,.59,1.8),.016,2.52);
+    vec3 nearMoon = vec3(1.55*cos(t*.124-.73),.793+.08*sin(.33*t)+.23*sm(7.,12.,t),1.61*sin(t*.124-.73));
+    vec3 farMoon = vec3(-2.338*sin(.094*t-.2),.53+.055*sin(.21*t),2.32*cos(.094*t-.2));
+    moon(col,eye,ray,hit,nearMoon,.131,t,vec3(.86,.76,.64));
+    moon(col,eye,ray,hit,farMoon,.061,t,vec3(1.,.35,.13));
+    rocks(col,eye,ray,t,.011,116.);
+    rocks(col,eye,ray,t,.022,39.);
+    return col;
+}
+`;
+})();
+
+</script>
+  <script>
+/* One fragment shader per scene. This file also owns the common math, sky,
+   noise atlas, HDR targets and final compositing pass. */
+(() => {
+  const vertex = `#version 300 es
+  out vec2 uv;
+  void main() {
+    uv = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2);
+    gl_Position = vec4(2.0 * uv - 1.0, 0, 1);
+  }`;
+
+  const header = `#version 300 es
+  precision highp float;
+  precision highp int;
+  precision highp sampler2D;
+  in vec2 uv;
+  out vec4 result;
+  uniform float uTime;
+  uniform vec2 uResolution;
+  uniform sampler2D uNoise;
+  const float PI = 3.141592653589793, TAU = 2.0*PI;
+  float sat(float x) {return clamp(x,0.,1.);}
+  float sq(float x) {return x*x;}
+  float bell(float x) {return exp(-x*x);}
+  float sm(float a, float b, float x) {
+    float u=sat((x-a)/(b-a));
+    return u*u*(3.-2.*u);
+  }
+  mat2 rot(float a){float s=sin(a),c=cos(a);return mat2(c,s,-s,c);}
+  float hash21(vec2 p){
+    vec3 q=fract(p.xyx*vec3(.1031,.1030,.0973));
+    q+=dot(q,q.yzx+33.33);
+    return fract((q.x+q.y)*q.z);
+  }
+  float noise(vec2 p){
+    vec2 x=floor(p), w=fract(p);
+    w=w*w*(3.-2.*w);
+    vec2 v=vec2(1,0);
+    return 2.*mix(mix(hash21(x),hash21(x+v),w.x),
+                  mix(hash21(x+v.yx),hash21(x+1.),w.x),w.y)-1.;
+  }
+  `;
+
+  const prelude = header + `
+  float fbm(vec2 p){return (textureLod(uNoise,p*.125,0.).r-.5)*2.8;}
+  vec3 stars(vec2 p,float n,float t){
+    vec2 cell=floor(p*n);
+    vec2 rnd=vec2(hash21(cell+71.),hash21(cell+99.));
+    vec2 d=fract(p*n)-.18-.64*rnd;
+    float energy=pow(hash21(cell),19.);
+    float br=energy*(.75+.25*sin(3.*t+93.*rnd.y));
+    float radius=max(n/uResolution.y*.72,.013+.018*energy);
+    float l=dot(d,d);
+    vec3 color=mix(vec3(.21,.49,1.),vec3(1.,.62,.38),rnd.x);
+    float glow=.067*exp(-l*78.)+1.17*exp(-l/(radius*radius));
+    glow+=.08*exp(-min(abs(d.x),abs(d.y))*125.-l*42.);
+    return color*br*glow;
+  }
+  vec3 sky(vec2 p,float t){
+    vec2 q=rot(.4)*p+vec2(.7,1.15);
+    float a=fbm(q), b=fbm(q*1.55+.37*a+2.63);
+    float h=fbm(q*3.+vec2(b,a)*.58);
+    float k=fbm(q*6.+.4*h+.34*b);
+    vec3 tint=mix(vec3(.033,.097,.29),vec3(.36,.033,.142),sm(-.36,.4,b));
+    float ridge=exp(-2.1*abs(q.y-1.07+.36*a+.47*b));
+    float dust=exp(1.67*a+1.49*h+.61*k)*(.1+ridge)*(.43-.37*sm(-.2,.4,b+h));
+    return vec3(.0009,.0011,.004)+tint*dust+
+           stars(p,6.,t)*2.3+stars(p,23.,t)*.78+stars(p,51.,t)*.14;
+  }
+  vec3 flare(vec2 p,vec3 tint) {
+    float r=length(p), a=atan(p.y,p.x+1.e-6);
+    float rays=pow(.5+.5*cos(6.*a),128.);
+    float halo=.0028/(.00013+r*r)+(.027+.23*rays)*exp(-4.*r)/(.08+r);
+    float beam=(.0024/(.002+abs(p.y+.018*p.x)))*exp(-1.1*abs(p.x));
+    return tint*halo+vec3(.29,.42,1.)*beam;
+  }`;
+
+  // Store sqrt(HDR) at 1/4 scale. RGBA8 mipmaps work on phone GPUs without
+  // requiring a floating-point color attachment or floating-point filtering.
+  const ending = `
+  void main(){
+    vec2 p=(uv-.5)*vec2(32./9.,2.);
+    vec3 col=scene(p,uTime);
+    result=vec4(.25*sqrt(clamp(col,0.,16.)),1.);
+  }`;
+
+  const composite = header + `
+  uniform sampler2D aScene, bScene;
+  uniform float phase;
+  uniform int transition;
+  vec3 readGlow(sampler2D image,vec2 q){
+    vec3 c=4.*textureLod(image,q,0.).rgb;
+    vec3 b1=4.*textureLod(image,q,1.7).rgb;
+    vec3 b2=4.*textureLod(image,q,3.6).rgb;
+    vec3 b3=4.*textureLod(image,q,5.3).rgb;
+    vec3 b4=4.*textureLod(image,q,6.5).rgb;
+    return c*c+.142*b1*b1+.19*b2*b2+.19*b3*b3+.14*b4*b4;
+  }
+  void main() {
+    vec2 p=uv*2.-1.;
+    vec3 c;
+    if(transition>0){
+      float r=length(p*vec2(16./9.,1.));
+      float pulse=bell((phase-.49)*4.15);
+      float f=sm(.01,.96,phase*1.33-r*.16);
+      vec2 sampleAt=.5+.5*rot(.13*pulse)*p*(1.-.3*pulse);
+      c=mix(readGlow(aScene,sampleAt),readGlow(bScene,uv),f);
+      vec3 tint=transition==2 ? vec3(1.,.28,.15):vec3(.24,.53,1.);
+      c+=pulse*tint*(.071+1.6*bell(1.91*r));
+    }else c=readGlow(aScene,uv);
+    c*=1.-.22*dot(p,p);
+    c+=.018*max(0.,max(max(c.r,c.g),c.b)-1.42);
+    float l=dot(c,vec3(.22,.58,.20));
+    c=max(vec3(0.),1.103*c-.102*l);
+    c*=sq(sm(44.,42.86,uTime));
+    vec3 film=sqrt(1.-exp(-c));
+    film+=(hash21(gl_FragCoord.xy+fract(uTime)*97.)-.5)/191.;
+    result=vec4(film,1.);
+  }`;
+
+  // Generate a seamless eight-unit tile once, in the same octave order as
+  // the CPU renderer. Sampling it costs just one bilinear texture lookup.
+  const atlas = header + `
+  void main(){
+    float n=0., gain=.63;
+    for(float scale=8.;scale<=1024.;scale*=2.){
+      vec2 q=uv*scale, f=fract(q), i=floor(q);
+      f=f*f*f*(f*(6.*f-15.)+10.);
+      float a=hash21(i+scale),b=hash21(mod(i+vec2(1,0),scale)+scale);
+      float c=hash21(mod(i+vec2(0,1),scale)+scale),d=hash21(mod(i+1.,scale)+scale);
+      n+=gain*(2.*mix(mix(a,b,f.x),mix(c,d,f.x),f.y)-1.);
+      gain*=.652;
+    }
+    result=vec4(n/2.8+.5,0.,0.,1.);
+  }`;
+
+  window.hipernova.create = function(canvas) {
+    const gl = canvas.getContext('webgl2', {
+      antialias: false, alpha: false, depth: false, stencil: false,
+      powerPreference: 'high-performance'
+    });
+    if (!gl) throw new Error('Este navegador necesita WebGL 2 para ejecutar Hipernova.');
+
+    function shader(type, code) {
+      const id = gl.createShader(type);
+      gl.shaderSource(id, code);
+      gl.compileShader(id);
+      if (!gl.getShaderParameter(id, gl.COMPILE_STATUS)) {
+        throw new Error(gl.getShaderInfoLog(id));
+      }
+      return id;
+    }
+    const vs = shader(gl.VERTEX_SHADER, vertex);
+    function program(code) {
+      const id = gl.createProgram();
+      const fragment = shader(gl.FRAGMENT_SHADER, code);
+      gl.attachShader(id, vs);
+      gl.attachShader(id, fragment);
+      gl.linkProgram(id);
+      gl.deleteShader(fragment);
+      if (!gl.getProgramParameter(id, gl.LINK_STATUS)) {
+        throw new Error(gl.getProgramInfoLog(id));
+      }
+      const keys = ['uTime','uResolution','uNoise','aScene','bScene','phase','transition'];
+      const u = Object.fromEntries(keys.map(k => [k,gl.getUniformLocation(id,k)]));
+      return {id, u};
+    }
+
+    function target(w,h,repeat=false) {
+      const texture = gl.createTexture();
+      const fbo = gl.createFramebuffer();
+      gl.bindTexture(gl.TEXTURE_2D,texture);
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+      for (const side of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T]) {
+        gl.texParameteri(gl.TEXTURE_2D,side,repeat ? gl.REPEAT : gl.CLAMP_TO_EDGE);
+      }
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,repeat ? gl.LINEAR : gl.LINEAR_MIPMAP_LINEAR);
+      gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,texture,0);
+      if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
+        throw new Error('No se pudo crear la superficie WebGL.');
+      }
+      return {texture,fbo};
+    }
+    function bind(unit,tex) {
+      gl.activeTexture(gl.TEXTURE0+unit);
+      gl.bindTexture(gl.TEXTURE_2D,tex);
+    }
+
+    const noise = target(1024,1024,true);
+    const generator = program(atlas);
+    gl.viewport(0,0,1024,1024);
+    gl.useProgram(generator.id);
+    gl.drawArrays(gl.TRIANGLES,0,3);
+    gl.deleteProgram(generator.id);
+    const scenes = ['ignition','cathedral','gaze','worlds'].map(key => {
+      try { return program(prelude + window.hipernova[key] + ending); }
+      catch (error) {throw new Error(key + ' / ' + error.message);}
+    });
+    const post = program(composite);
+    gl.deleteShader(vs);
+    const buffers = [];
+    const cuts = [[13.4,14.55],[21.5,22.56],[31.7,32.56]];
+
+    function resize(width) {
+      width = Math.max(256,Math.round(width/16)*16);
+      if (canvas.width === width && buffers.length) return;
+      for(const item of buffers){
+        gl.deleteTexture(item.texture);
+        gl.deleteFramebuffer(item.fbo);
+      }
+      canvas.width = width;
+      canvas.height = width*9/16;
+      buffers.length = 0;
+      buffers.push(target(width,canvas.height),target(width,canvas.height));
+      gl.viewport(0,0,width,canvas.height);
+    }
+
+    function paint(scene,to,t) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER,to.fbo);
+      gl.useProgram(scene.id);
+      gl.uniform1f(scene.u.uTime,t);
+      gl.uniform2f(scene.u.uResolution,canvas.width,canvas.height);
+      bind(0,noise.texture);
+      gl.uniform1i(scene.u.uNoise,0);
+      gl.drawArrays(gl.TRIANGLES,0,3);
+      gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+      bind(0,to.texture);
+      gl.generateMipmap(gl.TEXTURE_2D);
+    }
+
+    function frame(t) {
+      if(gl.isContextLost()) return;
+      let i=0;
+      while(i<cuts.length && t>=cuts[i][1]) ++i;
+      const fade=i<cuts.length && t>=cuts[i][0];
+      const amount=fade ? (t-cuts[i][0])/(cuts[i][1]-cuts[i][0]) : 0;
+      paint(scenes[i],buffers[0],t);
+      if(fade) paint(scenes[i+1],buffers[1],t);
+      gl.useProgram(post.id);
+      gl.uniform1f(post.u.uTime,t);
+      gl.uniform1f(post.u.phase,amount);
+      gl.uniform1i(post.u.transition,fade ? i+1 : 0);
+      bind(0,buffers[0].texture);
+      bind(1,buffers[fade ? 1 : 0].texture);
+      gl.uniform1i(post.u.aScene,0);
+      gl.uniform1i(post.u.bScene,1);
+      gl.drawArrays(gl.TRIANGLES,0,3);
+    }
+    return {resize,frame};
+  };
+})();
+
+</script>
+  <script>
+(() => {
+  'use strict';
+  const find = selector => document.querySelector(selector);
+  const stage = find('#stage');
+  const canvas = find('#screen');
+  const play = find('#play');
+  const speed = find('#speed');
+  const full = find('#full');
+  const range = find('input');
+  const track = find('.track');
+  const chapter = find('#chapter');
+  const clock = find('#clock');
+  const status = find('#status');
+  const chapters = ['Binaria','Estallido','Catedral','Iris','Amanecer'];
+  const cuts = [0,6,14,22,32];
+  const length = 44;
+  const params = new URLSearchParams(location.search);
+  const clamp = t => Math.max(0,Math.min(length,t));
+  let t = clamp(Number(params.get('t')) || 0);
+  let playing = !matchMedia('(prefers-reduced-motion: reduce)').matches && !params.has('paused');
+  let rate = 1;
+  let renderer, idleTimer, request, prev, dragging = false;
+  let scale = 1;
+  let cost = 0, frames = 0;
+
+  for(const cut of cuts.slice(1)) {
+    const mark = document.createElement('i');
+    mark.style.left = cut/length*100 + '%';
+    track.appendChild(mark);
+  }
+
+  function draw() {
+    renderer.frame(t);
+    range.value = t;
+    track.style.setProperty('--progress',t/length*100 + '%');
+    const i = cuts.filter(v => t >= v).length-1;
+    const text = '0' + (i+1) + ' / ' + chapters[i];
+    if (text !== chapter.textContent) chapter.textContent = text;
+    const stamp = '0:' + String(Math.floor(t)).padStart(2,'0');
+    if (stamp !== clock.textContent) clock.textContent = stamp;
+  }
+
+  function resize() {
+    const resolution = Math.min(1536,canvas.clientWidth*Math.min(devicePixelRatio,2));
+    renderer.resize(Math.max(320, resolution*scale));
+  }
+
+  function tick(now) {
+    request = null;
+    if (!playing || dragging || document.hidden) return;
+    if (prev !== undefined) {
+      const elapsed = now-prev;
+      t = (t+Math.min(elapsed,180)*rate/1000) % length;
+      // Adjust internal resolution only, keeping the lens and UI fixed.
+      cost += elapsed;
+      if(++frames >= 36) {
+        const mean = cost/frames;
+        const next = mean>37 ? Math.max(.36,scale*.78) : mean<20 ? Math.min(1,scale*1.09) : scale;
+        if(next !== scale) {scale=next; resize();}
+        frames=cost=0;
+      }
+    }
+    prev = now;
+    draw();
+    request = requestAnimationFrame(tick);
+  }
+
+  function wake() {
+    clearTimeout(idleTimer);
+    stage.classList.remove('idle');
+    if (playing && !dragging) {
+      idleTimer = setTimeout(() => {
+        if(!document.activeElement.matches(':focus-visible')) {
+          document.activeElement.blur();
+          stage.classList.add('idle');
+        }
+      },2200);
+    }
+  }
+
+  function sync() {
+    if(request != null) cancelAnimationFrame(request);
+    prev = undefined;
+    play.setAttribute('aria-label',playing?'Pausar':'Reproducir');
+    if(playing && !document.hidden && !dragging) request = requestAnimationFrame(tick);
+    wake();
+  }
+
+  function seek(value) {
+    t = clamp(value);
+    draw();
+    sync();
+  }
+
+  function toggle() {
+    playing = !playing;
+    if(playing && t >= length) t = 0;
+    sync();
+  }
+
+  const expand = stage.requestFullscreen || stage.webkitRequestFullscreen;
+  if(!expand) full.hidden = true;
+  async function fullscreen() {
+    if(!expand) return;
+    if(document.fullscreenElement || document.webkitFullscreenElement) {
+      await (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+    } else await expand.call(stage);
+  }
+
+  function boot() {
+    try {
+      renderer = window.hipernova.create(canvas);
+      resize();
+      draw();
+      status.hidden = true;
+      sync();
+    } catch (e) {
+      console.error(e);
+      status.textContent = 'No se pudo iniciar la animación. Activá WebGL 2 y la aceleración gráfica.';
+      status.hidden = false;
+      find('footer').hidden = true;
+    }
+  }
+
+  play.onclick = toggle;
+  speed.onclick = () => {
+    rate = rate===1 ? 1.5 : rate===1.5 ? .5 : 1;
+    speed.textContent = rate+'×';
+    wake();
+  };
+  full.onclick = fullscreen;
+  canvas.onclick = () => stage.classList.contains('idle') ? wake() : toggle();
+  range.onpointerdown = e => {dragging=true;range.setPointerCapture(e.pointerId);sync();};
+  range.onlostpointercapture = () => {dragging=false;sync();};
+  range.oninput = () => seek(range.valueAsNumber);
+  stage.addEventListener('pointermove', e => {if(e.pointerType==='mouse') wake();});
+  stage.addEventListener('focusin',wake);
+  window.addEventListener('resize', () => {if(renderer){resize();draw();}});
+  document.addEventListener('visibilitychange',() => {if(renderer) sync();});
+  document.addEventListener('keydown',e => {
+    if (!renderer || e.altKey || e.ctrlKey || e.metaKey) return;
+    wake();
+    if(e.key===' ' && !e.target.closest('button')) {e.preventDefault();toggle();}
+    else if(e.key.toLowerCase()==='f') fullscreen();
+    else if(e.key==='ArrowRight' || e.key==='ArrowLeft') {
+      e.preventDefault();
+      seek(t+(e.key==='ArrowLeft' ? -2 : 2));
+    } else if(/^[1-5]$/.test(e.key)) seek(cuts[Number(e.key)-1]);
+  });
+  canvas.addEventListener('webglcontextlost', e => {
+    e.preventDefault();
+    cancelAnimationFrame(request);
+    renderer=null;
+    status.textContent='Recuperando la imagen…';
+    status.hidden=false;
+  });
+  canvas.addEventListener('webglcontextrestored',boot);
+  boot();
+})();
+
+</script>
+</body>
+</html>

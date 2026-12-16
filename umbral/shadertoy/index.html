@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="es-AR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="description" content="Quince escenas de Umbral para probar en WebGL 2 y copiar en Shadertoy.">
+<meta property="og:image" content="https://franpiaggio.github.io/visualizador/demos/umbral/shadertoy/previews/01-arrecife.jpg">
+<title>Umbral · 15 shaders GLSL</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#f6f6f7;background:#0c0d10;font:16px/1.45 system-ui,sans-serif;--accent:#b3eddb}
+header,main{width:92%;max-width:1380px;margin:auto}
+header{display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap;padding:clamp(26px,4vw,58px) 0 24px;margin-bottom:30px;border-bottom:1px solid #303139}
+h1,h2,p{margin:0}
+h1{font-weight:580;letter-spacing:-.055em;font-size:clamp(2.4rem,5vw,4rem);line-height:1.05}
+header p{color:#c1c5cb;font-size:.94rem}strong{color:white;font-weight:600}
+main{display:grid;gap:36px clamp(16px,2.1vw,30px);grid-template-columns:repeat(3,minmax(0,1fr));align-items:start;padding-bottom:68px}
+img{width:100%;height:auto;display:block;border-radius:9px;background:#111;outline:1px solid #ffffff18;outline-offset:-1px}
+h2{display:flex;align-items:baseline;gap:10px;font-size:1.24rem;letter-spacing:-.02em;font-weight:540;margin:14px 0 12px}
+h2 span{font:13px/1 ui-monospace,monospace;color:#99a0ad}
+.actions{display:flex;gap:10px}
+.actions a,button{flex:1;min-height:44px;display:flex;align-items:center;justify-content:center;padding:0 8px;border:1px solid #36383f;border-radius:7px;font:570 14px system-ui,sans-serif;cursor:pointer;color:inherit;background:#16171c;text-decoration:none;white-space:nowrap;touch-action:manipulation}
+.actions button{color:#101518;background:#f4f4f5;border-color:transparent}
+.actions a:hover,button:hover{background:#292c33}
+.actions button:hover,.actions button.copied{background:var(--accent)}
+summary{font-size:14px;color:#afb5be;cursor:pointer;padding:12px 0 5px;width:max-content}
+summary:hover{color:white}
+textarea{display:block;width:100%;height:270px;padding:12px;background:#15171a;color:#f2f5fb;border:1px solid #34363e;border-radius:6px;font:14px/1.55 ui-monospace,monospace;resize:vertical;user-select:text;-webkit-user-select:text;overflow:auto}
+.select{margin-top:8px;width:100%}
+:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
+#info{position:fixed;bottom:max(18px,env(safe-area-inset-bottom));left:50%;width:max-content;max-width:92vw;transform:translateX(-50%);font-size:14px;background:var(--accent);color:#0b1814;border-radius:7px;padding:12px 20px;box-shadow:0 4px 24px #0005;pointer-events:none}
+#info:empty{display:none}
+@media(max-width:970px){main{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:660px){main{grid-template-columns:minmax(0,1fr);gap:24px}header{gap:12px;margin-bottom:20px}textarea{font-size:16px}.actions a,button{min-height:46px}}
+.play{position:relative;display:block;padding:0;min-height:0;border:none;background:none;overflow:hidden;border-radius:9px;width:100%}
+.play canvas{position:absolute;inset:0;width:100%;height:100%}
+.play:after{position:absolute;z-index:1;bottom:12px;right:12px;border-radius:50%;width:36px;height:36px;display:grid;place-items:center;content:"";background:#07090ca6 url("data:image/svg+xml,%3Csvg viewBox='0 0 24 24' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath fill='white' d='M6 3v18l15-9z'/%3E%3C/svg%3E") no-repeat center center/16px;border:1px solid #ffffff6b}
+.play[aria-pressed=true]:after{border-radius:0;background:white;height:10px;width:10px;box-shadow:0 0 0 10px #07090c88;right:24px;bottom:24px;border:none}
+nav{font:14px/2 system-ui;color:#b0b7bd;margin-bottom:4px}
+nav a,h2 a{color:inherit;text-decoration:none}
+nav a:hover,h2 a:hover{color:var(--accent);text-decoration:underline}
+article{scroll-margin-top:18px;min-width:0}
+article:target h2{color:var(--accent)}
+button:disabled{opacity:.55;cursor:wait}
+@media(max-width:660px){.wide{display:none}}
+</style>
+<header>
+  <div><nav><a href="../../">Demos</a> / <a href="../">Umbral en vivo</a></nav>
+  <h1>Umbral</h1></div>
+  <p>Tocá una imagen para animarla. Para editar la escena, copiá el GLSL<br class="wide"> y pegalo en la pestaña <strong>Image</strong> de Shadertoy.</p>
+</header>
+
+<main>
+<article id="01-arrecife" aria-labelledby="title1">
+<button disabled class="play" aria-pressed="false" aria-label="Reproducir o detener Arrecife"><img loading="lazy" src="previews/01-arrecife.jpg" alt="Una corriente atraviesa un arrecife de pólipos bioluminiscentes." width="720" height="405"></button>
+<h2 id="title1"><span>01</span><a href="#01-arrecife">Arrecife</a></h2>
+<div class="actions"><button disabled type="button" aria-label="Copiar GLSL de Arrecife">Copiar GLSL</button>
+<a href="https://www.shadertoy.com/new" target="_blank" rel="noopener noreferrer" aria-label="Abrir el editor de Shadertoy en una pestaña nueva">Shadertoy ↗</a></div>
+<details><summary>Ver código</summary>
+<textarea aria-label="Código de Arrecife" readonly spellcheck="false" wrap="off"></textarea>
+<button disabled type="button" class="select">Seleccionar todo</button>
+</details></article>
+<article id="02-santuario" aria-labelledby="title2">
+<button disabled class="play" aria-pressed="false" aria-label="Reproducir o detener Santuario"><img loading="lazy" src="previews/02-santuario.jpg" alt="Un mecanismo dorado se despliega entre las columnas de un templo." width="720" height="405"></button>
+<h2 id="title2"><span>02</span><a href="#02-santuario">Santuario</a></h2>
+<div class="actions"><button disabled type="button" aria-label="Copiar GLSL de Santuario">Copiar GLSL</button>
+<a href="https://www.shadertoy.com/new" target="_blank" rel="noopener noreferrer" aria-label="Abrir el editor de Shadertoy en una pestaña nueva">Shadertoy ↗</a></div>
+<details><summary>Ver código</summary>
+<textarea aria-label="Código de Santuario" readonly spellcheck="false" wrap="off"></textarea>
+<button disabled type="button" class="select">Seleccionar todo</button>
+</details></article>
+<article id="03-umbral" aria-labelledby="title3">
+<button disabled class="play" aria-pressed="false" aria-label="Reproducir o detener Umbral"><img loading="lazy" src="previews/03-umbral.jpg" alt="Una secuencia de compuertas orbitales enmarca un planeta a contraluz." width="720" height="405"></button>
+<h2 id="title3"><span>03</span><a href="#03-umbral">Umbral</a></h2>
+<div class="actions"><button disabled type="button" aria-label="Copiar GLSL de Umbral">Copiar GLSL</button>
+<a href="https://www.shadertoy.com/new" target="_blank" rel="noopener noreferrer" aria-label="Abrir el editor de Shadertoy en una pestaña nueva">Shadertoy ↗</a></div>
+<details><summary>Ver código</summary>
+<textarea aria-label="Código de Umbral" readonly spellcheck="false" wrap="off"></textarea>
+<button disabled type="button" class="select">Seleccionar todo</button>
+</details></article>
+<article id="04-cuarzo" aria-labelledby="title4">
+<button disabled class="play" aria-pressed="false" aria-label="Reproducir o detener Cuarzo"><img loading="lazy" src="previews/04-cuarzo.jpg" alt="Una drusa de cuarzo crece en espiral y refracta la luz de una estrella." width="720" height="405"></button>
+<h2 id="title4"><span>04</span><a href="#04-cuarzo">Cuarzo</a></h2>
+<div class="actions"><button disabled type="button" aria-label="Copiar GLSL de Cuarzo">Copiar GLSL</button>
+<a href="https://www.shadertoy.com/new" target="_blank" rel="noopener noreferrer" aria-label="Abrir el editor de Shadertoy en una pestaña nueva">Shadertoy ↗</a></div>
+<details><summary>Ver código</summary>
+<textarea aria-label="Código de Cuarzo" readonly spellcheck="false" wrap="off"></textarea>
+<button disabled type="button" class="select">Seleccionar todo</button>
+</details></article>
+<article id="05-austral" aria-labelledby="title5">
+<button disabled class="play" aria-pressed="false" aria-label="Reproducir o detener Austral"><img loading="lazy" src="previews/05-austral.jpg" alt="Una aurora se refleja en el agua durante un eclipse." width="720" height="405"></button>
+<h2 id="title5"><span>05</span><a href="#05-austral">Austral</a></h2>
+<div class="actions"><button disabled type="button" aria-label="Copiar GLSL de Austral">Copiar GLSL</button>
+<a href="https://www.shadertoy.com/new" target="_blank" rel="noopener noreferrer" aria-label="Abrir el editor de Shadertoy en una pestaña nueva">Shadertoy ↗</a></div>
+<details><summary>Ver código</summary>
+<textarea aria-label="Código de Austral" readonly spellcheck="false" wrap="off"></textarea>
+<button disabled type="button" class="select">Seleccionar todo</button>
+</details></article>
+<article id="06-orbita" aria-labelledby="title6">
+<button disabled class="play" aria-pressed="false" aria-label="Reproducir o detener Órbita"><img loading="lazy" src="previews/06-orbita.jpg" alt="Una luna acompaña a un gigante gaseoso con anillos y tormentas en espiral." width="720" height="405"></button>
+<h2 id="title6"><span>06</span><a href="#06-orbita">Órbita</a></h2>
+<div class="actions"><button disabled type="button" aria-label="Copiar GLSL de Órbita">Copiar GLSL</button>
+<a href="https://www.shadertoy.com/new" target="_blank" rel="noopener noreferrer" aria-label="Abrir el editor de Shadertoy en una pestaña nueva">Shadertoy ↗</a></div>
+<details><summary>Ver código</summary>
+<textarea aria-label="Código de Órbita" readonly spellcheck="false" wrap="off"></textarea>
+<button disabled type="button" class="select">Seleccionar todo</button>
+</details></article>
+<article id="07-ignicion" aria-labelledby="title7">
+<button disabled class="play" aria-pressed="false" aria-label="Reproducir o detener Ignición"><img loading="lazy" src="previews/07-ignicion.jpg" alt="Una supernova ilumina el polvo a su alrededor y deja una nube de filamentos." width="720" height="405"></button>
+<h2 id="title7"><span>07</span><a href="#07-ignicion">Ignición</a></h2>
+<div class="actions"><button disabled type="button" aria-label="Copiar GLSL de Ignición">Copiar GLSL</button>
+<a href="https://www.shadertoy.com/new" target="_blank" rel="noopener noreferrer" aria-label="Abrir el editor de Shadertoy en una pestaña nueva">Shadertoy ↗</a></div>
+<details><summary>Ver código</summary>
+<textarea aria-label="Código de Ignición" readonly spellcheck="false" wrap="off"></textarea>
+<button disabled type="button" class="select">Seleccionar todo</button>
+</details></article>
+<article id="08-magma" aria-labelledby="title8">
+<button disabled class="play" aria-pressed="false" aria-label="Reproducir o detener Magma"><img loading="lazy" src="previews/08-magma.jpg" alt="Un recorrido entre paredes de roca fundida y chispas en suspensión." width="720" height="405"></button>
+<h2 id="title8"><span>08</span><a href="#08-magma">Magma</a></h2>
+<div class="actions"><button disabled type="button" aria-label="Copiar GLSL de Magma">Copiar GLSL</button>
+<a href="https://www.shadertoy.com/new" target="_blank" rel="noopener noreferrer" aria-label="Abrir el editor de Shadertoy en una pestaña nueva">Shadertoy ↗</a></div>
+<details><summary>Ver código</summary>
+<textarea aria-label="Código de Magma" readonly spellcheck="false" wrap="off"></textarea>
+<button disabled type="button" class="select">Seleccionar todo</button>
+</details></article>
+<article id="09-nacar" aria-labelledby="title9">
+<button disabled class="play" aria-pressed="false" aria-label="Reproducir o detener Nácar"><img loading="lazy" src="previews/09-nacar.jpg" alt="Una estructura iridiscente se pliega sobre sí misma." width="720" height="405"></button>
+<h2 id="title9"><span>09</span><a href="#09-nacar">Nácar</a></h2>
+<div class="actions"><button disabled type="button" aria-label="Copiar GLSL de Nácar">Copiar GLSL</button>
+<a href="https://www.shadertoy.com/new" target="_blank" rel="noopener noreferrer" aria-label="Abrir el editor de Shadertoy en una pestaña nueva">Shadertoy ↗</a></div>
+<details><summary>Ver código</summary>
+<textarea aria-label="Código de Nácar" readonly spellcheck="false" wrap="off"></textarea>
+<button disabled type="button" class="select">Seleccionar todo</button>
+</details></article>
+<article id="10-pelagica" aria-labelledby="title10">
+<button disabled class="play" aria-pressed="false" aria-label="Reproducir o detener Pelágica"><img loading="lazy" src="previews/10-pelagica.jpg" alt="Medusas y plancton flotan entre rayos de luz bajo el agua." width="720" height="405"></button>
+<h2 id="title10"><span>10</span><a href="#10-pelagica">Pelágica</a></h2>
+<div class="actions"><button disabled type="button" aria-label="Copiar GLSL de Pelágica">Copiar GLSL</button>
+<a href="https://www.shadertoy.com/new" target="_blank" rel="noopener noreferrer" aria-label="Abrir el editor de Shadertoy en una pestaña nueva">Shadertoy ↗</a></div>
+<details><summary>Ver código</summary>
+<textarea aria-label="Código de Pelágica" readonly spellcheck="false" wrap="off"></textarea>
+<button disabled type="button" class="select">Seleccionar todo</button>
+</details></article>
+<article id="11-urdimbre" aria-labelledby="title11">
+<button disabled class="play" aria-pressed="false" aria-label="Reproducir o detener Urdimbre"><img loading="lazy" src="previews/11-urdimbre.jpg" alt="Dos capas de hilos luminosos se cruzan y forman ondas de color." width="720" height="405"></button>
+<h2 id="title11"><span>11</span><a href="#11-urdimbre">Urdimbre</a></h2>
+<div class="actions"><button disabled type="button" aria-label="Copiar GLSL de Urdimbre">Copiar GLSL</button>
+<a href="https://www.shadertoy.com/new" target="_blank" rel="noopener noreferrer" aria-label="Abrir el editor de Shadertoy en una pestaña nueva">Shadertoy ↗</a></div>
+<details><summary>Ver código</summary>
+<textarea aria-label="Código de Urdimbre" readonly spellcheck="false" wrap="off"></textarea>
+<button disabled type="button" class="select">Seleccionar todo</button>
+</details></article>
+<article id="12-ferro" aria-labelledby="title12">
+<button disabled class="play" aria-pressed="false" aria-label="Reproducir o detener Ferro"><img loading="lazy" src="previews/12-ferro.jpg" alt="Un campo magnético levanta crestas y gotas de ferrofluido." width="720" height="405"></button>
+<h2 id="title12"><span>12</span><a href="#12-ferro">Ferro</a></h2>
+<div class="actions"><button disabled type="button" aria-label="Copiar GLSL de Ferro">Copiar GLSL</button>
+<a href="https://www.shadertoy.com/new" target="_blank" rel="noopener noreferrer" aria-label="Abrir el editor de Shadertoy en una pestaña nueva">Shadertoy ↗</a></div>
+<details><summary>Ver código</summary>
+<textarea aria-label="Código de Ferro" readonly spellcheck="false" wrap="off"></textarea>
+<button disabled type="button" class="select">Seleccionar todo</button>
+</details></article>
+<article id="13-megalopolis" aria-labelledby="title13">
+<button disabled class="play" aria-pressed="false" aria-label="Reproducir o detener Megalópolis"><img loading="lazy" src="previews/13-megalopolis.jpg" alt="Un vuelo entre rascacielos, puentes y vías de tránsito a distintas alturas." width="720" height="405"></button>
+<h2 id="title13"><span>13</span><a href="#13-megalopolis">Megalópolis</a></h2>
+<div class="actions"><button disabled type="button" aria-label="Copiar GLSL de Megalópolis">Copiar GLSL</button>
+<a href="https://www.shadertoy.com/new" target="_blank" rel="noopener noreferrer" aria-label="Abrir el editor de Shadertoy en una pestaña nueva">Shadertoy ↗</a></div>
+<details><summary>Ver código</summary>
+<textarea aria-label="Código de Megalópolis" readonly spellcheck="false" wrap="off"></textarea>
+<button disabled type="button" class="select">Seleccionar todo</button>
+</details></article>
+<article id="14-glaciar" aria-labelledby="title14">
+<button disabled class="play" aria-pressed="false" aria-label="Reproducir o detener Glaciar"><img loading="lazy" src="previews/14-glaciar.jpg" alt="Un río subterráneo refleja la luz que atraviesa una cueva de hielo." width="720" height="405"></button>
+<h2 id="title14"><span>14</span><a href="#14-glaciar">Glaciar</a></h2>
+<div class="actions"><button disabled type="button" aria-label="Copiar GLSL de Glaciar">Copiar GLSL</button>
+<a href="https://www.shadertoy.com/new" target="_blank" rel="noopener noreferrer" aria-label="Abrir el editor de Shadertoy en una pestaña nueva">Shadertoy ↗</a></div>
+<details><summary>Ver código</summary>
+<textarea aria-label="Código de Glaciar" readonly spellcheck="false" wrap="off"></textarea>
+<button disabled type="button" class="select">Seleccionar todo</button>
+</details></article>
+<article id="15-horizonte" aria-labelledby="title15">
+<button disabled class="play" aria-pressed="false" aria-label="Reproducir o detener Horizonte"><img loading="lazy" src="previews/15-horizonte.jpg" alt="La luz del disco de acreción se curva alrededor de un agujero negro." width="720" height="405"></button>
+<h2 id="title15"><span>15</span><a href="#15-horizonte">Horizonte</a></h2>
+<div class="actions"><button disabled type="button" aria-label="Copiar GLSL de Horizonte">Copiar GLSL</button>
+<a href="https://www.shadertoy.com/new" target="_blank" rel="noopener noreferrer" aria-label="Abrir el editor de Shadertoy en una pestaña nueva">Shadertoy ↗</a></div>
+<details><summary>Ver código</summary>
+<textarea aria-label="Código de Horizonte" readonly spellcheck="false" wrap="off"></textarea>
+<button disabled type="button" class="select">Seleccionar todo</button>
+</details></article>
+</main>
+<div id="info" role="status" aria-live="polite"></div>
+<script src="gallery.js"></script>
+</html>
