@@ -1,6 +1,6 @@
 // SURCO. A spiral, seen from inside. Coordinates on the deck in mm.
 // Shadertoy Image pass. No channels. One camera and one continuous timeline.
-// @render time=29.6
+// @render time=37.6
 // STUDY 1 plays the breakdown from screen coordinates to the full assembly.
 #ifndef STUDY
 #define STUDY 0
@@ -1189,11 +1189,17 @@ vec3 film(vec3 ro,vec3 rd,vec3 localPos,vec2 aperture){
 }
 
 void mainImage(out vec4 fragColor,in vec2 fragCoord){
- t=.5*mod(iTime,48.);
+ float sec=mod(iTime,56.);
 #if STUDY
- elapsed=t;
+ // Let the mesh fold into the cut before introducing the stylus.
+ elapsed=.5*(sec-8.*s(8.,28.,sec));
  t=elapsed<3.24?14.87+1.05*elapsed:24.*max(0.,elapsed-3.5)/20.5;
  lift=s(19.1,20.89,elapsed)*(1.-s(21.88,23.57,elapsed));
+#else
+ // Start further down the groove. Match the original pullback with
+ // continuous position and speed at 18 s, after the diamond is visible.
+ float lead=max(0.,18.-sec);
+ t=.5*(sec-8.+.018*lead*lead);
 #endif
  radial=normalize(tip.xz); tangent=vec2(-radial.y,radial.x);
 

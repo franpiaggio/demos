@@ -25,10 +25,10 @@ button { position: fixed; inset: 0; margin: auto; border: 0; width: 54px; height
 </button>
 <script>
 'use strict';
-const duration = 48;
+const duration = 56;
 const study = new URLSearchParams(location.search).has('making-of');
 if (study) document.title = 'Surco · Making of';
-const chapters = {surco: 0, pua: 14, vinilo: 33, plato: 43};
+const chapters = {surco: 0, pua: 22, vinilo: 41, plato: 51};
 const canvas = document.querySelector('canvas');
 const mobile = matchMedia('(pointer: coarse)').matches;
 const gl = canvas.getContext('webgl2', {
@@ -36,7 +36,7 @@ const gl = canvas.getContext('webgl2', {
 });
 
 async function loadShader() {
-  const response = await fetch('./surco.glsl?v=2');
+  const response = await fetch('./surco.glsl?v=3');
   if (!response.ok) throw Error('GLSL ' + response.status);
   return response.text();
 }
