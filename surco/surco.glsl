@@ -1076,7 +1076,11 @@ void camera(vec2 fc,vec2 pupil,out vec3 ro,out vec3 rd,out vec3 localPos){
  localPos=mix(localPos,toLocal(pos-tip)/pitch,k);
  ro=tip+pitch*fromLocal(localPos);
  vec3 right=normalize(cross(f,vec3(0,1,0))),up=cross(right,f);
- float focus=1.099*min(iResolution.y,iResolution.x*.932);
+ // Keep the top edge of the opening shot fixed on tall screens.
+ // Widen only once the view has cleared the bend.
+ float fullHeight=iResolution.y;
+ float fit=min(fullHeight,iResolution.x*.932);
+ float focus=1.099*mix(fullHeight,fit,s(4.32,12.7,sec));
  px=1./focus;
  vec2 offset=(fc-.5*iResolution.xy)*px;
  rd=normalize(f+right*offset.x+up*offset.y);
