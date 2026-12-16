@@ -40,7 +40,9 @@ float fb(vec2 q){
 // Dune, from a UV gradient to the final frame. Each debug view uses the
 // quantities computed by the actual intersections in this fragment shader.
 float playhead;
-const float runtime=43.6;
+const float opening=4.;
+const float finishedHull=10.84;
+const float runtime=opening+43.6;
 float integralS(float x, float span){
  float y=sat(x/span);
  return max(0.,x-span)+span*y*y*y*(1.-.5*y);
@@ -1218,6 +1220,7 @@ vec3 studio(vec3 n,vec3 ray){
  return vec3(.044,.079,.144)+vec3(1.,.902,.748)*(v+.085*spot)+
     vec3(.22,.38,.456)*pow(sat(back),1.2)+vec3(.19,.164,.128)*f*f*f;
 }
+vec3 uvGradient(float seconds){return vec3(uv,.5+.5*sin(seconds*1.84));}
 vec3 makeFilm(vec3 c,vec3 ray,float dep,float grain){
  float s=playhead;
  vec2 ps=uv-.5;
@@ -1229,9 +1232,9 @@ vec3 makeFilm(vec3 c,vec3 ray,float dep,float grain){
  vec3 n=normalWS;
  vec3 mat=studio(n,ray);
  vec3 polar=uvSpectrum(n);
- if(s<10.84){
+ if(s<finishedHull){
    // The B channel of the initial UV gradient oscillates with time.
-   vec3 gradient=vec3(uv,.5+.5*sin(s*1.84));
+   vec3 gradient=uvGradient(s);
    float cut=planetEdge;
    float curve=S(1.38,2.6,s);
    float mute=S(1.1,3.35,s);
@@ -1366,13 +1369,37 @@ vec3 makeFilm(vec3 c,vec3 ray,float dep,float grain){
  return c;
 }
 
+// Start on the finished shot. A wave from the sun exposes the view-space
+// normals used for shading, then leaves only the screen coordinates.
+vec3 stripToUV(vec3 beauty, float seconds, vec3 sun, float grain){
+ if(seconds<=2.42)return beauty;
+ vec2 origin=.5+vec2(dot(sun,R),dot(sun,U))*lens/(size*max(.001,dot(sun,F)));
+ vec2 aspect=vec2(size.x/size.y,1.);
+ float farEdge=length(max(origin,1.-origin)*aspect);
+ float radius=length((uv-origin)*aspect)/farEdge;
+ float phase=seconds-2.42;
+ float arc=radius-(phase*1.49-.055);
+ vec3 paper=vec3(.014,.023,.054)+.046*vec3(.2,.73,1.)*(1.-radius);
+ vec3 raw=surface>0.?uvSpectrum(normalWS):paper;
+ if(surface==2.)raw*=.09+.91*layer;
+ vec3 exposure=mix(beauty,raw,1.-S(-.082,.077,arc));
+ exposure+=vec3(1.,.736,.454)*.48*ribbon(arc,.0043);
+ float flatten=S(2.97,3.98,seconds)-.22*(radius-.5);
+ vec3 gradient=uvGradient(seconds-opening);
+ return mix(exposure,gradient,S(.11,.88,flatten))+.009*(grain-.5);
+}
+
 void main(){
- playhead=mod(uTime,runtime);
- clockTime=sequence(playhead);
+ float elapsed=mod(uTime,runtime);
+ bool preview=elapsed<opening;
+ // Evaluate the full scene during the opening. The build starts at zero.
+ playhead=preview?finishedHull:elapsed-opening;
+ clockTime=preview?7.60+elapsed:sequence(playhead);
  progressCity=mix(.014,1.,S(31.15,32.99,t));
  uv=gl_FragCoord.xy/size;
  vec2 q=uv-.5;
  animate();
+ if(preview)cam[3].w*=1.-.145*S(.65,3.35,elapsed);
  cam[3].w*=1.+.38*swell(16.82,19.5,22.,24.4,t)+.92*swell(16.6,18.47,18.48,21.25,t);
  vec3 ray=castRay(uv);
  float dep=1.e5;
@@ -1439,6 +1466,6 @@ c*=1.-S(41.19,41.99,t);
  c=smoothstep(vec3(.035),vec3(1.095),c)*.51+.49*c;
  float grain=fract(52.982*fract(dot(gl_FragCoord.xy+floor(t*30.)*4.1,vec2(.06711056,.00583715))));
  c+=vec3(.0,.009,.027)*(1.-c.r)+.016*(grain-.5);
- c=makeFilm(c,ray,dep,grain);
+ c=preview?stripToUV(c,elapsed,source,grain):makeFilm(c,ray,dep,grain);
  color=vec4(c*(1.-S(41.62,41.998,t)),1.);
 }

@@ -1,7 +1,8 @@
 import { createDune } from '../renderer.js';
 
 const canvas = document.querySelector('canvas');
-const duration = 1308 / 30;
+const opening = 4;
+const duration = opening + 1308 / 30;
 const chapters = {
   uv: 0, planeta: 1.4, carguero: 3.75, flota: 15.1,
   descenso: 23.35, dunas: 28.65, gusano: 31.25, ciudad: 38.45
@@ -17,7 +18,7 @@ function seek(at) {
 }
 function locate() {
   const hash = location.hash.slice(1);
-  seek(Object.hasOwn(chapters, hash) ? chapters[hash] : 0);
+  seek(Object.hasOwn(chapters, hash) ? opening + chapters[hash] : 0);
 }
 function setPlaying(value) {
   playing = value;
@@ -106,7 +107,7 @@ addEventListener('keydown', e => {
     seek(seconds + (e.key === 'ArrowRight' ? step : -step));
   }
   if (e.key.toLowerCase() === 'r') seek(0);
-  if (/^[1-8]$/.test(e.key)) seek(Object.values(chapters)[Number(e.key) - 1]);
+  if (/^[1-8]$/.test(e.key)) seek(opening + Object.values(chapters)[Number(e.key) - 1]);
 });
 addEventListener('resize', () => { resizeNeeded = true; });
 addEventListener('hashchange', locate);
