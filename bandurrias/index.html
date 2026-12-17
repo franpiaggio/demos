@@ -148,6 +148,8 @@ let seconds = 0, playing = true, movingPixels = mobile ? 375000 : 690000;
 let looped = false, visible = false;
 let measured = 0, frames = 0, headroom = 0, longest = 0;
 let maxWidth, maxHeight;
+let fastSamples = 0, fastDisplay = false;
+let ridgePixels = movingPixels;
 
 function allocate() {
   const cap = Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE), maxWidth, maxHeight);
@@ -230,18 +232,27 @@ function adapt(dt,w,h) {
   if (frames < 4 || measured < .29) return;
   // Ignore one outlier, such as a tap or a change of drawing buffer.
   const average = (measured-longest) / (frames-1);
-  if (average > .0345) {
-    const ratio = Math.max(.57, Math.min(.82, .029/average));
+  // Learn the display cadence from animation, never from a single short
+  // interval. A browser capped at 30 Hz should keep its full image quality.
+  if (!fastDisplay) {
+    fastSamples = average < .0186 ? fastSamples + 1 : 0;
+    fastDisplay = fastSamples >= 2;
+  }
+  if (average > (fastDisplay ? .021 : .0345)) {
+    const ratio = Math.max(.57, Math.min(.82, (fastDisplay ? .017 : .029)/average));
     movingPixels = Math.max(floorPixels,movingPixels*ratio);
     headroom = 0;
-  } else if (average < .0215) {
+  } else if (average < (fastDisplay ? .0174 : .0215)) {
     headroom += measured;
-    if (headroom >= 1.45) {
+    if (headroom >= (fastDisplay ? 1.9 : 1.45)) {
       const limit = Math.min(budget,w*h*devicePixelRatio*devicePixelRatio);
-      if (movingPixels < limit) movingPixels = Math.min(limit,movingPixels*1.14);
+      if (movingPixels < limit) movingPixels = Math.min(limit,movingPixels*(fastDisplay ? 1.085 : 1.14));
       headroom = 0;
     }
   } else headroom = 0;
+  // The return to the near trees is the costliest transition. Remember
+  // the resolution they sustained instead of inheriting the open lake's.
+  if (playing && seconds < 3 && !drag) ridgePixels = movingPixels;
   measured = frames = longest = 0;
 }
 // A low-pass response follows the finger. On release a critically damped
@@ -283,7 +294,12 @@ function frame(now) {
   if (playing && dt > 0) {
     const old = seconds;
     seconds = (seconds + dt) % (duration);
-    if(seconds<old) {drops.length=0; looped=true;}
+    if(seconds<old) {
+      drops.length = 0;
+      looped = true;
+      movingPixels = Math.min(movingPixels,ridgePixels);
+      measured = frames = longest = headroom = 0;
+    }
   }
   previous = now;
   const lookStep = Math.min(dt || 1/60, .06);
@@ -319,6 +335,7 @@ function seek(value) {
   drops.length = 0;
   const span = duration;
   seconds = ((value % span) + span) % span;
+  if (seconds < 3) movingPixels = Math.min(movingPixels,ridgePixels);
   refresh();
 }
 function locate() {
