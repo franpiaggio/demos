@@ -19,12 +19,110 @@ canvas:not(.ready) + .ember{animation:glow 1.4s ease-in-out 2s infinite alternat
 @media(prefers-reduced-motion:reduce){canvas:not(.ready) + .ember{animation:none;opacity:.8;transition:opacity .1s 2s}}
 body>button{position:fixed;inset:0;margin:auto;width:54px;height:54px;border:0;border-radius:50%;
   color:#fae3c6;background:#283544;cursor:pointer}
+#debug{position:fixed;bottom:max(12px,env(safe-area-inset-bottom));right:max(14px,env(safe-area-inset-right));
+  font:13px/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#fbf7ee;
+  --edge:rgba(235,237,225,.14);--gold:#ffcd8c;--mute:#c2c9c9;user-select:none;-webkit-user-select:none;
+  -webkit-tap-highlight-color:transparent;font-variant-numeric:tabular-nums}
+#debug [hidden],canvas:not(.ready)~#debug{display:none}
+#debug *{box-sizing:border-box}
+#debug svg{pointer-events:none;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+#debug button{border:none;color:inherit;background:transparent;display:flex;align-items:center;justify-content:center;
+  font:inherit;touch-action:manipulation;cursor:pointer;padding:0}
+#debug :focus-visible{outline:2px solid var(--gold);outline-offset:1px}
+#debug #layersButton{position:relative;width:44px;height:44px;border-radius:50%;isolation:isolate;color:#fffef5}
+#layersButton:before{position:absolute;content:"";inset:4px;z-index:-1;background:#0a161ed6;border:1px solid #ffffff48;
+  box-shadow:0 2px 12px #0002;border-radius:50%}
+#layersButton.partial:after{content:"";position:absolute;right:6px;top:6px;width:6px;height:6px;background:var(--gold);border-radius:50%;box-shadow:0 0 0 1.5px #13232a}
+#layersPanel{position:absolute;bottom:0;right:0;width:min(326px,calc(100vw - 28px - env(safe-area-inset-right) - env(safe-area-inset-left)));
+  max-height:calc(100dvh - 28px - env(safe-area-inset-bottom) - env(safe-area-inset-top));
+  display:flex;flex-direction:column;background:linear-gradient(132deg,#142126f7,#0b1217f5);
+  border:1px solid #deeee532;border-radius:18px;overflow:hidden;box-shadow:0 8px 28px #0003,0 1px 3px #0003}
+#debug header,#debug footer{flex:none;display:flex;align-items:center;padding:0 10px 0 17px;gap:8px}
+#debug header{height:53px;border-bottom:1px solid var(--edge)}
+#debug h2{font-size:15px;letter-spacing:-.15px;font-weight:600;margin:0 auto 0 0}
+#debug .presets{display:flex;align-items:center;background:#ffffff0c;border:1px solid var(--edge);padding:2px;border-radius:9px}
+#debug .presets button{padding:6px 11px;font-size:12px;font-weight:550;height:26px;border-radius:6px;color:#d6dbdc}
+#debug .presets [aria-pressed=true]{background:var(--gold);color:#1b211e}
+#debug #fold,#debug #transport{width:32px;height:34px;border-radius:9px;color:var(--mute)}
+.toggles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:6px 9px;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#dee3e444 transparent}
+#debug .toggles button{justify-content:flex-start;min-height:35px;gap:9px;padding:0 8px;white-space:nowrap;border-radius:7px;text-align:left;font-weight:450}
+#debug .toggles button:before{content:"";box-sizing:border-box;flex:none;width:14px;height:14px;border:1px solid #dde9f05c;border-radius:4px}
+#debug .toggles [aria-pressed=true]:before{background:var(--gold) center/12px 12px no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m3 8 3 3 7-7' fill='none' stroke='%23151e20' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");border-color:transparent}
+#debug .toggles [aria-pressed=false]{color:#a0adb3}
+#debug .toggles button:nth-child(4n+5),#debug .toggles button:nth-child(4n+6){position:relative;margin-top:8px}
+#debug .toggles button:nth-child(4n+5):after{content:"";position:absolute;top:-4px;left:8px;width:calc(200% - 16px);height:1px;background:var(--edge);pointer-events:none}
+#debug footer{padding:0 18px 0 8px;height:47px;gap:10px;border-top:1px solid var(--edge)}
+#debug #transport{color:var(--gold)}
+#transport path{fill:currentColor;stroke:none}
+#transport .play,#transport.paused .pause{display:none}
+#transport.paused .play{display:block}
+#clock{color:var(--mute);font-size:11px;text-align:right;min-width:29px}
+#flightTime{flex:1;min-width:0;cursor:pointer;height:30px;touch-action:none;accent-color:var(--gold);appearance:none;-webkit-appearance:none;
+  background:linear-gradient(90deg,var(--gold) var(--progress,0%),#ffffff38 0) center/100% 3px no-repeat;margin:0}
+#flightTime::-webkit-slider-thumb{appearance:none;width:11px;height:11px;border-radius:50%;background:var(--gold)}
+#flightTime::-moz-range-thumb{width:11px;height:11px;border-radius:50%;border:none;background:var(--gold)}
+@media(hover:hover){#debug .toggles button:hover,#debug #fold:hover,#debug #transport:hover,#debug .presets button:not([aria-pressed=true]):hover{background:#ffffff12}
+#layersButton:hover:before{background:#111b20;border-color:#fff9}}
+@media(pointer:coarse){#debug .toggles button{min-height:41px}#debug #fold,#debug #transport{height:42px;width:38px}}
+@media(max-height:560px) and (min-width:600px){
+ #layersPanel{width:min(586px,calc(100vw - 60px))}
+ #debug .toggles{grid-template-columns:repeat(4,minmax(0,1fr))}
+ #debug .toggles button:nth-child(n){margin:0;min-height:37px}
+ #debug .toggles button:nth-child(n):after{display:none}
+ #debug header,#debug footer{height:42px}
+}
+@media(max-width:359px){#debug .toggles button{font-size:12px;gap:6px;padding:0 4px}}
 </style>
 </head>
 <body>
 <canvas width="1" height="1" tabindex="0" role="button" aria-label="Pausar Bandurrias"></canvas>
 <div class="ember" aria-hidden="true"></div>
 <button hidden aria-label="Volver a cargar Bandurrias" onclick="location.reload()"><svg viewBox="0 0 24 24" width="24" height="24" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 5v6h-6M20 11a8 8 0 1 0-1 6"/></svg></button>
+<aside id="debug" aria-label="Depuración de Bandurrias">
+  <button id="layersButton" aria-controls="layersPanel" aria-expanded="false" aria-label="Mostrar capas" title="Capas · D" aria-keyshortcuts="d">
+    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5zM3 12l9 5 9-5M3 16l9 5 9-5"/></svg>
+  </button>
+  <div id="layersPanel" hidden>
+    <header>
+      <h2>Capas</h2>
+      <div class="presets">
+        <button id="base" title="Apagar todas las capas">Base</button>
+        <button id="full" title="Encender todas las capas">Full</button>
+      </div>
+      <button id="fold" aria-label="Cerrar capas"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="m5 5 10 10M5 15 15 5"/></svg></button>
+    </header>
+    <div class="toggles" role="group" aria-label="Capas del shader">
+      <button data-layer="CLOUDS" aria-pressed="true">Nubes</button>
+      <button data-layer="SUN" aria-pressed="true">Sol</button>
+      <button data-layer="PEAKS" aria-pressed="true">Cumbres</button>
+      <button data-layer="MIST" aria-pressed="true">Bruma</button>
+      <button data-layer="HILLS" aria-pressed="true">Relieve</button>
+      <button data-layer="FOREST" aria-pressed="true">Bosque</button>
+      <button data-layer="TREES" aria-pressed="true">Árboles cerca</button>
+      <button data-layer="ROCK" aria-pressed="true">Mirador</button>
+      <button data-layer="TOWN" aria-pressed="true">Pueblo</button>
+      <button data-layer="SHORE" aria-pressed="true">Costa</button>
+      <button data-layer="BIRDS" aria-pressed="true">Aves</button>
+      <button data-layer="BOAT" aria-pressed="true">Velero</button>
+      <button data-layer="LAKE" aria-pressed="true">Lago</button>
+      <button data-layer="WAVES" aria-pressed="true">Oleaje</button>
+      <button data-layer="MIRROR" aria-pressed="true">Reflejos</button>
+      <button data-layer="WAKE" aria-pressed="true">Estela</button>
+      <button data-layer="GLINT" aria-pressed="true">Destellos</button>
+      <button data-layer="GRADE" aria-pressed="true">Color</button>
+      <button data-layer="GRAIN" aria-pressed="true">Grano</button>
+      <button data-layer="AA" aria-pressed="true">Suavizado</button>
+    </div>
+    <footer>
+      <button id="transport" aria-label="Pausar vuelo"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+        <path class="pause" d="M4 2h2v12H4zm6 0h2v12h-2z"/>
+        <path class="play" d="m3 1 11 7-11 7z"/>
+      </svg></button>
+      <input id="flightTime" aria-label="Posición del vuelo" type="range" min="0" max="59.96" value="0" step=".04">
+      <output for="flightTime" id="clock" aria-live="off">0:00</output>
+    </footer>
+  </div>
+</aside>
 <script>
 'use strict';
 const inline = /* INLINE_GLSL */ null;
@@ -41,7 +139,7 @@ async function read(file) {
   if (!response.ok) throw Error(file + ' ' + response.status);
   return response.text();
 }
-const sources = inline || Promise.all([read('./valle.glsl?v=6'), read('./bandurrias.glsl?v=6')]);
+const sources = inline || Promise.all([read('./valle.glsl?v=6'), read('./bandurrias.glsl?v=7')]);
 
 function build(body, animated) {
   const program = gl.createProgram();
@@ -125,9 +223,11 @@ function bind(program, animated = false) {
   const look = animated ? gl.getUniformLocation(program, 'uLook') : null;
   const count = animated ? gl.getUniformLocation(program, 'uDropCount') : null;
   const ripples = animated ? gl.getUniformLocation(program, 'uDrops[0]') : null;
+  const mask = animated ? gl.getUniformLocation(program, 'uLayerMask') : null;
   if (animated) pick = preparePicking(program);
   return (w, h, seconds) => {
     if (animated) {
+      gl.uniform1i(mask,layerMask);
       gl.uniform1i(count,drops.length);
       if (drops.length) {
         drops.forEach((d,i)=>packets.set(d,i*4));
@@ -150,6 +250,79 @@ let measured = 0, frames = 0, headroom = 0, longest = 0;
 let maxWidth, maxHeight;
 let fastSamples = 0, fastDisplay = false;
 let ridgePixels = movingPixels;
+
+// Debug layers. The same mask drives the visible pass and the lake picker.
+const bits = Object.freeze({"CLOUDS": 1, "SUN": 2, "PEAKS": 4, "MIST": 8, "HILLS": 16, "FOREST": 32, "TREES": 64, "ROCK": 128, "TOWN": 256, "SHORE": 512, "BIRDS": 1024, "BOAT": 2048, "LAKE": 4096, "WAVES": 8192, "MIRROR": 16384, "WAKE": 32768, "GLINT": 65536, "GRADE": 131072, "GRAIN": 262144, "AA": 524288});
+const allLayers = 1048575;
+let layerMask = allLayers;
+const byId = id => document.getElementById(id);
+const panel = byId('layersPanel'), opener = byId('layersButton');
+const layerButtons = Array.from(panel.querySelectorAll('[data-layer]'));
+const transport = byId('transport'), scrub = byId('flightTime'), clock = byId('clock');
+function setPanel(open, focus=false) {
+  panel.hidden = !open;
+  opener.hidden = open;
+  opener.setAttribute('aria-expanded', String(open));
+  if(open) updateClock();
+  if(focus) (open ? byId('fold') : opener).focus({preventScroll:true});
+}
+function updateClock() {
+  if(panel.hidden)return;
+  const value=Math.floor(seconds);
+  const time='0:'+String(value).padStart(2,'0');
+  if(clock.value!==time)clock.value=time;
+  if(document.activeElement!==scrub || playing)scrub.value=String(seconds);
+  scrub.style.setProperty('--progress', (seconds/duration*100).toFixed(2)+'%');
+}
+function applyLayers(mask) {
+  layerMask = mask;
+  for(const control of layerButtons) {
+    const on=Boolean(mask & bits[control.dataset.layer]);
+    control.setAttribute('aria-pressed',String(on));
+  }
+  byId('full').setAttribute('aria-pressed',String(mask===allLayers));
+  byId('base').setAttribute('aria-pressed',String(mask===0));
+  opener.classList.toggle('partial',mask!==allLayers);
+  if(!(mask&bits.LAKE)) drops.length=0;
+  request();
+}
+// A surface can be hidden and shown again without losing the chosen details.
+const families=[
+  [bits.LAKE, bits.WAVES | bits.MIRROR | bits.WAKE],
+  [bits.HILLS, bits.FOREST],
+  [bits.SUN, bits.GLINT]
+];
+const suspended=new Map();
+for (const control of layerButtons) control.addEventListener('click',()=>{
+  const bit=bits[control.dataset.layer];
+  let next=layerMask ^ bit;
+  for (const [parent,details] of families) {
+    if (bit===parent) {
+      if (next & parent) {
+        next |= suspended.get(parent) || 0;
+        suspended.delete(parent);
+      } else {
+        suspended.set(parent,layerMask & details);
+        next &= ~details;
+      }
+    } else if ((bit & details) && (next & bit)) {
+      next |= parent;
+      suspended.delete(parent);
+    }
+  }
+  applyLayers(next);
+});
+opener.addEventListener('click',e=>setPanel(true,e.detail===0));
+byId('fold').addEventListener('click',e=>setPanel(false,e.detail===0));
+byId('base').addEventListener('click',()=>{suspended.clear(); applyLayers(0);});
+byId('full').addEventListener('click',()=>{suspended.clear(); applyLayers(allLayers);});
+transport.addEventListener('click',()=>setPlaying(!playing));
+scrub.addEventListener('input',()=>{
+  setPlaying(false);
+  seek(Number(scrub.value));
+  updateClock();
+});
+applyLayers(allLayers);
 
 function allocate() {
   const cap = Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE), maxWidth, maxHeight);
@@ -317,6 +490,7 @@ function frame(now) {
   if (canvas.height !== height) canvas.height = height;
   gl.viewport(0, 0, width, height);
   draw(width, height, seconds);
+  updateClock();
   const opacity = (looped && seconds<1) ? String(seconds * seconds * (3-2*seconds)) : '1';
   if (canvas.style.opacity !== opacity) canvas.style.opacity = opacity;
   if(seconds>=1)looped=false;
@@ -328,6 +502,8 @@ function frame(now) {
 }
 function setPlaying(value) {
   playing = value;
+  transport.classList.toggle('paused',!playing);
+  transport.setAttribute('aria-label',playing?'Pausar vuelo':'Reanudar vuelo');
   canvas.setAttribute('aria-label', playing ? 'Pausar Bandurrias' : 'Reanudar Bandurrias');
   refresh();
 }
@@ -341,6 +517,7 @@ function seek(value) {
 function locate() {
   const params = new URLSearchParams(location.hash.slice(1));
   const time = Number(params.get('t'));
+  if(params.has('debug'))setPanel(true);
   setPlaying(!params.has('pause'));
   seek(Number.isFinite(time) ? time : 0);
 }
@@ -389,7 +566,16 @@ function resetView() {
 }
 for (const type of ['pointerup','pointercancel','lostpointercapture']) canvas.addEventListener(type,release);
 addEventListener('keydown', e => {
-  if (e.target?.closest?.('button') || !draw || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (!draw || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.key==='Escape' && !panel.hidden) {
+    setPanel(false,true);
+    return;
+  }
+  if (e.key.toLowerCase()==='d' && !e.repeat) {
+    setPanel(panel.hidden,true);
+    return;
+  }
+  if (e.target?.closest?.('button,input')) return;
   if (e.key === ' ' || e.key === 'Enter') {
     e.preventDefault();
     if (!e.repeat) setPlaying(!playing);
@@ -418,6 +604,80 @@ canvas.addEventListener('webglcontextlost', e => {
   visible = false;
   canvas.classList.remove('ready');
 });
+const edgeFilter=`// Resolve high-contrast edges along their local tangent. Reject a wide
+// filter when it would introduce brightness outside the source range.
+float luminance(vec3 c){return dot(c,vec3(.299,.587,.114));}
+void mainImage(out vec4 frag,in vec2 fc){
+  vec2 px=1./iResolution.xy;
+  vec2 uv=fc*px;
+  vec3 center=textureLod(iChannel0,uv,0.).rgb;
+  float m=luminance(center);
+  float nw=luminance(textureLod(iChannel0,uv+vec2(-.5,.5)*px,0.).rgb);
+  float ne=luminance(textureLod(iChannel0,uv+vec2(.5,.5)*px,0.).rgb);
+  float sw=luminance(textureLod(iChannel0,uv+vec2(-.5,-.5)*px,0.).rgb);
+  float se=luminance(textureLod(iChannel0,uv+vec2(.5,-.5)*px,0.).rgb);
+  float lo=min(m,min(min(nw,ne),min(sw,se)));
+  float hi=max(m,max(max(nw,ne),max(sw,se)));
+  float width=hi-lo;
+  frag=vec4(center,1.);
+  if(width<max(.022,.072*hi))return;
+  vec2 dir=vec2(-((nw+ne)-(sw+se)),(ne+se)-(nw+sw));
+  float reduction=max(.006,(nw+ne+sw+se)*.026);
+  dir=px*clamp(dir/(min(abs(dir.x),abs(dir.y))+reduction),vec2(-4.),vec2(4.));
+  vec3 a=.5*(textureLod(iChannel0,uv-dir/6.,0.).rgb+textureLod(iChannel0,uv+dir/6.,0.).rgb);
+  vec3 b=.5*a+.25*(textureLod(iChannel0,uv-dir*.5,0.).rgb+textureLod(iChannel0,uv+dir*.5,0.).rgb);
+  float l=luminance(b);
+  vec3 result=(l<lo || l>hi)?a:b;
+  float isolated=abs(m-.25*(nw+ne+sw+se))/width;
+  if(isolated>.49){
+    vec3 subpixel=.5*(textureLod(iChannel0,uv+px*.49,0.).rgb+textureLod(iChannel0,uv-px*.49,0.).rgb);
+    result=mix(result,subpixel,.47*smoothstep(.49,.91,isolated));
+  }
+  frag=vec4(mix(center,result,.84*smoothstep(.022,.083,width)),1.);
+}
+`;
+// The debug menu and the water hit-test stay outside the color filter.
+// Reuse the color target until the adaptive resolution changes.
+function makeRenderer(water, filter) {
+  const paint=bind(water,true);
+  gl.uniform1i(gl.getUniformLocation(water,'iChannel0'),0);
+  if(!gl.getProgramParameter(filter,gl.LINK_STATUS)) {
+    console.warn(gl.getProgramInfoLog(filter));
+    return paint;
+  }
+  const resolve=bind(filter);
+  gl.uniform1i(gl.getUniformLocation(filter,'iChannel0'),1);
+  gl.useProgram(water);
+  const target=gl.createFramebuffer();
+  const color=gl.createTexture();
+  gl.activeTexture(gl.TEXTURE1);
+  gl.bindTexture(gl.TEXTURE_2D,color);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+  gl.activeTexture(gl.TEXTURE0);
+  let lastW=0,lastH=0,valid=false;
+  return (w,h,t)=>{
+    if(!(layerMask&bits.AA))return paint(w,h,t);
+    gl.bindFramebuffer(gl.FRAMEBUFFER,target);
+    if(w!==lastW || h!==lastH){
+      lastW=w;lastH=h;
+      gl.activeTexture(gl.TEXTURE1);
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,color,0);
+      valid=gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE;
+      gl.activeTexture(gl.TEXTURE0);
+    }
+    if(valid)paint(w,h,t);
+    gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+    if(!valid)return paint(w,h,t);
+    gl.useProgram(filter);
+    resolve(w,h,t);
+    gl.useProgram(water);
+  };
+}
+
 async function start() {
   const id = ++generation;
   try {
@@ -426,7 +686,7 @@ async function start() {
     if (generation !== id) return;
     [maxWidth,maxHeight] = gl.getParameter(gl.MAX_VIEWPORT_DIMS);
     const parallel = gl.getExtension('KHR_parallel_shader_compile');
-    const terrain = build(valley,false), water = build(lake,true);
+    const terrain = build(valley,false), water = build(lake,true), filter = build(edgeFilter,true);
     const compiling = program => parallel && !gl.getProgramParameter(program, parallel.COMPLETION_STATUS_KHR);
     while (compiling(terrain)) {
       await nextPaint();
@@ -436,12 +696,11 @@ async function start() {
     // program continue compiling in parallel with the atlas work.
     await bake(terrain,id);
     if (generation !== id) return;
-    while (compiling(water)) {
+    while (compiling(water)||compiling(filter)) {
       await nextPaint();
       if (generation !== id) return;
     }
-    draw = bind(water, true);
-    gl.uniform1i(gl.getUniformLocation(water, 'iChannel0'),0);
+    draw = makeRenderer(water,filter);
     refresh();
   } catch (err) {
     if (generation !== id || gl?.isContextLost()) return;

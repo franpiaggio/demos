@@ -39,6 +39,38 @@ float pixelAngle, t, highView;
 
 // Touch pick: 2 RGBA8 pixels encode world x/z at 1/8 m and footprint.
 // No additional scene mesh or CPU camera projection is required.
+// A set bit enables a drawing layer. The final edge filter runs after this pass.
+uniform int uLayerMask;
+const int L_CLOUDS=1;
+const int L_SUN=2;
+const int L_PEAKS=4;
+const int L_MIST=8;
+const int L_HILLS=16;
+const int L_FOREST=32;
+const int L_TREES=64;
+const int L_ROCK=128;
+const int L_TOWN=256;
+const int L_SHORE=512;
+const int L_BIRDS=1024;
+const int L_BOAT=2048;
+const int L_LAKE=4096;
+const int L_WAVES=8192;
+const int L_MIRROR=16384;
+const int L_WAKE=32768;
+const int L_GLINT=65536;
+const int L_GRADE=131072;
+const int L_GRAIN=262144;
+bool showLayer(int bitFlag){return (uLayerMask & bitFlag)!=0;}
+vec3 skyGradient(vec3 d){
+ float h=max(.0,d.y);
+ vec3 c=mix(vec3(.032,.112,.197),vec3(.871,.623,.462),exp(-4.15*h));
+ c+=vec3(.219,.136,.098)*exp(-1.9*h);
+ if(showLayer(L_SUN)){
+   c+=vec3(.364,.142,.034)*pow(sat(dot(d,sunDir)),3.);
+   c=mix(c,vec3(.945,.586,.31),.726*exp(-length(d-sunDir)*4.88));
+ }
+ return c;
+}
 uniform vec3 uProbe;
 uniform vec4 uDrops[8];
 uniform int uDropCount;
@@ -130,7 +162,10 @@ void arbol(vec3 ro,vec3 rd,float height,float radius,float key,float cone,
  float first=nearT-center,limit=farT-center;
  float avail=limit;
  float footprint=nearT*pixelAngle;
- float farLod=st(.019,.134,footprint/radius);
+ float px=footprint/radius;
+ float farLod=st(.018,.119,px);
+ float fLeaf=1.-st(.017,.071,px);
+ float fWhorl=1.-st(.031,.110,px);
  bool evergreen=cone>.5;
  vec3 type=seeds(vec2(47.93*key,1.51));
  float phase=key*TAU;
@@ -207,20 +242,20 @@ void arbol(vec3 ro,vec3 rd,float height,float radius,float key,float cone,
   vec3 g=p/radius+seed;
   // Irregular margins, anchored in tree space even when the view moves.
   float big=arMottle(g*5.7);
-  float fine=arMottle(g.zxy*16.4);
-  float needleScale=st(.004,.038,footprint/radius);
+  float fine=mix(.5,arMottle(g.zxy*16.4),fLeaf);
+  float needleScale=st(.006,.026,px);
   float speck=needleScale<1.?mix(arMottle(g.yzx*52.),.5,needleScale):.5;
   float lump=.421*big+.327*fine+.252*speck;
   vec2 radial=local.xz-c.xz;
   float cover=.791+1.02*(lump-.5);
   if(evergreen){
     float arm=atan(radial.y,radial.x+.00001)*6.+id*4.51+phase;
-    cover+=.137*cos(arm)+.082*cos(arm*2.+u*8.);
+    cover+=fWhorl*(.131*cos(arm)+.074*cos(arm*2.+u*8.));
     if(i>=16)cover=.81+.85*(lump-.5);
   }else{
     cover+=.11*(big-.5);
   }
-  if(lump<.31-.071*farLod&&i!=count-1&&d2>.26)continue;
+  if(lump<.276-.104*farLod&&i!=count-1&&d2>.26)continue;
   cover=clamp(mix(cover,.813,farLod*.51),.34,1.);
   if(d2>=cover*cover)continue;
   float t=max(first,mid-sqrt((cover*cover-d2)*invA));
@@ -238,7 +273,7 @@ void arbol(vec3 ro,vec3 rd,float height,float radius,float key,float cone,
  float y=sat(p.y/height);
  vec3 g=p/radius+seed;
  float edge=sat(dot(-rd,n));
- float direct=sat(dot(n,sunDir));
+ float direct=sat(dot(n,sunDir)*(.79+.21*fLeaf)+.064*(1.-fLeaf));
  float sky=.45+.55*sat(n.y);
  float exposure=st(.05,.82,y);
  if(kind<.5){
@@ -249,8 +284,8 @@ void arbol(vec3 ro,vec3 rd,float height,float radius,float key,float cone,
  }else{
   // Filter fine detail once an individual spray is smaller than a pixel.
   float veins=arMottle(g*8.27);
-  float dust=arMottle(g.zxy*31.22);
-  float needleFilter=st(.003,.022,footprint/radius);
+  float dust=mix(.5,arMottle(g.zxy*31.22),1.-st(.009,.041,px));
+  float needleFilter=st(.003,.014,px);
   float needle=needleFilter<1.?mix(arMottle(g.yzx*99.),.5,needleFilter):.5;
   float leafPatch=.45*veins+.33*dust+.22*needle;
   vec3 tint=evergreen?mix(vec3(.149,.229,.113),vec3(.348,.364,.127),type.z):
@@ -264,7 +299,7 @@ void arbol(vec3 ro,vec3 rd,float height,float radius,float key,float cone,
   float leaves=st(.274,.734,.57*leafPatch+.43*density);
   float spot=st(.28,.77,.76*dust+.24*needle);
   float against=pow(sat(dot(sunDir,rd)),4.);
-  float rim=(1.-edge)*(1.-edge);
+  float rim=(1.-edge)*(1.-edge)*(.71+.29*fLeaf);
   float loose=st(.33,.88,length(l.xz)/max(.11,radiusSun));
   float translucent=against*(.048+.49*rim+.29*loose)*(.27+.73*spot);
   vec3 ambient=vec3(.044,.078,.083)*(.51+1.11*sky)*(.32+1.24*leafPatch);
@@ -1123,8 +1158,8 @@ void sailboat(vec3 o,vec3 d,float time,inout float hit,inout vec3 c){
 // the current eye, including rays reflected off the water.
 vec3 cloudscape(vec3 rd){
  vec2 p=vec2(.5+atan(rd.x,rd.z)/TAU,.5+max(.003,asin(clamp(rd.y,-.999,.999)))/PI);
- vec3 c=textureLod(iChannel0,p,0.).rgb;
- if(highView>.0 && rd.y<.137){
+ vec3 c=showLayer(L_CLOUDS)?textureLod(iChannel0,p,0.).rgb:skyGradient(rd);
+ if(showLayer(L_PEAKS) && highView>.0 && rd.y<.137){
    // Ridges beyond the surveyed basin. Long flutes and high snowfields.
    float a=atan(rd.x,rd.z);
    float h=.024+.085*fb(vec2(a*11.,391.))+.019*ridge(vec2(a*33.,247.));
@@ -1147,6 +1182,7 @@ vec3 cloudscape(vec3 rd){
 
  float m=length(rd-sunDir);
  c=mix(c,c*vec3(.81,.94,1.17)+vec3(.0,.026,.052),.54*highView);
+ if(!showLayer(L_SUN))return c;
  c+=vec3(.39,.267,.114)*exp(-m*22.);
  c+=vec3(.17,.226,.125)*exp(-m*62.);
  c+=vec3(2.38,1.752,1.412)*(1.-st(.012,.013+pixelAngle,m));
@@ -1167,7 +1203,7 @@ float forestGap(vec3 p,float d){
  vec4 a=fetchLand(p.xz);
  float h=decodeDepth(a.rg)*2400.;
  float gap=p.y-h;
- if(gap>20. || gap<=0. || d>=2480. || d<60. || h<=5.)return gap;
+ if(!showLayer(L_FOREST) || gap>20. || gap<=0. || d>=2480. || d<60. || h<=5.)return gap;
  return gap-20.*crowns(p.xz).r*forestDepth(d,h,a.b);
 }
 
@@ -1176,7 +1212,13 @@ float horizonHit(vec3 ro,vec3 rd,float endT){
  if(endT<=348.-length(ro.xz))return endT;
  float d=max(.35,348.-length(ro.xz));
  float prev=d;
- for(int i=0;i<298;i++){
+ // Anchor samples to planes fixed in the forest as the camera moves.
+ bool useX=abs(rd.x)>abs(rd.z);
+ float axis=useX ? rd.x : rd.z;
+ float cell=1.671;
+ float spacing=cell/max(.62,abs(axis));
+ float phase=(useX?ro.x:ro.z)*sign(axis)/cell;
+ for(int i=0;i<368;i++){
    if(d>10650.)break;
    if(d>=endT){
      if(rd.y>=0.||endT>10500.||endT<.09)break;
@@ -1201,11 +1243,15 @@ float horizonHit(vec3 ro,vec3 rd,float endT){
    // The inner basin is flat. Increase the stride over open water,
    // reducing it again as the ray approaches wooded slopes.
    if(p.y==gap)stepSize=max(stepSize,57.);
-   if(d>60. && d<2480. && gap<p.y-5. && p.y<1080.){
+   if(showLayer(L_FOREST) && d>60. && d<2480. && gap<p.y-5. && p.y<1080.){
       float scale=1.-st(940.,2480.,d);
-      float stride=1.36+.00377*d;
-      if(gap<22.*scale)stepSize=min(stepSize,stride);
-      d+=max(stepSize,min(425.,max(gap-15.1*scale,.405*gap)*.69));
+      if(gap<23.*scale && d<1420. && gap<p.y-12.){
+         float nextD=d+max(.23,.185*gap-(.5*spacing));
+         d=(ceil(phase+nextD/spacing)-phase)*spacing;
+      }else{
+         if(gap<22.*scale)stepSize=min(stepSize,1.36+.00377*d);
+         d+=max(stepSize,min(425.,max(gap-15.1*scale,.405*gap)*.69));
+      }
    } else d+=max(stepSize,min(425.,gap*.69));
  }
  return endT;
@@ -1257,7 +1303,7 @@ vec3 distant(vec3 p,vec3 rd,float dist){
  float footprint=pixelAngle*dist;
  float close=(1.-st(1480.,3970.,dist))*(1.-.72*st(.69,3.78,footprint));
  vec3 top=vec3(.55,.5,.5);
- if(dist<3970.)top=mix(top,canopy(uv*vec2(.162,.158)+.31*vec2(leaf,tuft),needle),close);
+ if(showLayer(L_FOREST) && dist<3970.)top=mix(top,canopy(uv*vec2(.162,.158)+.31*vec2(leaf,tuft),needle),close);
  float cool=st(.231,.76,groves+.35*(tuft-.5));
  vec3 needles=mix(vec3(.041,.086,.099),vec3(.148,.204,.111),cool);
  vec3 broad=mix(vec3(.148,.176,.094),vec3(.357,.304,.121),cool);
@@ -1292,7 +1338,7 @@ vec3 distant(vec3 p,vec3 rd,float dist){
  color*=.65+.35*st(.0,10.,p.y);
  // Sun through the trees. A few samples towards the low sun darken
  // overlapping crowns while leaving the outermost tips backlit.
- if(dist<2250. && dist>55. && p.y<1070.){
+ if(showLayer(L_FOREST) && dist<2250. && dist>55. && p.y<1070.){
    vec4 tree=crowns(p.xz);
    float base=decodeDepth(meta.rg)*2400.;
    float amount=forestDepth(dist,base,slope);
@@ -1333,6 +1379,7 @@ vec3 distant(vec3 p,vec3 rd,float dist){
  float facing=sat(dot(rd,sunDir));
  float glare=pow(facing,8.);
  float low=exp(-p.y/250.);
+ if(showLayer(L_MIST)){
  float air=1.-exp(-dist*(.000198+.000084*low));
  vec3 haze=mix(vec3(.373,.475,.609),vec3(.942,.576,.332),.778*glare);
  color=mix(color,haze,air*.928);
@@ -1347,6 +1394,7 @@ vec3 distant(vec3 p,vec3 rd,float dist){
  float sunset=exp(-length(rd-sunDir)*4.84);
  color+=vec3(.128,.113,.102)*fogBank+vec3(.096,.057,.039)*sunset;
  color+=vec3(.077,.079,.093)*bell((p.y-49.*lowFog-9.)/26.)*st(347.,1308.,dist);
+ }
  color*=vec3(.758,.771,.819);
 
  if(dist<121.){
@@ -1369,7 +1417,7 @@ vec3 distant(vec3 p,vec3 rd,float dist){
    fern*=.347+.262*micro+.823*blades;
    fern*=.75+.68*dappling;
    fern+=vec3(.212,.171,.063)*st(.652,.831,blades)*shade;
-   float shadeSample=crowns(ground+sunDir.xz*9.4).r;
+   float shadeSample=showLayer(L_FOREST)?crowns(ground+sunDir.xz*9.4).r:0.;
    float shelter=st(.04,.67,shadeSample);
    fern*=vec3(.87,.74,.82)*(.94-.49*shelter);
    color=mix(color,fern,.71*bed);
@@ -1381,6 +1429,7 @@ vec3 distant(vec3 p,vec3 rd,float dist){
  return color;
 }
 vec3 aerial(vec3 rgb,vec3 ro,vec3 ray,float dist){
+ if(!showLayer(L_MIST))return rgb;
  float h=ro.y+ray.y*dist;
  float sun=pow(sat(dot(ray,sunDir)),4.);
  float fog=1.-exp(-.00061*dist);
@@ -1634,10 +1683,10 @@ void grove(vec3 ro,vec3 rd,inout float d,inout vec3 c){
 }
 vec3 scene(vec3 ro,vec3 rd,float time,inout float d){
  vec3 c=vec3(0.);
- sailboat(ro,rd,time,d,c);
+ if(showLayer(L_BOAT))sailboat(ro,rd,time,d,c);
  float bird=d;
  vec3 flock;
- if(time< -14. || time>8.){
+ if(showLayer(L_BIRDS) && (time< -14. || time>8.)){
     bool crest=time< -14.;
     float when=crest?time+80.:time-11.;
     vec3 position=crest ? vec3(-1659.,201.+9.*sin(.51*when),321.+9.74*(when-55.)) :
@@ -1646,19 +1695,19 @@ vec3 scene(vec3 ro,vec3 rd,float time,inout float d){
     bandada(ro*flip,rd*flip,when,position,bird,flock);
  }
  if(bird<d){c=flock;d=bird;}
- if(ro.x< -1250. && ro.x> -1740.)cliff(ro-vec3(-1551.54,198.,333.08),rd,d,c);
- grove(ro,rd,d,c);
+ if(showLayer(L_ROCK) && ro.x< -1250. && ro.x> -1740.)cliff(ro-vec3(-1551.54,198.,333.08),rd,d,c);
+ if(showLayer(L_TREES))grove(ro,rd,d,c);
  float old=d;
- float ridgeHit=horizonHit(ro,rd,d);
+ float ridgeHit=showLayer(L_HILLS)?horizonHit(ro,rd,d):d;
  d=min(d,ridgeHit);
  // Only the turn to the northeast can see the bay from this ridge.
  if(rd.x>.08 && rd.y<.038 && d>65. &&
     ro.x+rd.x*d> -265. && ro.y+min(.0,rd.y*d)<45. &&
     (rd.y>=.0 || ro.y*rd.x>rd.y*(265.+ro.x))){
     float beforeTown=d;
-    beachHit(ro,rd,d,c);
-    intersectTown(ro,rd,d,c);
-    marina(ro,rd,d,c);
+    if(showLayer(L_SHORE))beachHit(ro,rd,d,c);
+    if(showLayer(L_TOWN))intersectTown(ro,rd,d,c);
+    if(showLayer(L_SHORE))marina(ro,rd,d,c);
 
     if(d<beforeTown){
       float fire=st(.578,.945,c.r)*st(.191,.406,c.r-c.b);
@@ -1768,7 +1817,7 @@ vec2 wake(vec2 x,float dist,out float foam,out float wash){
 // The wave footprint hides the finer trees, windows and rigging.
 vec3 lakeMirror(vec3 p,vec3 ray,float depth){
  vec2 q=p.xz-crossing(t);
- if(dot(q,q)<14400. && depth<300.){
+ if(showLayer(L_BOAT) && dot(q,q)<14400. && depth<300.){
    vec3 o=vec3(q.x,p.y+.042-.048*sin(t*1.31),q.y),v=ray;
    o.xz=yawSail()*o.xz;v.xz=yawSail()*v.xz;
    float heel=.095+.027*sin(1.01*t)+.013*sin(t*1.51);
@@ -1787,7 +1836,7 @@ vec3 lakeMirror(vec3 p,vec3 ray,float depth){
        return vec3(.846,.551,.238)*(.66+.34*st(1.7,7.,a.y));
    }
  }
- if(ray.x>.18 && ray.y<.26 && p.x< -4. && p.x> -620.){
+ if(showLayer(L_TOWN) && ray.x>.18 && ray.y<.26 && p.x< -4. && p.x> -620.){
    float z=p.z-ray.z*p.x/ray.x;
    float dist=(coast(z)-p.x)/ray.x;
    if(dist>0. && z> -299. && z<441.){
@@ -1801,7 +1850,7 @@ vec3 lakeMirror(vec3 p,vec3 ray,float depth){
  }
  float m=length(ray-sunDir);
  float warm=pow(sat(dot(ray,sunDir)),6.);
- if(ray.y<.58){
+ if(showLayer(L_HILLS) && ray.y<.58){
    float d=41.;
    for(int i=0;i<34;i++){
      vec3 x=p+ray*d;
@@ -1821,8 +1870,9 @@ vec3 lakeMirror(vec3 p,vec3 ray,float depth){
    }
  }
  vec2 uv=vec2(.5+atan(ray.x,ray.z)/TAU,.5+max(.003,asin(clamp(ray.y,-.999,.999)))/PI);
- vec3 sky=textureLod(iChannel0,uv,0.).rgb;
+ vec3 sky=showLayer(L_CLOUDS)?textureLod(iChannel0,uv,0.).rgb:skyGradient(ray);
  sky=mix(sky,sky*vec3(.81,.94,1.17)+vec3(.0,.026,.052),.54*highView);
+ if(!showLayer(L_SUN))return sky;
  return sky+vec3(.39,.267,.114)*exp(-m*22.)+vec3(.17,.226,.125)*exp(-m*62.)+
      vec3(2.38,1.752,1.412)*(1.-st(.012,.013+pixelAngle,m));
 }
@@ -1830,9 +1880,9 @@ vec3 lakeMirror(vec3 p,vec3 ray,float depth){
 vec3 surface(vec3 o,vec3 rd,float depth){
  vec3 point=o+depth*rd;
  point.y=.009;
- vec2 g=waterNormal(point.xz,depth,-rd.y);
- float foam, wash;
- g+=wake(point.xz,depth,foam,wash);
+ vec2 g=showLayer(L_WAVES)?waterNormal(point.xz,depth,-rd.y):vec2(.0);
+ float foam=.0, wash=.0;
+ if(showLayer(L_WAKE))g+=wake(point.xz,depth,foam,wash);
  vec3 drops=vec3(.0);
  if(uDropCount>0) {
    drops=disturb(point.xz,pixelAngle*depth,g);
@@ -1841,17 +1891,17 @@ vec3 surface(vec3 o,vec3 rd,float depth){
  vec3 n=normalize(vec3(g.x,1.,g.y));
  vec3 reflected=reflect(rd,n);
  reflected.y=max(.001,reflected.y);
- vec3 reflection=lakeMirror(point,reflected,depth);
+ vec3 reflection=showLayer(L_MIRROR)?lakeMirror(point,reflected,depth):vec3(.0);
  float fres=fresnelSchlick(abs(dot(rd,n)),vec3(.027)).r;
  float delta=length(reflected-sunDir);
  float shallow=exp(-abs(shoreDist(point.xz))*.069);
  vec3 body=mix(vec3(.008,.124,.169),vec3(.076,.391,.327),shallow);
  body+=vec3(.029,.066,.074)*fb(.193*point.xz);
  body=mix(body,vec3(.224,.38,.377),wash);
- vec3 c=mix(body,reflection*vec3(.926,.972,1.),.22+.74*fres);
+ vec3 c=showLayer(L_MIRROR)?mix(body,reflection*vec3(.926,.972,1.),.22+.74*fres):body;
  float gleam=exp(-1.68*sq(delta*11.));
  float spark=exp(-1047.*delta*delta);
- c+=vec3(.862,.542,.228)*(1.96*spark+.165*exp(-9.*delta)+.195*gleam);
+ if(showLayer(L_GLINT) && showLayer(L_SUN))c+=vec3(.862,.542,.228)*(1.96*spark+.165*exp(-9.*delta)+.195*gleam);
  c=mix(c,vec3(.862,.853,.772),sat(foam*.782));
  c+=vec3(.172,.24,.241)*(g.x+.54*g.y);
  c+=mix(vec3(.602,.826,1.),vec3(1.,.824,.547),pow(sat(dot(rd,sunDir)),10.))*drops.z;
@@ -1869,14 +1919,16 @@ vec3 surface(vec3 o,vec3 rd,float depth){
     float beam=exp(-abs(dot(normalize(rd.xz),vec2(-.1363,-.97645)))*6.3)
       *st(-.51,.27,dot(rd,sunDir));
     float blaze=pow(sat(.163*wind+.529*thin+.308*rough),3.);
+    if(showLayer(L_GLINT) && showLayer(L_SUN)){
     blue+=vec3(.962,.585,.239)*(.31*sunset+(.21+1.25*blaze)*beam);
     blue+=vec3(1.,.768,.452)*(.71*gleam+1.28*spark)*(.269+1.68*blaze);
+    }
     blue+=vec3(.101,.11,.13)*st(650.,2810.,depth);
     float bayLight=st(.71,.92,rd.x)*(1.-st(7.,221.,abs(point.x+38.)));
-    blue+=vec3(.42,.314,.171)*bayLight*(.114+blaze);
+    if(showLayer(L_TOWN))blue+=vec3(.42,.314,.171)*bayLight*(.114+blaze);
     vec3 mist=mix(vec3(.347,.45,.5),vec3(.951,.676,.441),pow(sat(dot(rd,sunDir)),5.8));
-    blue=mix(blue,mist,.79*st(1720.,6470.,depth));
-    blue=mix(blue,blue*vec3(.44,.74,.84),1.-shadow);
+    if(showLayer(L_MIST))blue=mix(blue,mist,.79*st(1720.,6470.,depth));
+    if(showLayer(L_HILLS))blue=mix(blue,blue*vec3(.44,.74,.84),1.-shadow);
     c=mix(c,blue+.231*reflection*vec3(.911,.924,1.),.93*highView);
     c+=vec3(.326,.735,.961)*drops.z*highView;
  }
@@ -2032,7 +2084,7 @@ void mainImage(out vec4 fragColor,in vec2 fc){
  screen=mat2(cos(roll),sin(roll),-sin(roll),cos(roll))*screen;
  vec3 rd=normalize(front*lens+right*screen.x+up*screen.y);
  pixelAngle=1./(lens*iResolution.y);
- float water=rd.y<-.00001?-eye.y/rd.y:1.e6;
+ float water=showLayer(L_LAKE) && rd.y<-.00001?-eye.y/rd.y:1.e6;
  float d=min(11500.,water);
  vec3 c=scene(eye,rd,t,d);
  if(uProbe.z>.5){
@@ -2046,9 +2098,10 @@ void mainImage(out vec4 fragColor,in vec2 fc){
  float halo=exp(-length(arc)*8.9);
  float flare=exp(-abs(arc.x)*3.91)*bell(arc.y/.0087);
  float shine=sat(dot(sunDir,front));
- c+=(vec3(.562,.309,.128)*pow(sun,17.)*(.046+.107*st(.0,201.,d))
+ if(showLayer(L_GLINT) && showLayer(L_SUN))c+=(vec3(.562,.309,.128)*pow(sun,17.)*(.046+.107*st(.0,201.,d))
   +vec3(.114,.062,.019)*(halo+.421*flare)*shine);
 
+ if(showLayer(L_GRADE)){
  float l=dot(c,vec3(.251,.672,.077));
  c=mix(vec3(l),c,.968);
  c*=vec3(1.031,1.002,.937);
@@ -2058,7 +2111,8 @@ void mainImage(out vec4 fragColor,in vec2 fc){
  c+=.21*c*(1.-clamp(c,0.,1.))*(c-.46);
  c=1.122*c/(.996+.182*c);
  c+=vec3(.009,.011,.018);
- c+=.009*(hsh(fc+floor(t*24.)*vec2(5.9,7.3))-.5);
+ }
+ if(showLayer(L_GRAIN))c+=.007*(hsh(fc)-.5);
  fragColor=vec4(c*(1.-st(58.,59.98,elapsed)),1.);
 }
 
