@@ -14,6 +14,7 @@ Cada carpeta contiene una demo, su punto de entrada en `index.html` y una guía 
 
 | Demo | Exploración | Código |
 | --- | --- | --- |
+| [La otra orilla](https://franpiaggio.github.io/visualizador/demos/la-otra-orilla/) | Una estrella cae en el Lácar y el agua empieza a reflejar otro cielo. | [`la-otra-orilla/`](la-otra-orilla/) |
 | [Travesía](https://franpiaggio.github.io/visualizador/demos/travesia/) | Un velero cruza el Lácar al atardecer. La cámara lo acompaña desde el agua hasta que aparece la bahía. | [`travesia/`](travesia/) |
 | [Travesía · Making of](https://franpiaggio.github.io/visualizador/demos/travesia/making-of/) | La cámara vuelve al velero y el paisaje se desarma por capas hasta llegar al degradado. | [`making-of/`](travesia/making-of/) |
 | [Lácar](https://franpiaggio.github.io/visualizador/demos/lacar/?v=4) | Un vuelo al atardecer sobre los techos, la costanera y el muelle de San Martín de los Andes. | [`lacar/`](lacar/) |
@@ -52,6 +53,7 @@ Abrí [la galería local](http://localhost:8000/) o entrá directo en [Dune](htt
 
 ## Para leer el código
 
+- [La otra orilla](la-otra-orilla/) usa la distancia al impacto de una estrella para cambiar la luz del velero, el reflejo del cielo y la estela.
 - [Travesía](travesia/) sigue un velero durante 28 segundos. El viento curva la tela y la proa abre una estela que corta el reflejo del sol.
 - [Lácar](lacar/) combina el relieve de San Martín de los Andes con trazado de rayos en GLSL. Al arrastrar podés rodear la hostería o mirar la cubierta del velero.
 - [Surco](surco/) calcula el paisaje, el vinilo, la púa y la cámara en un solo fragment shader. El [making of](https://franpiaggio.github.io/visualizador/demos/surco/?making-of) permite ver el relieve y las piezas por separado.

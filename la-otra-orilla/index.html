@@ -1,0 +1,411 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#111a24">
+<title>La otra orilla · Lago Lácar</title>
+<style>
+html,body{margin:0;overflow:hidden;background:#111a24;overscroll-behavior:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;outline:0;touch-action:none;cursor:grab;
+  user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+canvas:active{cursor:grabbing}
+canvas:not(.ready){opacity:0;cursor:progress}
+.ember{position:fixed;left:50%;top:50%;pointer-events:none;opacity:0;width:5px;height:5px;
+  border-radius:50%;background:#ffdb9f;box-shadow:0 0 9px #ffba63,0 0 28px 10px #ff952c48}
+canvas:not(.ready) + .ember{animation:glow 1.4s ease-in-out 2s infinite alternate}
+@keyframes glow{from{opacity:0;transform:translate(-50%,-50%) scale(.8)}
+  to{opacity:.94;transform:translate(-50%,-50%) scale(1.14)}}
+@media(prefers-reduced-motion:reduce){canvas:not(.ready) + .ember{animation:none;opacity:.8;transition:opacity .1s 2s}}
+body>button{position:fixed;inset:0;margin:auto;width:54px;height:54px;border:0;border-radius:50%;
+  color:#fae3c6;background:#283544;cursor:pointer}
+</style>
+</head>
+<body>
+<canvas width="1" height="1" tabindex="0" role="button" aria-label="Pausar La otra orilla"></canvas>
+<div class="ember" aria-hidden="true"></div>
+<button hidden aria-label="Volver a cargar La otra orilla" onclick="location.reload()"><svg viewBox="0 0 24 24" width="24" height="24" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 5v6h-6M20 11a8 8 0 1 0-1 6"/></svg></button>
+<script>
+'use strict';
+const inline = /* INLINE_GLSL */ null;
+const duration = 42;
+const canvas = document.querySelector('canvas');
+const mobile = matchMedia('(pointer: coarse)').matches;
+const gl = canvas.getContext('webgl2', {
+  alpha: false, depth: false, stencil: false, antialias: false, preserveDrawingBuffer: false
+});
+const nextPaint = () => new Promise(resolve => requestAnimationFrame(resolve));
+
+async function read(file) {
+  const response = await fetch(file);
+  if (!response.ok) throw Error(file + ' ' + response.status);
+  return response.text();
+}
+const sources = inline || Promise.all([read('./valle.glsl?v=1'), read('./orilla.glsl?v=1')]);
+
+function build(body, animated) {
+  const program = gl.createProgram();
+  function attach(type, src) {
+    const shader = gl.createShader(type);
+    gl.shaderSource(shader, src);
+    gl.compileShader(shader);
+    gl.attachShader(program, shader);
+    gl.deleteShader(shader);
+  }
+  attach(gl.VERTEX_SHADER, `#version 300 es
+void main() {
+  vec2 u = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2);
+  gl_Position = vec4(u * 2.0 - 1.0, 0.0, 1.0);
+}`);
+  attach(gl.FRAGMENT_SHADER, `#version 300 es
+precision highp float;
+precision highp int;
+uniform vec3 iResolution;
+uniform float iTime;
+${animated ? 'uniform highp sampler2D iChannel0;\nuniform vec2 uLook;' : ''}
+out vec4 outColor;
+#line 1
+${body}
+void main() { mainImage(outColor, gl_FragCoord.xy); }`);
+  gl.linkProgram(program);
+  return program;
+}
+// Project only on release. Two offscreen texels carry the picked water
+// position and its projected scale, with exactly the camera of the last frame.
+let pick = null, drops = [];
+const packets = new Float32Array(32);
+function preparePicking(program) {
+  const probe = gl.getUniformLocation(program, 'uProbe');
+  const target = gl.createFramebuffer(), storage = gl.createRenderbuffer();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, target);
+  gl.bindRenderbuffer(gl.RENDERBUFFER, storage);
+  gl.renderbufferStorage(gl.RENDERBUFFER, gl.RGBA8, 2, 1);
+  gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, storage);
+  const complete = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  gl.bindRenderbuffer(gl.RENDERBUFFER, null);
+  if (!complete || probe === null) return null;
+  const p = new Uint8Array(8);
+  return (event) => {
+    if (gl.isContextLost()) return false;
+    const rect = canvas.getBoundingClientRect();
+    const x=(event.clientX-rect.left)/rect.width, y=1-(event.clientY-rect.top)/rect.height;
+    if (x<0 || x>1 || y<0 || y>1) return false;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, target);
+    gl.viewport(0, 0, 2, 1);
+    gl.uniform3f(probe, x*canvas.width, y*canvas.height, 1);
+    try {
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.readPixels(0,0,2,1,gl.RGBA,gl.UNSIGNED_BYTE,p);
+    } finally {
+      gl.uniform3f(probe,0,0,0);
+      gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+      gl.viewport(0,0,canvas.width,canvas.height);
+    }
+    if (!p[7]) return false;
+    if (drops.length===8) drops.shift();
+    drops.push([(p[0]*256+p[1])/32-1280, (p[2]*256+p[3])/32-1024,
+                0, Math.max(.06,(p[4]*256+p[5])/1024)]);
+    if (!playing && drops.length===1) previous = undefined;
+    request();
+    return true;
+  };
+}
+function tap(e) {
+  if (!pick?.(e)) setPlaying(!playing);
+}
+function bind(program, animated = false) {
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+    const logs = gl.getAttachedShaders(program).map(s => gl.getShaderInfoLog(s));
+    throw Error(logs.join('\n') + '\n' + gl.getProgramInfoLog(program));
+  }
+  gl.useProgram(program);
+  const res = gl.getUniformLocation(program, 'iResolution');
+  const time = gl.getUniformLocation(program, 'iTime');
+  const look = animated ? gl.getUniformLocation(program, 'uLook') : null;
+  const count = animated ? gl.getUniformLocation(program, 'uDropCount') : null;
+  const ripples = animated ? gl.getUniformLocation(program, 'uDrops[0]') : null;
+  if (animated) pick = preparePicking(program);
+  return (w, h, seconds) => {
+    if (animated) {
+      gl.uniform1i(count,drops.length);
+      if (drops.length) {
+        drops.forEach((d,i)=>packets.set(d,i*4));
+        gl.uniform4fv(ripples,packets);
+      }
+    }
+    if (look !== null) gl.uniform2f(look, yaw.value, pitch.value);
+    gl.uniform3f(res, w, h, 1);
+    gl.uniform1f(time, seconds);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  };
+}
+
+let generation = 0, draw, ticket, drag, previous;
+const budget = mobile ? 950000 : 1900000;
+let seconds = 0, playing = true, movingPixels = mobile ? 420000 : 745000;
+let looped = false;
+let measured = 0, frames = 0;
+let maxWidth, maxHeight;
+
+function allocate() {
+  const cap = Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE), maxWidth, maxHeight);
+  const target = gl.createFramebuffer();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, target);
+  for (const w of [4096,2048,1024]) {
+    if (w > cap || (mobile && w > 2048)) continue;
+    const h = w;
+    const texture = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+    gl.texStorage2D(gl.TEXTURE_2D, 1 + Math.floor(Math.log2(w)), gl.RGBA8, w, h);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
+    gl.bindTexture(gl.TEXTURE_2D, null);
+    if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE) {
+      return {target, texture, w, h};
+    }
+    gl.deleteTexture(texture);
+  }
+  gl.deleteFramebuffer(target);
+  throw Error('La otra orilla: framebuffer');
+}
+
+// Bake in narrow bands. The shader sees the same pixel coordinates and
+// resolution for all bands. Keep at most one batch in flight on a slow GPU.
+async function bake(program, id) {
+  const paint = bind(program);
+  gl.activeTexture(gl.TEXTURE0);
+  const {target, texture, w, h} = allocate();
+  gl.disable(gl.BLEND);
+  gl.disable(gl.DITHER);
+  gl.viewport(0, 0, w, h);
+  gl.enable(gl.SCISSOR_TEST);
+  let rows = mobile ? 40 : 64;
+  for (let y = 0; y < h;) {
+    if (generation !== id) return;
+    const n = Math.min(h - y, rows);
+    gl.scissor(0, y, w, n);
+    paint(w, h, 0);
+    y += n;
+    const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    gl.flush();
+    let waits = 0;
+    do {
+      await nextPaint();
+      waits++;
+      if (generation !== id) return;
+    } while (sync && gl.clientWaitSync(sync, 0, 0) === gl.TIMEOUT_EXPIRED);
+    if (sync) gl.deleteSync(sync);
+    if (waits > 2) rows = Math.max(8, rows >> 1);
+    if (waits === 1) rows = Math.min(mobile ? 112 : 192, rows + 16);
+  }
+  gl.disable(gl.SCISSOR_TEST);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  gl.deleteFramebuffer(target);
+  gl.deleteProgram(program);
+  gl.bindTexture(gl.TEXTURE_2D, texture);
+  gl.generateMipmap(gl.TEXTURE_2D);
+}
+
+function request() {
+  if (draw && !ticket && !document.hidden) ticket = requestAnimationFrame(frame);
+}
+function refresh() {
+  previous = undefined;
+  measured = frames = 0;
+  request();
+}
+function adapt(dt) {
+  measured += dt;
+  frames++;
+  if (measured < .72) return;
+  const average = measured / frames;
+  if (average > .037) movingPixels = Math.max(mobile ? 125000 : 185000, movingPixels * .72);
+  else if (average < .022) movingPixels = Math.min(budget, movingPixels * 1.18);
+  measured = frames = 0;
+}
+// A low-pass response follows the finger. On release a critically damped
+// spring returns to the rail, with a small fraction of the last velocity.
+const yaw = {value:0, target:0, velocity:0, limit:.89};
+const pitch = {value:0, target:0, velocity:0, limit:.52};
+const clamp = (v, bound) => Math.max(-bound, Math.min(bound, v));
+function moveAxis(axis, dt) {
+  const old = axis.value;
+  if (drag?.moved) {
+    const mix = 1 - Math.exp(-dt * 42);
+    axis.value += (axis.target - old) * mix;
+    axis.velocity = clamp((axis.value - old) / dt, 6);
+    if (Math.abs(axis.target - axis.value) < .00016) {
+      axis.value = axis.target;
+      axis.velocity = 0;
+      return false;
+    }
+  } else {
+    const k = 10, decay = Math.exp(-k * dt);
+    const offset = (axis.velocity + k * old) * dt;
+    axis.value = clamp((old + offset) * decay, axis.limit);
+    axis.velocity = (axis.velocity - k * offset) * decay;
+    if (Math.abs(axis.value) < .00018 && Math.abs(axis.velocity) < .002) {
+      axis.value = axis.velocity = 0;
+      return false;
+    }
+  }
+  return true;
+}
+function frame(now) {
+  ticket = undefined;
+  if (!draw || document.hidden) return;
+  const dt = previous === undefined ? 0 : Math.min(.1, Math.max(0, (now - previous) / 1000));
+  if (drops.length && dt>0) drops = drops.filter(d => (d[2]+=dt)<3.6);
+  if (playing && dt > 0) {
+    const old = seconds;
+    seconds = (seconds + dt) % (duration);
+    if(seconds<old) {drops.length=0; looped=true;}
+    adapt(dt);
+  }
+  previous = now;
+  const lookStep = Math.min(dt || 1/60, .06);
+  const turning = moveAxis(yaw, lookStep);
+  const tilting = moveAxis(pitch, lookStep);
+  const moving = playing || turning || tilting;
+  const still = !moving && !drag?.moved && !drops.length;
+  const pixels = still ? 4000000 : movingPixels;
+  const w = Math.max(1, canvas.clientWidth), h = Math.max(1, canvas.clientHeight);
+  const scale = Math.min(maxWidth/w, maxHeight/h, Math.sqrt(pixels/(w*h)),
+                         still ? Math.max(2, devicePixelRatio) : devicePixelRatio);
+  const width = Math.max(1, Math.floor(w * scale)), height = Math.max(1, Math.floor(h * scale));
+  if (canvas.width !== width) canvas.width = width;
+  if (canvas.height !== height) canvas.height = height;
+  gl.viewport(0, 0, width, height);
+  draw(width, height, seconds);
+  canvas.style.opacity = (looped && seconds<1) ? String(seconds * seconds * (3-2*seconds)) : '1';
+  if(seconds>=1)looped=false;
+  canvas.classList.add('ready');
+  if (moving || drops.length) request();
+}
+function setPlaying(value) {
+  playing = value;
+  canvas.setAttribute('aria-label', playing ? 'Pausar La otra orilla' : 'Reanudar La otra orilla');
+  refresh();
+}
+function seek(value) {
+  drops.length = 0;
+  const span = duration;
+  seconds = ((value % span) + span) % span;
+  refresh();
+}
+function locate() {
+  const params = new URLSearchParams(location.hash.slice(1));
+  const time = Number(params.get('t'));
+  if (params.has('pause')) setPlaying(false);
+  seek(Number.isFinite(time) ? time : 0);
+}
+canvas.addEventListener('pointerdown', e => {
+  if (!draw || drag || e.button !== 0) return;
+  canvas.focus({preventScroll:true});
+  drag = {id:e.pointerId, x:e.clientX, y:e.clientY, moved:false};
+  canvas.setPointerCapture(e.pointerId);
+});
+canvas.addEventListener('pointermove', e => {
+  if (drag?.id !== e.pointerId) return;
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  if (!drag.moved && Math.hypot(dx,dy) < 5) return;
+  if (!drag.moved) {
+    drag.moved = true;
+    yaw.target = yaw.value;
+    pitch.target = pitch.value;
+    if (!playing) previous = undefined;
+  }
+  // Pull the landscape with the finger. Integrating deltas lets the user
+  // reverse immediately after touching a limit, without a dead zone.
+  drag.x = e.clientX;
+  drag.y = e.clientY;
+  yaw.target = clamp(yaw.target - dx * 1.95 / canvas.clientWidth, yaw.limit);
+  pitch.target = clamp(pitch.target + dy * 1.18 / canvas.clientHeight, pitch.limit);
+  request();
+});
+function release(e) {
+  if (drag?.id !== e.pointerId) return;
+  if (drag.moved) {
+    for (const axis of [yaw, pitch]) {
+      // Catch a quick flick even if the last event arrived between frames.
+      axis.value += (axis.target - axis.value) * .32;
+      axis.velocity *= .12;
+      axis.target = 0;
+    }
+  } else if (e.type === 'pointerup') {
+    tap(e);
+  }
+  drag = undefined;
+  request();
+}
+function resetView() {
+  drag = undefined;
+  for (const axis of [yaw, pitch]) axis.value = axis.target = axis.velocity = 0;
+}
+for (const type of ['pointerup','pointercancel','lostpointercapture']) canvas.addEventListener(type,release);
+addEventListener('keydown', e => {
+  if (e.target?.closest?.('button') || !draw || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.key === ' ' || e.key === 'Enter') {
+    e.preventDefault();
+    if (!e.repeat) setPlaying(!playing);
+  } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+    e.preventDefault();
+    const step = playing || e.shiftKey ? 1 : 1/30;
+    seek(seconds + (e.key === 'ArrowRight' ? step : -step));
+  } else if (e.key === 'Home' || e.key.toLowerCase() === 'r') {
+    resetView();
+    seek(0);
+  } else if (e.key === 'End') {
+    seek(duration - 1/30);
+  }
+});
+addEventListener('hashchange', locate);
+addEventListener('resize', refresh);
+document.addEventListener('visibilitychange', refresh);
+canvas.addEventListener('webglcontextlost', e => {
+  e.preventDefault();
+  generation++;
+  pick = null;
+  drops.length=0;
+  cancelAnimationFrame(ticket);
+  ticket = draw = undefined;
+  resetView();
+  canvas.classList.remove('ready');
+});
+async function start() {
+  const id = ++generation;
+  try {
+    if (!gl) throw Error('WebGL 2');
+    const [valley, lake] = await sources;
+    if (generation !== id) return;
+    [maxWidth,maxHeight] = gl.getParameter(gl.MAX_VIEWPORT_DIMS);
+    const parallel = gl.getExtension('KHR_parallel_shader_compile');
+    const terrain = build(valley,false), water = build(lake,true);
+    if (parallel) {
+      while (!gl.getProgramParameter(terrain, parallel.COMPLETION_STATUS_KHR) ||
+             !gl.getProgramParameter(water, parallel.COMPLETION_STATUS_KHR)) {
+        await nextPaint();
+        if (generation !== id) return;
+      }
+    }
+    await bake(terrain,id);
+    if (generation !== id) return;
+    draw = bind(water, true);
+    gl.uniform1i(gl.getUniformLocation(water, 'iChannel0'),0);
+    refresh();
+  } catch (err) {
+    if (generation !== id || gl?.isContextLost()) return;
+    console.error(err);
+    document.querySelector('button').hidden = false;
+  }
+}
+canvas.addEventListener('webglcontextrestored', start);
+locate();
+start();
+</script>
+</body>
+</html>
