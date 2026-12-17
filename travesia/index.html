@@ -17,7 +17,7 @@ canvas:not(.ready) + .ember{animation:glow 1.4s ease-in-out 2s infinite alternat
 @keyframes glow{from{opacity:0;transform:translate(-50%,-50%) scale(.8)}
   to{opacity:.94;transform:translate(-50%,-50%) scale(1.14)}}
 @media(prefers-reduced-motion:reduce){canvas:not(.ready) + .ember{animation:none;opacity:.8;transition:opacity .1s 2s}}
-button{position:fixed;inset:0;margin:auto;width:54px;height:54px;border:0;border-radius:50%;
+body>button{position:fixed;inset:0;margin:auto;width:54px;height:54px;border:0;border-radius:50%;
   color:#fae3c6;background:#283544;cursor:pointer}
 </style>
 </head>
@@ -41,7 +41,7 @@ async function read(file) {
   if (!response.ok) throw Error(file + ' ' + response.status);
   return response.text();
 }
-const sources = inline || Promise.all([read('./valle.glsl?v=1'), read('./lacar.glsl?v=1')]);
+const sources = inline || Promise.all([read('./valle.glsl?v=1'), read('./lacar.glsl?v=3')]);
 
 function build(body, animated) {
   const program = gl.createProgram();
@@ -70,6 +70,50 @@ void main() { mainImage(outColor, gl_FragCoord.xy); }`);
   gl.linkProgram(program);
   return program;
 }
+// Project only on release. Two offscreen texels carry the picked water
+// position and its projected scale, with exactly the camera of the last frame.
+let pick = null, drops = [], layerMask = -1;
+const packets = new Float32Array(32);
+function preparePicking(program) {
+  const probe = gl.getUniformLocation(program, 'uProbe');
+  const target = gl.createFramebuffer(), storage = gl.createRenderbuffer();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, target);
+  gl.bindRenderbuffer(gl.RENDERBUFFER, storage);
+  gl.renderbufferStorage(gl.RENDERBUFFER, gl.RGBA8, 2, 1);
+  gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, storage);
+  const complete = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  gl.bindRenderbuffer(gl.RENDERBUFFER, null);
+  if (!complete || probe === null) return null;
+  const p = new Uint8Array(8);
+  return (event) => {
+    if (gl.isContextLost()) return false;
+    const rect = canvas.getBoundingClientRect();
+    const x=(event.clientX-rect.left)/rect.width, y=1-(event.clientY-rect.top)/rect.height;
+    if (x<0 || x>1 || y<0 || y>1) return false;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, target);
+    gl.viewport(0, 0, 2, 1);
+    gl.uniform3f(probe, x*canvas.width, y*canvas.height, 1);
+    try {
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.readPixels(0,0,2,1,gl.RGBA,gl.UNSIGNED_BYTE,p);
+    } finally {
+      gl.uniform3f(probe,0,0,0);
+      gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+      gl.viewport(0,0,canvas.width,canvas.height);
+    }
+    if (!p[7]) return false;
+    if (drops.length===8) drops.shift();
+    drops.push([(p[0]*256+p[1])/32-1280, (p[2]*256+p[3])/32-1024,
+                0, Math.max(.06,(p[4]*256+p[5])/1024)]);
+    if (!playing && drops.length===1) previous = undefined;
+    request();
+    return true;
+  };
+}
+function tap(e) {
+  if (!pick?.(e)) setPlaying(!playing);
+}
 function bind(program, animated = false) {
   if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
     const logs = gl.getAttachedShaders(program).map(s => gl.getShaderInfoLog(s));
@@ -79,7 +123,19 @@ function bind(program, animated = false) {
   const res = gl.getUniformLocation(program, 'iResolution');
   const time = gl.getUniformLocation(program, 'iTime');
   const look = animated ? gl.getUniformLocation(program, 'uLook') : null;
+  const count = animated ? gl.getUniformLocation(program, 'uDropCount') : null;
+  const ripples = animated ? gl.getUniformLocation(program, 'uDrops[0]') : null;
+  const layers = animated ? gl.getUniformLocation(program, 'uLayerMask') : null;
+  if (animated) pick = preparePicking(program);
   return (w, h, seconds) => {
+    if (animated) {
+      if (layers!==null) gl.uniform1i(layers,layerMask);
+      gl.uniform1i(count,drops.length);
+      if (drops.length) {
+        drops.forEach((d,i)=>packets.set(d,i*4));
+        gl.uniform4fv(ripples,packets);
+      }
+    }
     if (look !== null) gl.uniform2f(look, yaw.value, pitch.value);
     gl.uniform3f(res, w, h, 1);
     gl.uniform1f(time, seconds);
@@ -204,8 +260,11 @@ function frame(now) {
   ticket = undefined;
   if (!draw || document.hidden) return;
   const dt = previous === undefined ? 0 : Math.min(.1, Math.max(0, (now - previous) / 1000));
+  if (drops.length && dt>0) drops = drops.filter(d => (d[2]+=dt)<3.6);
   if (playing && dt > 0) {
-    seconds = (seconds + dt) % duration;
+    const old = seconds;
+    seconds = (seconds + dt) % (layerMask<0 ? duration : 28);
+    if(seconds<old) drops.length=0;
     adapt(dt);
   }
   previous = now;
@@ -213,7 +272,7 @@ function frame(now) {
   const turning = moveAxis(yaw, lookStep);
   const tilting = moveAxis(pitch, lookStep);
   const moving = playing || turning || tilting;
-  const still = !moving && !drag?.moved;
+  const still = !moving && !drag?.moved && !drops.length;
   const pixels = still ? 4000000 : movingPixels;
   const w = Math.max(1, canvas.clientWidth), h = Math.max(1, canvas.clientHeight);
   const scale = Math.min(maxWidth/w, maxHeight/h, Math.sqrt(pixels/(w*h)),
@@ -224,7 +283,7 @@ function frame(now) {
   gl.viewport(0, 0, width, height);
   draw(width, height, seconds);
   canvas.classList.add('ready');
-  if (moving) request();
+  if (moving || drops.length) request();
 }
 function setPlaying(value) {
   playing = value;
@@ -232,7 +291,9 @@ function setPlaying(value) {
   refresh();
 }
 function seek(value) {
-  seconds = ((value % duration) + duration) % duration;
+  drops.length = 0;
+  const span = layerMask<0 ? duration : 28;
+  seconds = ((value % span) + span) % span;
   refresh();
 }
 function locate() {
@@ -273,7 +334,7 @@ function release(e) {
       axis.target = 0;
     }
   } else if (e.type === 'pointerup') {
-    setPlaying(!playing);
+    tap(e);
   }
   drag = undefined;
   request();
@@ -284,7 +345,7 @@ function resetView() {
 }
 for (const type of ['pointerup','pointercancel','lostpointercapture']) canvas.addEventListener(type,release);
 addEventListener('keydown', e => {
-  if (!draw || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.target?.closest?.('button') || !draw || e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.key === ' ' || e.key === 'Enter') {
     e.preventDefault();
     if (!e.repeat) setPlaying(!playing);
@@ -305,6 +366,8 @@ document.addEventListener('visibilitychange', refresh);
 canvas.addEventListener('webglcontextlost', e => {
   e.preventDefault();
   generation++;
+  pick = null;
+  drops.length=0;
   cancelAnimationFrame(ticket);
   ticket = draw = undefined;
   resetView();

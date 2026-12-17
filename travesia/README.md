@@ -10,7 +10,7 @@ Esta es una segunda mirada al paisaje de [Lácar](../lacar/?v=4). Tiene su propi
 
 ## Explorar la toma
 
-Tocá la imagen para pausar o reanudar. Arrastrá para cambiar el punto de vista, incluso en pausa. Al soltar, la cámara vuelve al recorrido. Con teclado, la barra espaciadora pausa y R vuelve al inicio. Las flechas izquierda y derecha desplazan el tiempo de a un segundo en reproducción y de a 1/30 de segundo en pausa. Mayús y las flechas dan saltos de un segundo en ambos casos.
+Tocá el lago para generar ondas. Tocá el cielo, la costa o el velero para pausar o reanudar. Las ondas siguen avanzando con la cámara detenida. Arrastrá para cambiar el punto de vista, incluso en pausa. Al soltar, la cámara vuelve al recorrido. Con teclado, la barra espaciadora pausa y R vuelve al inicio. Las flechas izquierda y derecha desplazan el tiempo de a un segundo en reproducción y de a 1/30 de segundo en pausa. Mayús y las flechas dan saltos de un segundo en ambos casos.
 
 En el navegador, el encuadre se adapta al tamaño de la ventana. El video usa una relación de aspecto de 2,35 a 1.
 

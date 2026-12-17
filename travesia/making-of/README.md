@@ -1,22 +1,31 @@
 # Travesía · Making of
 
-[Pasada completa y making of](https://franpiaggio.github.io/visualizador/demos/travesia/making-of/) · [Ir al degradado](https://franpiaggio.github.io/visualizador/demos/travesia/making-of/#t=28) · [Corto original](../)
+[Ver desde el comienzo](https://franpiaggio.github.io/visualizador/demos/travesia/making-of/) · [Volver al barco](https://franpiaggio.github.io/visualizador/demos/travesia/making-of/#t=28) · [Corto original](../)
 
-La primera pasada dura 28 segundos. Usa una variante con bruma baja que depende de la altura a lo largo de cada rayo. Después, el shader reconstruye el paisaje desde cero. Es una secuencia de capas en tiempo real y se repite a los 60,5 segundos.
+La pasada completa dura 28 segundos. La cámara vuelve al velero mientras el barco sigue su rumbo. Las capas se retiran hasta llegar al degradado de coordenadas. El recorrido dura 55 segundos.
 
 | Tiempo | Qué se ve |
 | --- | --- |
-| [00:00](https://franpiaggio.github.io/visualizador/demos/travesia/making-of/) | El velero y la bahía al atardecer |
-| [00:28](https://franpiaggio.github.io/visualizador/demos/travesia/making-of/#t=28) | El rojo indica la coordenada horizontal y el verde la vertical |
-| [00:30](https://franpiaggio.github.io/visualizador/demos/travesia/making-of/#t=30) | El plano del agua en perspectiva y las curvas de nivel |
-| [00:33](https://franpiaggio.github.io/visualizador/demos/travesia/making-of/#t=33) | Luz sobre el terreno sin vegetación |
-| [00:34](https://franpiaggio.github.io/visualizador/demos/travesia/making-of/#t=34) | Casco, aparejo y velas |
-| [00:37](https://franpiaggio.github.io/visualizador/demos/travesia/making-of/#t=37) | Materiales, bosque y nubes |
-| [00:40](https://franpiaggio.github.io/visualizador/demos/travesia/making-of/#t=40) | El espejo del lago, las normales de las olas y los reflejos |
-| [00:43](https://franpiaggio.github.io/visualizador/demos/travesia/making-of/#t=43) | Bruma, destellos y estela |
-| [00:51](https://franpiaggio.github.io/visualizador/demos/travesia/making-of/#t=51) | La ciudad se ilumina y aparece la bruma del valle |
+| [00:00](https://franpiaggio.github.io/visualizador/demos/travesia/making-of/) | El lago y el velero con bruma baja |
+| [00:28](https://franpiaggio.github.io/visualizador/demos/travesia/making-of/#t=28) | Regreso de la cámara |
+| [00:35](https://franpiaggio.github.io/visualizador/demos/travesia/making-of/#t=35) | Se retira la luz que dispersa la bruma |
+| [00:38](https://franpiaggio.github.io/visualizador/demos/travesia/making-of/#t=38) | Se ven las normales de las olas y el reflejo liso |
+| [00:40](https://franpiaggio.github.io/visualizador/demos/travesia/making-of/#t=40) | El plano de agua vuelve a ser una cuadrícula |
+| [00:42](https://franpiaggio.github.io/visualizador/demos/travesia/making-of/#t=42) | Se retiran el cielo de atardecer, el bosque y los materiales |
+| [00:44](https://franpiaggio.github.io/visualizador/demos/travesia/making-of/#t=44) | Desaparecen las velas, el aparejo y el casco |
+| [00:48](https://franpiaggio.github.io/visualizador/demos/travesia/making-of/#t=48) | Curvas de nivel y relieve |
+| [00:52](https://franpiaggio.github.io/visualizador/demos/travesia/making-of/#t=52) | El degradado inicial, con rojo en el eje horizontal y verde en el vertical |
 
-Tocá para pausar o reanudar. Arrastrá en horizontal para recorrer la secuencia y detenerte en un detalle. Con teclado, M salta al degradado y R vuelve al inicio. Espacio pausa. Las flechas laterales avanzan o retroceden un segundo, o un fotograma de 1/24 s en pausa. Mayús con flecha mueve un segundo en pausa.
+## Controles
+
+- Los botones de abajo permiten activar o desactivar capas y tomar el control de la secuencia. **Full** restituye todas las capas y mantiene el recorrido del lago. **Auto** reinicia la pasada y la descomposición.
+- Tocá el lago para generar ondas. Funcionan incluso en pausa. Tocá fuera del agua o usá la barra espaciadora para pausar y reanudar.
+- Arrastrá horizontalmente para recorrer la secuencia. Las flechas laterales avanzan o retroceden un segundo, o 1/24 s en pausa. Con Mayús se desplazan un segundo también en pausa. **M** salta a la vuelta al barco y **R** vuelve al inicio.
+- El ícono de pantalla completa aparece en los navegadores compatibles.
+
+## Cómo se calculan las ondas
+
+Al tocar, el shader usa la misma cámara para averiguar si el rayo llega al agua antes de tocar un objeto. Dos píxeles fuera de pantalla guardan las coordenadas del impacto y su escala. Hasta ocho impactos se pueden superponer. La pendiente de cada onda se suma a las del viento y la estela antes de calcular la dirección del reflejo. La escala del impacto depende de la distancia a la cámara para que siga siendo visible en una vista aérea.
 
 ## Render
 

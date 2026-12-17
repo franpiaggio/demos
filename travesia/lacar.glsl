@@ -36,6 +36,52 @@ float lineD(vec2 p,vec2 a,vec2 b){
 const vec3 sunDir=vec3(-.97645,.1673,.1363);
 float pixelAngle;
 
+// Touch pick: 2 RGBA8 pixels encode world x/z at 1/32 m and footprint.
+// No additional scene mesh or CPU camera projection is required.
+uniform vec3 uProbe;
+uniform vec4 uDrops[8];
+uniform int uDropCount;
+vec2 split16(float value) {
+ float n=clamp(floor(value+.5),0.,65535.);
+ return vec2(floor(n/256.),mod(n,256.))/255.;
+}
+vec4 recordLake(float slot,vec3 p,float depth,float lens) {
+ if(slot<1.)return vec4(split16((p.x+1280.)*32.),split16((p.z+1024.)*32.));
+ float size=clamp(.112*depth/lens,.462,38.);
+ return vec4(split16(size*1024.),0.,1.);
+}
+// A radially dispersing packet. Steeper leading waves spread faster
+// than trailing ripples. Sum slopes before tracing the reflected ray.
+vec3 disturb(vec2 x, float footprint,vec2 chop) {
+ vec2 slope=vec2(.0);
+ float radiance=.0;
+ for(int k=0;k<8;k++) {
+   if(k>=uDropCount)break;
+   vec4 impact=uDrops[k];
+   float age=impact.z;
+   vec2 q=(x-impact.xy)/impact.w;
+   float r2=dot(q,q);
+   float front=.074+1.31*age+.19*sqrt(age+.005);
+   if(r2>sq(front+.35))continue;
+   float r=sqrt(r2+.0000001);
+   vec2 dir=q/r;
+   float width=.29+.047*age;
+   float cycle=(front-r+.061*dot(chop,dir))/width;
+   float decay=exp(-.555*age)*(1.-st(2.4,3.6,age));
+   float band=st(-.49,-.045,cycle)*(1.-st(1.82,3.92,cycle));
+   float strength=band*decay*st(.0,.117,r)*exp(-.401*max(cycle,.0));
+   float phase=TAU*(cycle+.034*cycle*cycle);
+   float detail=1.-st(.12,.62,footprint/(impact.w*width));
+   float wave=cos(phase)*strength*detail;
+   slope+=dir*(.246*wave+.089*strength*bell(3.8*cycle));
+   float sparkle=.166+.19*sq(dot(dir,sunDir.xz));
+   radiance+=sparkle*(sq(max(.0,wave))-.41*max(.0,-wave));
+   radiance+=.37*bell(r*12.)*exp(-age*11.);
+ }
+ return vec3(slope,radiance);
+}
+
+
 // Local coordinates in metres. The ray is rebased before the small
 // intersections so that branches stay stable far down the valley.
 float arMottle(vec3 p){
@@ -1655,6 +1701,11 @@ vec3 surface(vec3 o,vec3 rd,float depth){
  vec2 g=waterNormal(point.xz,depth,-rd.y);
  float foam, wash;
  g+=wake(point.xz,depth,foam,wash);
+ vec3 drops=vec3(.0);
+ if(uDropCount>0) {
+   drops=disturb(point.xz,pixelAngle*depth,g);
+   g+=drops.xy;
+ }
  vec3 n=normalize(vec3(g.x,1.,g.y));
  vec3 reflected=reflect(rd,n);
  reflected.y=max(.001,reflected.y);
@@ -1672,11 +1723,14 @@ vec3 surface(vec3 o,vec3 rd,float depth){
  c+=vec3(.862,.542,.228)*(1.96*spark+.165*exp(-9.*delta)+.195*gleam);
  c=mix(c,vec3(.862,.853,.772),sat(foam*.782));
  c+=vec3(.172,.24,.241)*(g.x+.54*g.y);
+ c+=mix(vec3(.602,.826,1.),vec3(1.,.824,.547),pow(sat(dot(rd,sunDir)),10.))*drops.z;
  return aerial(c,o,rd,depth*.72);
 }
 
 // TRAVESÍA. One unbroken take, beginning just above the waves.
 void mainImage(out vec4 fragColor,in vec2 fc){
+ float slot=fc.x;
+ if(uProbe.z>.5)fc=uProbe.xy;
  t=mod(iTime,28.);
  vec2 view=fc/iResolution.xy;
  vec2 screen=(fc-iResolution.xy*.5)/iResolution.y;
@@ -1711,6 +1765,12 @@ void mainImage(out vec4 fragColor,in vec2 fc){
  float water=rd.y<-.00001?-eye.y/rd.y:1.e6;
  float d=min(11500.,water);
  vec3 c=scene(eye,rd,t,d);
+ if(uProbe.z>.5){
+   fragColor=vec4(.0);
+   if(d>=water && water<853. && true)
+     fragColor=recordLake(slot,eye+water*rd,water,lens);
+   return;
+ }
  if(d>=water)c=surface(eye,rd,water);
  float sun=sat(dot(rd,sunDir));
  c+=vec3(.562,.309,.128)*pow(sun,17.)*(.046+.107*st(.0,201.,d));

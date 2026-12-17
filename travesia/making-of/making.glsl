@@ -36,8 +36,59 @@ float lineD(vec2 p,vec2 a,vec2 b){
 const vec3 sunDir=vec3(-.97645,.1673,.1363);
 float pixelAngle;
 
+// Touch pick: 2 RGBA8 pixels encode world x/z at 1/32 m and footprint.
+// No additional scene mesh or CPU camera projection is required.
+uniform vec3 uProbe;
+uniform vec4 uDrops[8];
+uniform int uDropCount;
+vec2 split16(float value) {
+ float n=clamp(floor(value+.5),0.,65535.);
+ return vec2(floor(n/256.),mod(n,256.))/255.;
+}
+vec4 recordLake(float slot,vec3 p,float depth,float lens) {
+ if(slot<1.)return vec4(split16((p.x+1280.)*32.),split16((p.z+1024.)*32.));
+ float size=clamp(.112*depth/lens,.462,38.);
+ return vec4(split16(size*1024.),0.,1.);
+}
+// A radially dispersing packet. Steeper leading waves spread faster
+// than trailing ripples. Sum slopes before tracing the reflected ray.
+vec3 disturb(vec2 x, float footprint,vec2 chop) {
+ vec2 slope=vec2(.0);
+ float radiance=.0;
+ for(int k=0;k<8;k++) {
+   if(k>=uDropCount)break;
+   vec4 impact=uDrops[k];
+   float age=impact.z;
+   vec2 q=(x-impact.xy)/impact.w;
+   float r2=dot(q,q);
+   float front=.074+1.31*age+.19*sqrt(age+.005);
+   if(r2>sq(front+.35))continue;
+   float r=sqrt(r2+.0000001);
+   vec2 dir=q/r;
+   float width=.29+.047*age;
+   float cycle=(front-r+.061*dot(chop,dir))/width;
+   float decay=exp(-.555*age)*(1.-st(2.4,3.6,age));
+   float band=st(-.49,-.045,cycle)*(1.-st(1.82,3.92,cycle));
+   float strength=band*decay*st(.0,.117,r)*exp(-.401*max(cycle,.0));
+   float phase=TAU*(cycle+.034*cycle*cycle);
+   float detail=1.-st(.12,.62,footprint/(impact.w*width));
+   float wave=cos(phase)*strength*detail;
+   slope+=dir*(.246*wave+.089*strength*bell(3.8*cycle));
+   float sparkle=.166+.19*sq(dot(dir,sunDir.xz));
+   radiance+=sparkle*(sq(max(.0,wave))-.41*max(.0,-wave));
+   radiance+=.37*bell(r*12.)*exp(-age*11.);
+ }
+ return vec3(slope,radiance);
+}
+
+
 // TRAVESÍA / Making of. The same scene, revealed in stages.
 // film is the edit clock, t remains the boat/camera clock.
+uniform int uLayerMask;
+bool manual;
+bool enabledLayer(int bitIndex){
+ return !manual || ((uLayerMask>>bitIndex)&1)==1;
+}
 float film;
 float lift;
 float paper;
@@ -941,7 +992,7 @@ void ytCanvas(vec3 o,vec3 d,vec3 tack,vec3 clew,vec3 head,float draft,float jib,
    if(min(U,min(V,W))<.0)continue;
 
    float hoist=st(9.86+.39*jib,11.07+.39*jib,film);
-   if(V>hoist)continue;
+   if(V>hoist||!enabledLayer(3))continue;
    float chord=max(.001,1.-V);
    float f=U/chord;
    float tu=a.z+draft*(W-U)/(1.16-V);
@@ -1650,17 +1701,17 @@ void beachHit(vec3 o,vec3 d,inout float hit,inout vec3 c){
 }
 vec3 scene(vec3 ro,vec3 rd,float time,inout float d){
  vec3 c=vec3(.0);
- if(film>8.06)sailboat(ro,rd,time,d,c);
+ if(film>8.06 && enabledLayer(2))sailboat(ro,rd,time,d,c);
  vec3 flock;
  float closest=d;
- if(film>12.81)bandada(vec3(ro.xy,-ro.z),vec3(rd.xy,-rd.z),time,vec3(-324.,22.+1.9*sin(time*.43),-9.+time*8.51),closest,flock);
+ if(weather>.001)bandada(vec3(ro.xy,-ro.z),vec3(rd.xy,-rd.z),time,vec3(-324.,22.+1.9*sin(time*.43),-9.+time*8.51),closest,flock);
  if(closest<d){
     d=closest;c=weather<1.?mix(baseSky(rd),flock,weather):flock;
  }
- if(film>22. && (ro.x> -141.||rd.x>.0)){
+ if(enabledLayer(0) && (ro.x> -141.||rd.x>.0)){
  float ocean=d;
  beachHit(ro,rd,d,c);
- if(film>24.05)intersectTown(ro,rd,d,c);
+ intersectTown(ro,rd,d,c);
  if(d<ocean){
     vec3 q=ro+rd*d;
     c=shadeScene(c,q);
@@ -1673,15 +1724,6 @@ vec3 scene(vec3 ro,vec3 rd,float time,inout float d){
  marina(ro,rd,d,c);
  moored(ro,rd,time,d,c);
 
- if(d<ocean&&film<29.61){
-   vec3 q=ro+rd*d;
-   float m=film+.00031*clamp(q.z,-1100.,1100.);
-   vec3 solid=vec3(.371,.443,.508)*(.492+.86*st(.1,.48,dot(c,vec3(.39,.38,.23))));
-   float lit=st(.32,.74,c.r)*st(.1,.48,c.r-c.b);
-   vec3 unlit=mix(c,vec3(.082,.086,.101),lit);
-   vec3 base=mix(solid,unlit,st(26.24,27.43,m));
-   c=mix(base,c,st(27.81,28.58,m-.55*hsh(floor(q.xz/23.))));
- }
  }
  if(lift>.00005&&d>205.){
    float farHit=horizonHit(ro,rd,d);
@@ -1782,14 +1824,20 @@ vec3 surface(vec3 o,vec3 rd,float depth){
  vec2 g=waterNormal(point.xz,depth,-rd.y);
  float foam, wash;
  vec2 train=wake(point.xz,depth,foam,wash);
- float trail=st(20.,21.97,film);
+ float trail=enabledLayer(2) && enabledLayer(6) ? st(20.,21.97,film) : 0.;
+ if(!enabledLayer(6))ripples=0.;
  g=ripples*(g+train*trail);
  foam*=trail;wash*=trail;
+ vec3 drops=vec3(.0);
+ if(uDropCount>0) {
+   drops=disturb(point.xz,pixelAngle*depth,g);
+   g+=drops.xy;
+ }
  vec3 n=normalize(vec3(g.x,1.,g.y));
  vec3 reflected=reflect(rd,n);
  reflected.y=max(.001,reflected.y);
  float hit=11500.;
- vec3 reflection=scene(point,reflected,t,hit);
+ vec3 reflection=enabledLayer(5) ? scene(point,reflected,t,hit) : vec3(.0);
  float fres=fresnelSchlick(abs(dot(rd,n)),vec3(.027)).r;
  float delta=length(reflected-sunDir);
  float shallow=exp(-abs(shoreDist(point.xz))*.069);
@@ -1797,11 +1845,13 @@ vec3 surface(vec3 o,vec3 rd,float depth){
  body+=vec3(.029,.066,.074)*fb(.193*point.xz);
  body=mix(body,vec3(.224,.38,.377),wash);
  vec3 c=mix(body,reflection*vec3(.926,.972,1.),.22+.74*fres);
+ if(!enabledLayer(5))c=body;
  float gleam=exp(-1.68*sq(delta*11.));
  float spark=exp(-1047.*delta*delta);
- c+=vec3(.862,.542,.228)*(1.96*spark+.165*exp(-9.*delta)+.195*gleam);
+ if(enabledLayer(5)&&enabledLayer(4))c+=vec3(.862,.542,.228)*(1.96*spark+.165*exp(-9.*delta)+.195*gleam);
  c=mix(c,vec3(.862,.853,.772),sat(foam*.782));
  c+=vec3(.172,.24,.241)*(g.x+.54*g.y);
+ c+=mix(vec3(.602,.826,1.),vec3(1.,.824,.547),pow(sat(dot(rd,sunDir)),10.))*drops.z;
  vec3 real=aerial(c,o,rd,depth,depth*.72);
  if(film<17.86){
    vec3 glass=reflection*vec3(.702,.804,.878)+vec3(.016,.023,.031);
@@ -1815,48 +1865,57 @@ vec3 surface(vec3 o,vec3 rd,float depth){
  return real;
 }
 
-// 0–28 s  Finished flight with height fog
-// 28–60.5 s  Rebuild, starting with texture coordinates
-// Only the second part changes the speed of the shot.
+// 0–28 s: outbound shot; 28–34.5 s: return to the sloop.
+// During the return only the camera moves back. The lake, wake and
+// moving boat continue forward. The last 20.5 s peel away the passes.
 void mainImage(out vec4 fragColor,in vec2 fc){
- float elapsed=mod(iTime,60.5);
- bool opening=elapsed<28.;
- float buildTime=elapsed-28.;
- film=opening?40.:buildTime+2.5;
- // Ease the speed change so the departure stays continuous.
- float uT=sat((buildTime-13.)/3.);
- float integral=3.*uT*uT*uT*(1.-.5*uT)+max(.0,buildTime-16.);
- t=opening?elapsed:.375*buildTime+.875*integral;
+ float slot=fc.x;
+ if(uProbe.z>.5)fc=uProbe.xy;
+ manual=uLayerMask>=0;
+ float elapsed=mod(iTime,manual?28.:55.);
+ t=elapsed;
+ float shot=elapsed;
+ film=40.;
+ if(elapsed>=28.){
+    shot=mix(28.,4.8,st(28.,34.5,elapsed))+2.42*st(34.5,51.5,elapsed);
+    film=mix(40.,19.5,st(31.,34.5,elapsed))-.875*max(.0,elapsed-34.5);
+ }
  vec2 view=fc/iResolution.xy;
 
  passX=view.x; passY=view.y;
  vec3 uvColor=vec3(view,.47+.29*cos(1.83*film))+.006*(hsh(fc)-.5);
- if(film<3.55){fragColor=vec4(uvColor,1.);return;}
+ if(film<3.55 || uLayerMask==0) {
+   fragColor=uProbe.z>.5 ? vec4(.0) : vec4(uvColor,1.);
+   return;
+ }
  lift=st(4.51,6.48,film);
  paper=st(6.07,6.91,film-passX*.89);
  amber=st(11.41,12.27,film-1.37*passX);
  weather=st(12.81,13.73,film-.56*passX);
  humidity=st(16.76,18.15,film);
- if(film>23.04&&film<30.97){
-  humidity=1.-.56*st(23.04,25.5,film)*(1.-st(28.87,30.96,film));
+ if(manual){
+   lift=enabledLayer(0)?1.:0.;
+   amber=enabledLayer(1)?1.:0.;
+   weather=enabledLayer(4)?1.:0.;
+   humidity=enabledLayer(7)?1.:0.;
  }
  vec2 screen=(fc-iResolution.xy*.5)/iResolution.y;
  float aspect=iResolution.x/iResolution.y;
  float wide=st(.57,2.36,aspect);
  // Ease the last few metres of the crane move into a wide view.
- float u=max(.0,(t-20.)/8.);
- float crane=t-8.*u*u*u*(1.-.51*u);
- float pull=st(9.,28.,t);
- float orbit=-1.811+.554*st(-2.,14.,t)+1.871*st(8.1,28.94,t);
- float span=36.+22.*(1.-st(-4.1,8.32,t))+.832*sq(max(.0,crane-9.5));
- float y=1.51+.66*st(0.,6.,t)+.294*sq(max(.0,crane-7.5))+.08*sin(t*.87);
+ float u=max(.0,(shot-20.)/8.);
+ float crane=shot-8.*u*u*u*(1.-.51*u);
+ float pull=st(9.,28.,shot);
+ float orbit=-1.811+.554*st(-2.,14.,shot)+1.871*st(8.1,28.94,shot);
+ float span=36.+22.*(1.-st(-4.1,8.32,shot))+.832*sq(max(.0,crane-9.5));
+ float y=1.51+.66*st(0.,6.,shot)+.294*sq(max(.0,crane-7.5))+.08*sin(shot*.87);
  vec2 center=crossing(t);
  vec2 loc=center-span*vec2(sin(orbit),cos(orbit));
  vec3 eye=vec3(loc.x,y,loc.y);
- float yaw=orbit+(.178-.269*st(.0,12.6,t)+.313*st(11.,28.,t))*(.31+.69*wide);
- float pitch=atan(mix(5.27,6.39,st(0.,7.,t))-y,span)+.178*pull+.059*bell((t-17.3)/3.41);
- float roll=.009*sin(.49*t+.33)-.013*bell((t-18.)/3.9);
- float lens=(1.957-.279*st(.3,9.6,t)-.596*st(9.,24.,t))*(.397+.603*wide);
+ float yaw=orbit+(.178-.269*st(.0,12.6,shot)+.313*st(11.,28.,shot))*(.31+.69*wide);
+ float pitch=atan(mix(5.27,6.39,st(0.,7.,shot))-y,span)+.178*pull+.059*bell((shot-17.3)/3.41);
+ float roll=.009*sin(.49*shot+.33)-.013*bell((shot-18.)/3.9);
+ float lens=(1.957-.279*st(.3,9.6,shot)-.596*st(9.,24.,shot))*(.397+.603*wide);
  lens=max(.393*aspect,lens);
 
  float focus=st(6.67,9.48,film)*(1.-st(11.18,14.46,film));
@@ -1880,6 +1939,12 @@ void mainImage(out vec4 fragColor,in vec2 fc){
  float water=rd.y<-.00001?-eye.y/rd.y:1.e6;
  float d=min(11500.,water);
  vec3 c=scene(eye,rd,t,d);
+ if(uProbe.z>.5){
+   fragColor=vec4(.0);
+   if(d>=water && water<853. && (manual||film>=14.9))
+     fragColor=recordLake(slot,eye+water*rd,water,lens);
+   return;
+ }
  if(d>=water)c=surface(eye,rd,water);
 
  vec3 beforeLight=c;
@@ -1890,13 +1955,13 @@ void mainImage(out vec4 fragColor,in vec2 fc){
  }
 
  float sun=sat(dot(rd,sunDir));
- c+=vec3(.562,.309,.128)*pow(sun,17.)*(.046+.107*st(.0,201.,d));
+ if(enabledLayer(4))c+=vec3(.562,.309,.128)*pow(sun,17.)*(.046+.107*st(.0,201.,d));
  // A restrained horizontal glow aligned with the sun in camera space.
  vec2 arc=vec2(dot(sunDir,right),dot(sunDir,up))*lens-screen*dot(sunDir,front);
  float halation=exp(-length(arc)*8.9);
  float stripe=exp(-abs(arc.x)*3.91)*bell(arc.y/.0087);
  float shine=sat(dot(sunDir,front));
- c+=vec3(.114,.062,.019)*(halation+.421*stripe)*shine;
+ if(enabledLayer(4))c+=vec3(.114,.062,.019)*(halation+.421*stripe)*shine;
  float l=dot(c,vec3(.251,.672,.077));
  c=mix(vec3(l),c,.916);
  c*=vec3(1.031,1.002,.937);

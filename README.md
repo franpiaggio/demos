@@ -15,7 +15,7 @@ Cada carpeta contiene una demo, su punto de entrada en `index.html` y una guía 
 | Demo | Exploración | Código |
 | --- | --- | --- |
 | [Travesía](https://franpiaggio.github.io/visualizador/demos/travesia/) | Un velero cruza el Lácar al atardecer. La cámara lo acompaña desde el agua hasta que aparece la bahía. | [`travesia/`](travesia/) |
-| [Travesía · Making of](https://franpiaggio.github.io/visualizador/demos/travesia/making-of/) | Tras la pasada completa, la escena se arma desde el degradado hasta la bruma del valle. | [`making-of/`](travesia/making-of/) |
+| [Travesía · Making of](https://franpiaggio.github.io/visualizador/demos/travesia/making-of/) | La cámara vuelve al velero y el paisaje se desarma por capas hasta llegar al degradado. | [`making-of/`](travesia/making-of/) |
 | [Lácar](https://franpiaggio.github.io/visualizador/demos/lacar/?v=4) | Un vuelo al atardecer sobre los techos, la costanera y el muelle de San Martín de los Andes. | [`lacar/`](lacar/) |
 | [Surco](https://franpiaggio.github.io/visualizador/demos/surco/) | El cañón por el que vuela la cámara resulta ser el surco de un vinilo. | [`surco/`](surco/) |
 | [Dune](https://franpiaggio.github.io/visualizador/demos/dune/) | ¿Qué hace que una nave parezca enorme en medio del espacio vacío? | [`dune/`](dune/) |
