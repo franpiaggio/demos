@@ -2155,150 +2155,6 @@ void route(float time,out vec3 eye,out vec4 shot){
    return;
  }
 }
-// A saddle and a curved spine. Work in units of half a leaf, relative
-// to the current eye so centimetre-scale veins don't jitter on a long trip.
-
-void leaf(vec3 rd,vec3 center,vec3 A,vec3 B,float len,float key,float hero,
-          float sprout,inout float nearest,inout vec3 color){
- float d=dot(center,rd);
- vec3 m=rd*d-center;
- if(d<.01||d>nearest+len*1.36||dot(m,m)>sq(len*1.31))return;
- vec3 C=cross(A,B);
- vec3 o=vec3(dot(A,m),dot(B,m),dot(C,m))/len;
- vec3 v=vec3(dot(A,rd),dot(B,rd),dot(C,rd));
- float curl=.23+.116*sin(t*2.36+key);
- float bend=.164*cos(13.*key+t*1.29);
- vec3 r=vec3(.564+.198*sprout,curl,bend);
- float a=dot(r,vec3(v.x*v.x,v.y*v.y,v.x*v.y));
- float b=2.*dot(r.xy,v.xy*o.xy)+r.z*(v.x*o.y+v.y*o.x)-v.z;
- float c=dot(r,vec3(o.x*o.x,o.y*o.y,o.x*o.y))-o.z;
- float delta=b*b-4.*a*c;
- if(delta<0.)return;
- float q=-.5*(b+(b<0.?-1.:1.)*sqrt(delta));
- for(int j=0;j<2;j++){
-   float h=j==0?q/(a+.00000001):c/(q+.00000001);
-   float depth=d+len*h;
-   if(depth>=nearest||depth<=.0)continue;
-   vec3 p=o+v*h;
-   if(abs(p.y)>.999&&p.y>0.||p.y< -1.255||abs(p.x)>.72)continue;
-   float y=p.y;
-   float midline=.053*sin(3.25*y+key)*(.92-y*y);
-   float x=abs(p.x-midline);
-   float side=sign(p.x-midline);
-   float taper=sqrt(sat(1.-y*y));
-   float range=sat(.5*y+.5);
-   float u=(y-.53*x+.24*x*x)*5.12+.131*side+.3*key;
-   float tooth=fract(u*1.947);
-   float serration=(.038*(.69-tooth)+.026*sin(u*TAU))*taper;
-   float width=(.478-.087*y-.103*y*y)*taper+serration;
-   // The new leaves are narrower and still folded along the midrib.
-   width*=1.-.26*sprout;
-   float stem=max(abs(p.x+.022*(y+.9))-.017,-y-1.237);
-   if(y<-.845)width=max(width,x-stem);
-
-   if(x>width+.0001||width<.001)continue;
-   vec3 n=normalize(C-A*(2.*r.x*p.x+r.z*y)-B*(2.*r.y*y+r.z*p.x));
-   float incidence=dot(sunDir,n);
-   float front=dot(-rd,n);
-   float trans=st(-.094,.31,-front*incidence);
-   float k=.006+min(.025,pixelAngle*depth/len*.39);
-   float spine=bell(x/(.011+.012*(1.-range)+k*.5));
-   float ribs=abs(fract(u+.5)-.5);
-   float forks=abs(fract(y*21.+x*7.31+side*.32+.53*sin(6.*u))-.5);
-   float vein=bell(ribs/(.028+1.31*k))*(1.-st(.025,.51,x))+.116*bell(forks/.064);
-   float s=fb(p.xy*5.1+key*16.);
-   float fiber=N(p.xy*vec2(133.,72.)+s);
-   float edge=1.-st(.0,.028+k,width-x);
-   float bronze=sat(.631*key+.8*otono+.47*invierno+.49*(s-.5)+.1*y);
-   vec3 tone=mix(vec3(.833,.183,.046),vec3(1.,.686,.073),sat(.54+.45*sin(32.*key)+.34*s));
-   vec3 herb=mix(vec3(.168,.34,.051),vec3(.643,.773,.156),sat(.114+key*.49+s*.42));
-   vec3 ground=mix(herb,tone,st(.33,.76,bronze));
-   ground=mix(ground,mix(vec3(.651,.145,.017),vec3(.984,.624,.062),.92*s+.093*range),hero);
-   vec3 young=mix(vec3(.246,.538,.039),vec3(.879,.954,.182),
-       sat(.42*range+.21*trans+.38*s+.29*key));
-   ground=mix(ground,young,sprout);
-   ground*=.657+.404*s+.116*fiber;
-   ground=mix(ground,vec3(.991,.862,.412),.53*spine+.309*vein);
-   if(y<-.98)ground=vec3(.379,.153,.032);
-   float darkVein=bell((ribs-.056)/(.022+k*.19));
-   float ribShadow=1.-.221*cos((u+.21)*TAU)*x-.329*darkVein-.157*bell((x-.028)/.009);
-   ribShadow*=.934+.1*sin(39.*y-24.*x);
-   ribShadow*=1.-.49*st(.711,.862,fb(p.xy*17.+vec2(4.,19.)));
-   float rim=pow(sat(1.-abs(front)),3.);
-   float glint=pow(sat(dot(reflect(rd,n),sunDir)),34.);
-   vec3 skylight=mix(vec3(.39,.458,.52),vec3(.539,.589,.66),invierno);
-   float power=abs(incidence);
-   vec3 lit=ground*(skylight+vec3(1.063,.836,.602)*(.49*power+.229*trans+.016*hero));
-   lit*=ribShadow;
-   lit+=vec3(1.,.749,.364)*(.17*rim+.249*edge*(.3+.7*power)+.44*glint);
-   lit+=ground*vec3(.096,.038,.013)*trans;
-   color=mix(lit,vec3(.77,.701,.572),.21*st(1.,8.,depth));
-   nearest=depth;
- }
-}
-// Leading leaf and a loose corkscrew of followers, all with independent
-// roll and pitch. Camera offsets do not move them when orbiting by hand.
-void procession(vec3 rd,vec3 front,vec3 right,vec3 up,float aspect,float height,inout float depth,inout vec3 c){
- float phone=1.-st(.48,1.23,aspect);
- float run=st(.7,7.,t);
- float landing=st(54.,66.,t);
- float away=st(57.,65.,t);
-
- float sweep=.27*sin(.462*t-.84)+.14*cos(.864*t-.441)+.117*sin(.263*t);
- float climb=.096*cos(t*.762+.7)+.055*sin(t*1.36-.382)-.085;
- float spread=.81+.34*sin(.368*t);
-
- float angle=.866*t+.441*sin(t*1.12);
- for(int i=0;i<19;i++) {
-   float j=float(i);
-   vec3 seed=seeds(vec2(17.44,j*3.14159+.34));
-   float hero=i==0?1.:.0;
-   float delay=j*.123+seed.y*.51;
-   float phase=angle+3.88*j-.73*delay+.43*sin(1.43*t+.73*j);
-   float flutter=sin(t*(1.63+.39*seed.z)+j);
-   float radius=(.29+seed.z*.64+.040*j)*spread*(.41+.59*run);
-   float z=1.84+.215*j+1.02*cos(t*.729+3.17*j)+.55*seed.z;
-   float x=.94*sweep+radius*cos(phase)+.074*sin(1.14*t+j);
-   float y=climb+.65*radius*sin(phase)+.082*flutter;
-   if(i==0) {
-      z=.62+.737*run+.255*sin(t*.811-.05)*run+.239*sin(.49*t)*run;
-      x=mix(-.167+.061*sin(1.193*t),sweep,run);
-      y=mix(.053*cos(t*1.2)-.015,climb+.055*sin(.59*t),run);
-   }
-   // Let the gust dive under the line of the waterfront as it comes into view.
-   float bay=st(44.3,48.9,elapsedClock())*(1.-st(51.7,55.9,elapsedClock()));
-   y-=bay*z*(hero>.5?.132:.028+.052*seed.x);
-   x+=bay*.085*cos(elapsedClock()*1.031+j);
-   z+=away*(13.+.477*j)+landing*seed.y*.62;
-   x+=away*(2.2+2.54*cos(.328*t+j));
-   y+=away*(1.16+3.22*sin(.231*t+j));
-   x*=1.-.468*phone;
-   y=max(y,-.58*height);
-   vec3 center=front*z+right*x+up*y;
-   if(dot(center,rd)<.0)continue;
-   float len=hero>.5?.096:.061+.039*seed.z;
-   if(i>0)len*=st(1.66+.13*j,3.8+.177*j,t);
-   if(len<.001)continue;
-   vec3 dv=center-rd*dot(center,rd);
-   if(dot(dv,dv)>sq(len*1.31))continue;
-   float a=.36*sin(.746*t+j)+1.04*sin(.986*t+2.41*j)+.31*sin(2.45*t+3.*j)+.36;
-   float b=.416*cos(1.74*t+2.*j)+.67*sin(t*1.19+.53*j)+.53;
-   float turn=1.32+.461*sin(.638*t+j)+.66*sin(1.18*t+j*4.);
-   if(i==0){
-     a=.52*sin(1.29*t-.45)+.291*sin(2.18*t)+.44+.31*run;
-     b=.623*cos(1.06*t)+.544*sin(t*1.41)+.11;
-     turn=.956+.66*sin(.966*t)+.072*t;
-   }
-   turn+=bay*.47*sin(elapsedClock()*1.763+j);
-   vec3 axis=right*cos(turn)-up*sin(turn);
-   vec3 stem=right*sin(turn)+up*cos(turn);
-   vec3 flatAxis=cos(a)*axis+sin(a)*front;
-   vec3 normal=cos(a)*front-sin(a)*axis;
-   vec3 leafAxis=stem*cos(b)+normal*sin(b);
-   float sprout=i>1?st(40.+2.6*seed.x,47.+3.8*seed.x,t)*(.69+.31*seed.z):.0;
-   leaf(rd,center,flatAxis,leafAxis,len,seed.y,hero,sprout,depth,c);
- }
-}
 vec3 flurries(vec3 c,vec2 screen,float hit,float amount){
  if(amount<.001)return c;
  for(int i=0;i<5;i++){
@@ -2337,9 +2193,6 @@ void mainImage(out vec4 fragColor,in vec2 fc){
  float roll=shot.z+.009*sin(t*1.01+.12);
  float lens=shot.w*mix(.478+.522*wide,1.-.43*phone-.102*(1.-wide),st(6.,11.,t));
  lens=max(min(.344*aspect,1.051),lens);
- vec3 f=vec3(sin(yaw)*cos(pitch),sin(pitch),cos(yaw)*cos(pitch));
- vec3 r=vec3(cos(yaw),.0,-sin(yaw));
- vec3 v=cross(f,r);
  yaw+=uLook.x;
  pitch+=uLook.y;
  vec3 front=vec3(sin(yaw)*cos(pitch),sin(pitch),cos(yaw)*cos(pitch));
@@ -2357,7 +2210,6 @@ void mainImage(out vec4 fragColor,in vec2 fc){
    return;
  }
  if(d>=water)c=surface(eye,rd,water);
- procession(rd,f,r,v,aspect,eye.y,d,c);
  float sun=sat(dot(rd,sunDir));
  vec2 arc=vec2(dot(sunDir,right),dot(sunDir,up))*lens-screen*dot(sunDir,front);
  float halo=exp(-length(arc)*8.9);

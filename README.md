@@ -14,7 +14,7 @@ Cada carpeta contiene una demo, su punto de entrada en `index.html` y una guía 
 
 | Demo | Exploración | Código |
 | --- | --- | --- |
-| [Bandurrias](https://franpiaggio.github.io/visualizador/demos/bandurrias/) | Una hoja cruza el Lácar y sube al mirador mientras pasan las cuatro estaciones. | [`bandurrias/`](bandurrias/) |
+| [Bandurrias](https://franpiaggio.github.io/visualizador/demos/bandurrias/) | Un vuelo sobre el Lácar recorre las cuatro estaciones hasta el mirador. | [`bandurrias/`](bandurrias/) |
 | [La otra orilla](https://franpiaggio.github.io/visualizador/demos/la-otra-orilla/) | Una estrella cae en el Lácar y el agua empieza a reflejar otro cielo. | [`la-otra-orilla/`](la-otra-orilla/) |
 | [Travesía](https://franpiaggio.github.io/visualizador/demos/travesia/) | Un velero cruza el Lácar al atardecer. La cámara lo acompaña desde el agua hasta que aparece la bahía. | [`travesia/`](travesia/) |
 | [Travesía · Making of](https://franpiaggio.github.io/visualizador/demos/travesia/making-of/) | La cámara vuelve al velero y el paisaje se desarma por capas hasta llegar al degradado. | [`making-of/`](travesia/making-of/) |
@@ -54,7 +54,7 @@ Abrí [la galería local](http://localhost:8000/) o entrá directo en [Dune](htt
 
 ## Para leer el código
 
-- [Bandurrias](bandurrias/) sigue una hoja a ras del agua y entre las copas. El sol atraviesa sus nervaduras y la nieve se acumula en el bosque.
+- [Bandurrias](bandurrias/) parte junto al velero, sube por el bosque nevado y gira hacia San Martín antes de asomarse al lago.
 - [La otra orilla](la-otra-orilla/) usa la distancia al impacto de una estrella para cambiar la luz del velero, el reflejo del cielo y la estela.
 - [Travesía](travesia/) sigue un velero durante 28 segundos. El viento curva la tela y la proa abre una estela que corta el reflejo del sol.
 - [Lácar](lacar/) combina el relieve de San Martín de los Andes con trazado de rayos en GLSL. Al arrastrar podés rodear la hostería o mirar la cubierta del velero.

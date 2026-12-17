@@ -2,9 +2,9 @@
 
 [Ver el vuelo](https://franpiaggio.github.io/visualizador/demos/bandurrias/) · [Otoño](https://franpiaggio.github.io/visualizador/demos/bandurrias/#t=16) · [Nevada](https://franpiaggio.github.io/visualizador/demos/bandurrias/#t=32) · [Primavera](https://franpiaggio.github.io/visualizador/demos/bandurrias/#t=44) · [La bahía](https://franpiaggio.github.io/visualizador/demos/bandurrias/#t=46.6) · [Desde la roca](https://franpiaggio.github.io/visualizador/demos/bandurrias/#t=66.12&pause)
 
-[![Hojas sobre las rocas del mirador, con el Lácar al fondo](portada.webp)](https://franpiaggio.github.io/visualizador/demos/bandurrias/)
+[![Lago Lácar desde las rocas del mirador Bandurrias](portada.webp)](https://franpiaggio.github.io/visualizador/demos/bandurrias/)
 
-A fines del verano, una hoja cruza frente al velero de [Travesía](../travesia/). La cámara sigue su vuelo a ras del Lácar. El bosque se tiñe de cobre y la nieve cubre las copas durante el ascenso. En primavera vuelan hojas tiernas, todavía plegadas sobre la nervadura central. El viento gira y por unos segundos se ven los techos de San Martín de los Andes junto a la bahía. Al pasar la roca, el viento se lleva las hojas y deja el lago a la vista.
+El vuelo empieza a ras del Lácar, junto al velero de [Travesía](../travesia/). El bosque se tiñe de cobre y la nieve cubre las copas durante el ascenso. En primavera, la cámara gira hacia la bahía y por unos segundos se ven los techos de San Martín de los Andes. Al pasar el peñón de Bandurrias, se abre la vista hacia el oeste.
 
 ## Controles
 
@@ -16,7 +16,7 @@ Con teclado, la barra espaciadora pausa y R vuelve al principio. Las flechas per
 
 [**valle.glsl**](valle.glsl) reconstruye el relieve a partir de una grilla de 96 × 96 alturas. Al abrir la demo, genera una textura en la GPU con el cielo, el terreno, la pendiente y la luz del sol.
 
-[**bandurrias.glsl**](bandurrias.glsl) dibuja cada cuadro. La cámara interpola posición, orientación y distancia focal entre puntos del recorrido. Cada hoja tiene una superficie curva, un borde dentado y nervaduras que dejan pasar la luz. El viento hace girar cada una a un ritmo distinto. Los mismos árboles cambian de color, acumulan nieve y recuperan el verde.
+[**bandurrias.glsl**](bandurrias.glsl) dibuja cada cuadro. La cámara interpola posición, orientación y distancia focal entre puntos del recorrido. Los mismos árboles cambian de color, acumulan nieve y recuperan el verde.
 
 [**index.html**](index.html) compila los dos fragment shaders con WebGL 2 y ajusta la resolución al rendimiento del dispositivo. La escena se genera sin fotografías, modelos ni texturas externas. La portada solo aparece en la galería y en esta guía.
 
