@@ -1,6 +1,6 @@
 # Travesía
 
-[Ver el corto](https://franpiaggio.github.io/visualizador/demos/travesia/) · [Cruce del sol](https://franpiaggio.github.io/visualizador/demos/travesia/#t=6.5) · [La estela](https://franpiaggio.github.io/visualizador/demos/travesia/#t=13) · [La bahía](https://franpiaggio.github.io/visualizador/demos/travesia/#t=22) · [Galería](https://franpiaggio.github.io/visualizador/demos/)
+[Ver el corto](https://franpiaggio.github.io/visualizador/demos/travesia/) · [Making of](https://franpiaggio.github.io/visualizador/demos/travesia/making-of/) · [Cruce del sol](https://franpiaggio.github.io/visualizador/demos/travesia/#t=6.5) · [La estela](https://franpiaggio.github.io/visualizador/demos/travesia/#t=13) · [La bahía](https://franpiaggio.github.io/visualizador/demos/travesia/#t=22) · [Galería](https://franpiaggio.github.io/visualizador/demos/)
 
 [![Un velero a contraluz en el Lácar](portada.webp)](https://franpiaggio.github.io/visualizador/demos/travesia/)
 
