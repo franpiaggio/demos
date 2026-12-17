@@ -139,7 +139,7 @@ async function read(file) {
   if (!response.ok) throw Error(file + ' ' + response.status);
   return response.text();
 }
-const sources = inline || Promise.all([read('./valle.glsl?v=6'), read('./bandurrias.glsl?v=7')]);
+const sources = inline || Promise.all([read('./valle.glsl?v=6'), read('./bandurrias.glsl?v=7.1')]);
 
 function build(body, animated) {
   const program = gl.createProgram();

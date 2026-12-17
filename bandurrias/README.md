@@ -1,6 +1,6 @@
 # Bandurrias
 
-[Ver el vuelo](https://franpiaggio.github.io/visualizador/demos/bandurrias/?v=7) · [Abrir capas](https://franpiaggio.github.io/visualizador/demos/bandurrias/?v=7#t=10.2&pause&debug) · [El bosque](https://franpiaggio.github.io/visualizador/demos/bandurrias/?v=7#t=10.2&pause) · [El pueblo](https://franpiaggio.github.io/visualizador/demos/bandurrias/?v=7#t=16) · [El velero](https://franpiaggio.github.io/visualizador/demos/bandurrias/?v=7#t=34) · [A contraluz](https://franpiaggio.github.io/visualizador/demos/bandurrias/?v=7#t=47&pause)
+[Ver el vuelo](https://franpiaggio.github.io/visualizador/demos/bandurrias/?v=7.1) · [Abrir capas](https://franpiaggio.github.io/visualizador/demos/bandurrias/?v=7.1#t=10.2&pause&debug) · [El bosque](https://franpiaggio.github.io/visualizador/demos/bandurrias/?v=7.1#t=10.2&pause) · [El pueblo](https://franpiaggio.github.io/visualizador/demos/bandurrias/?v=7.1#t=16) · [El velero](https://franpiaggio.github.io/visualizador/demos/bandurrias/?v=7.1#t=34) · [A contraluz](https://franpiaggio.github.io/visualizador/demos/bandurrias/?v=7.1#t=47&pause)
 
 [![Lago Lácar desde las rocas del mirador Bandurrias](portada.webp)](https://franpiaggio.github.io/visualizador/demos/bandurrias/)
 
@@ -27,6 +27,8 @@ Con teclado, la barra espaciadora pausa y R vuelve al principio. Las flechas per
 Junto al mirador el shader calcula el tronco, las ramas y los grupos de hojas de cada árbol. Para la ladera usa las mismas semillas y posiciones de la grilla para generar un relieve de copas. Los canales de esa textura guardan la altura sobre el suelo, la orientación hacia el sol, la exposición de la copa y la variación de color.
 
 Las dos representaciones se superponen. El relieve empieza a ganar volumen a 60 m, mientras que los árboles cercanos se retiran a distancias ligeramente distintas. Así se evita una línea recta que avance con la cámara. En el fondo, las copas se funden con el color de la ladera y la bruma hasta aproximadamente 2,5 km.
+
+En el mirador, el shader ajusta el punto donde cada rayo toca la roca y filtra las vetas más finas que un píxel. Para calcular la altura del suelo, interpola cuatro muestras en coma flotante. Así evita los escalones que aparecen cuando la GPU redondea cada canal por separado.
 
 Para reducir el parpadeo durante el vuelo, el shader toma muestras en planos fijos sobre las laderas. A medida que las ramas se vuelven más chicas que un píxel, atenúa el contraste de sus detalles.
 

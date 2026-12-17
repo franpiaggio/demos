@@ -816,7 +816,19 @@ vec2 terrainUV(vec2 p){
  vec2 q=p/(1.+abs(p)/2800.);
  return clamp(q*(.5/worldSize)+.25,.0009,.4989);
 }
-vec4 fetchLand(vec2 p){return textureLod(iChannel0,terrainUV(p),.0);}
+// Height spans two bytes. Some GPUs round a filtered RGBA8 sample
+// back to eight bits per channel, creating a moving 2400/255 m step.
+// Interpolate the four texels at float precision instead.
+vec4 fetchLand(vec2 p){
+ vec2 s=terrainUV(p)*vec2(textureSize(iChannel0,0))-.5;
+ ivec2 i=ivec2(floor(s));
+ vec2 f=fract(s);
+ vec4 a=texelFetch(iChannel0,i,0);
+ vec4 b=texelFetch(iChannel0,i+ivec2(1,0),0);
+ vec4 c=texelFetch(iChannel0,i+ivec2(0,1),0);
+ vec4 d=texelFetch(iChannel0,i+ivec2(1,1),0);
+ return mix(mix(a,b,f.x),mix(c,d,f.x),f.y);
+}
 float altitude(vec2 p){
  return decodeDepth(fetchLand(p).rg)*2400.;
 }
@@ -1195,8 +1207,19 @@ vec4 crowns(vec2 xz){
  vec2 tile=(mod(q-vec2(-224.,64.),128.)+1.)/130.;
  return textureLod(iChannel0,vec2(.5,.0)+tile*.5,0.);
 }
-float forestDepth(float d,float h,float slope){
- return st(60.,138.,d)*(1.-st(940.,2480.,d))*st(5.,21.,h)*
+float axisClear(vec2 q){
+ float a=lineD(q,vec2(-1390.,164.),vec2(-1509.,294.));
+ float b=lineD(q,vec2(-1509.,294.),vec2(-1551.,333.));
+ float v=lineD(q,vec2(-1551.,333.),vec2(-1670.,375.));
+ return min(min(a,b),v);
+}
+float forestDepth(float d,float h,float slope,vec2 ground){
+ // The glade has no crowns. Match the tree placement on the ridge
+ // so its far representation cannot push the soil up during the flight.
+ float density=1.;
+ if(ground.x< -1378. && ground.x> -1682. && ground.y>152. && ground.y<387.)
+   density=st(1.8,8.4,axisClear(ground));
+ return density*st(60.,138.,d)*(1.-st(940.,2480.,d))*st(5.,21.,h)*
         (1.-st(784.,1060.,h))*(1.-st(.49,.87,slope));
 }
 float forestGap(vec3 p,float d){
@@ -1204,14 +1227,14 @@ float forestGap(vec3 p,float d){
  float h=decodeDepth(a.rg)*2400.;
  float gap=p.y-h;
  if(!showLayer(L_FOREST) || gap>20. || gap<=0. || d>=2480. || d<60. || h<=5.)return gap;
- return gap-20.*crowns(p.xz).r*forestDepth(d,h,a.b);
+ return gap-20.*crowns(p.xz).r*forestDepth(d,h,a.b,p.xz);
 }
 
 float horizonHit(vec3 ro,vec3 rd,float endT){
  if(rd.y>.54&&ro.y>0.&&length(ro.xz)<300.)return endT;
  if(endT<=348.-length(ro.xz))return endT;
  float d=max(.35,348.-length(ro.xz));
- float prev=d;
+ float prev=d, above=0.;
  // Anchor samples to planes fixed in the forest as the camera moves.
  bool useX=abs(rd.x)>abs(rd.z);
  float axis=useX ? rd.x : rd.z;
@@ -1228,16 +1251,20 @@ float horizonHit(vec3 ro,vec3 rd,float endT){
    if(p.y>1640.&&rd.y>.0)break;
    float gap=forestGap(p,d);
    if(gap<=0. && p.y>.00001){
+     // Reuse the bracket from the march. Interpolating inside it prevents
+     // small jumps when the last bisection changes sides on nearby soil.
      for(int k=0;k<6;k++){
        float mid=(prev+d)*.5;
-       vec3 m=ro+rd*mid;
-       if(forestGap(m,mid)<.0)d=mid;
-       else prev=mid;
+       float g=forestGap(ro+rd*mid,mid);
+       if(g<.0){d=mid;gap=g;}
+       else {prev=mid;above=g;}
      }
+     float fraction=sat(above/max(.00001,above-gap));
+     d=mix(mix(prev,d,fraction),d,st(120.,180.,d));
      return d;
    }
    if(d>=endT-.026)break;
-   prev=d;
+   prev=d; above=gap;
    float stepSize=2.08+.011*d+.0000012*d*d;
    if(p.y<64.)stepSize=min(24.,stepSize);
    // The inner basin is flat. Increase the stride over open water,
@@ -1341,7 +1368,7 @@ vec3 distant(vec3 p,vec3 rd,float dist){
  if(showLayer(L_FOREST) && dist<2250. && dist>55. && p.y<1070.){
    vec4 tree=crowns(p.xz);
    float base=decodeDepth(meta.rg)*2400.;
-   float amount=forestDepth(dist,base,slope);
+   float amount=forestDepth(dist,base,slope,p.xz);
    float weight=st(63.,152.,dist)*(1.-st(548.,2080.,dist))*(1.-bare)*st(5.,19.,base);
    vec2 ahead=p.xz+sunDir.xz*6.8;
    float h1=altitude(ahead)+crowns(ahead).r*20.*amount;
@@ -1400,19 +1427,24 @@ vec3 distant(vec3 p,vec3 rd,float dist){
  if(dist<121.){
  float bed=1.-st(48.,121.,dist);
  vec2 ground=p.xz;
+ // The forest floor has a fixed altitude even where crowns gain volume.
+ float landY=decodeDepth(meta.rg)*2400.;
+ vec2 bedUV=ground*(1.+.83*landY/max(184.,length(ground)));
+ float herbs=fb(bedUV*vec2(.069,.103));
+ float groundLeaf=fb(bedUV*.56+landY*.128);
  float micro=fb(ground*2.72);
- float bush=fb(ground*.733+4.6*tuft);
+ float bush=fb(ground*.733+4.6*herbs);
  vec3 litter=mix(vec3(.131,.079,.028),vec3(.32,.313,.09),st(.31,.529,bush));
- litter*=.68+.59*micro+.19*leaf;
+ litter*=.68+.59*micro+.19*groundLeaf;
  vec3 cover=litter;
  color=mix(color,cover*(.298+.54*sky+.167*light),bed*.718);
  // At the crest, moss and ferns lie between the trunks.
  if(bed>.001) {
    vec2 bank=vec2(ground.x*.77+ground.y*.64,ground.y*.77-ground.x*.64);
-   float hummocks=fb(bank*.366+2.5*tuft+micro*.16);
+   float hummocks=fb(bank*.366+2.5*herbs+micro*.16);
    float blades=fb((bank*vec2(.91,2.77)+hummocks*2.11));
    float shade=st(.346,.646,.72*hummocks+.28*bush);
-   float dappling=st(.38,.78,.74*tuft+.26*groves);
+   float dappling=st(.38,.78,.74*herbs+.26*groves);
    vec3 fern=mix(vec3(.051,.092,.059),vec3(.344,.363,.084),shade);
    fern*=.347+.262*micro+.823*blades;
    fern*=.75+.68*dappling;
@@ -1475,6 +1507,14 @@ float penRock(vec3 p){
  float undulation=(.647-u)*.233+.763*(.49-v)+.067*(.42-N(4.19*q));
  return max(d+undulation,-p.y-16.);
 }
+// Fade only the unresolved octaves, before they can displace the veins.
+float stoneNoise(vec2 p,float width){
+ vec4 a=1.-smoothstep(vec4(.38),vec4(1.28),width*vec4(1.,2.09,4.3054,8.74));
+ float g=.52*a.x*(N(p)-.5);p=rot*p*2.09+8.7;
+ g+=.26*a.y*(N(p)-.5);p=rot*p*2.06+11.;
+ g+=.135*a.z*(N(p)-.5);p=rot*p*2.03+19.;
+ return .5+g+.085*a.w*(N(p)-.5);
+}
 vec3 penStone(vec3 p,vec3 ray,float distanceToEye){
  float w=max(.001,distanceToEye*pixelAngle);
  float e=clamp(w,.011,.08);
@@ -1484,11 +1524,14 @@ vec3 penStone(vec3 p,vec3 ray,float distanceToEye){
  vec2 q=penStrike(p);
  vec2 f=vec2(q.x,q.y*.676+p.y*.537);
  float mist=fb(f*1.89);
- float textureA=fb(f*11.62+.159*mist);
- float fine=fb(q*43.28);
- float mineral=N(q*133.6);
+ float footprint=w*inversesqrt(max(.31,abs(dot(n,ray))));
+ float textureA=stoneNoise(f*11.62+.159*mist,11.62*footprint);
+ float fine=stoneNoise(q*31.5,31.5*w);
+ float flecks=N(24.3*q+vec2(13.5,41.1));
+ float grit=(flecks-.5)*(1.-st(.49,1.25,24.3*w));
+ float mineral=mix(.5,N(q*133.6),1.-st(.27,1.04,133.6*footprint));
  float detail=1.-st(.009,.054,w);
- float grains=(textureA-.5)+(.58*detail+.31)*(fine-.5)+.48*detail*(mineral-.5);
+ float grains=1.22*(textureA-.5)+(.56*detail+.31)*(fine-.5)+.53*grit+.46*detail*(mineral-.5);
  vec2 a=f+.14*mist+.056*textureA+.023*fine;
  // Broken, widening faults. The pale rim catches the setting sun.
  float veinA=abs(fract(a.y*.387+.391+.033*a.x+.065*fb(1.4*a))-.5);
@@ -1503,9 +1546,9 @@ vec3 penStone(vec3 p,vec3 ray,float distanceToEye){
                  st(.186,.806,patina+.21*(mist-.5)));
  base+=vec3(.072,.061,.052)*(.43*quartz+.91*st(.716,.85,textureA));
  base*=(.98+.591*grains+.29*(mist-.5));
- float lichen=st(.629,.7,.52*fb(f*2.1+5.73)+.46*textureA+.19*(fine-.5)+.41*(patina-.4));
+ float lichen=st(.629,.7,.52*fb(f*2.1+5.73)+.46*textureA+.195*(fine-.5)+.117*grit+.41*(patina-.4));
  vec3 moss=mix(vec3(.182,.196,.096),vec3(.571,.412,.132),st(.396,.734,patina+.51*grains));
- base=mix(base,moss*(.7+.56*fine),lichen*.797);
+ base=mix(base,moss*(.7+.56*fine+.34*grit),lichen*.797);
  base*=1.-.69*crack/(1.+w*18.);
  // Short and long self-shadow samples are anchored to the rock.
  float ao=.53+.47*sat(penRock(p+.47*n)/.47);
@@ -1588,14 +1631,23 @@ void cliff(vec3 ro,vec3 rd,inout float hit,inout vec3 c){
  float dist=max(.001,bounds.x);
  float farClip=min(bounds.y,hit);
  if(dist>=farClip)return;
+ float last=dist, lastGap=0.;
  for(int i=0;i<54;i++){
    vec3 p=ro+rd*dist;
    float d=penRock(p);
    if(d<max(.003,min(.049,dist*pixelAngle*.279))){
+     // One guarded secant step keeps millimetre-scale veins on the rock.
+     if(lastGap>d && last<dist){
+       float offset=d*(dist-last)/max(.00001,lastGap-d);
+       float next=clamp(dist+offset,last,min(farClip,dist+.045));
+       vec3 probe=ro+rd*next;
+       if(abs(penRock(probe))<abs(d)){dist=next;p=probe;}
+     }
      c=penStone(p,rd,dist);
      hit=dist;
      break;
    }
+   last=dist;lastGap=d;
    dist+=.64*d;
    if(dist>=farClip)break;
  }
@@ -1604,12 +1656,6 @@ void cliff(vec3 ro,vec3 rd,inout float hit,inout vec3 c){
 
 // Traverse the forest in map space. The bark and individual crowns
 // use a local frame anchored to each cell. Cap the far field in metres.
-float axisClear(vec2 q){
- float a=lineD(q,vec2(-1390.,164.),vec2(-1509.,294.));
- float b=lineD(q,vec2(-1509.,294.),vec2(-1551.,333.));
- float v=lineD(q,vec2(-1551.,333.),vec2(-1670.,375.));
- return min(min(a,b),v);
-}
 void grove(vec3 ro,vec3 rd,inout float d,inout vec3 c){
  if(ro.x> -900. || rd.y>.39 || (ro.y>234. && rd.y>-.035))return;
  // Conservative bounds on the tree tops along this ridge. Include
