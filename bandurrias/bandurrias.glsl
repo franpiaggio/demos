@@ -135,9 +135,9 @@ void arbol(vec3 ro,vec3 rd,float height,float radius,float key,float cone,
  vec3 type=seeds(vec2(47.93*key,1.51));
  float phase=key*TAU;
  vec3 n=vec3(0.,1.,0.);
- float trunk=min(.083*radius,(.007+.005*type.x)*height);
- float lower=evergreen?.123+.122*type.y:.261+.174*type.y;
- vec3 lean=vec3(type.y-.5,0.,type.z-.5)*radius*.33;
+ float trunk=min(.069*radius,(.006+.004*type.x)*height);
+ float lower=evergreen?.147+.109*type.y:.309+.152*type.y;
+ vec3 lean=vec3(type.y-.5,0.,type.z-.5)*radius*.256;
  vec3 fork=vec3(0.,lower*height,0.)+lean*.36;
  vec3 apex=vec3(0.,height*(evergreen?.964:.807),0.)+lean;
  arStick(o,rd,vec3(0.),fork,trunk,trunk*.74,limit,n);
@@ -149,8 +149,8 @@ void arbol(vec3 ro,vec3 rd,float height,float radius,float key,float cone,
  float density=.0,lit=.0;
  float kind=0.;
  float seed=key*7.4;
- int count=evergreen?16:9;
- for(int i=0;i<16;i++){
+ int count=evergreen?18:11;
+ for(int i=0;i<18;i++){
   if(i>=count)break;
   float id=float(i);
   vec3 r=seeds(vec2(seed,id+1.67));
@@ -159,34 +159,36 @@ void arbol(vec3 ro,vec3 rd,float height,float radius,float key,float cone,
   float width,halfY,y,dx;
   if(evergreen){
    float range=1.-u;
-   width=(.125+.875*range)*(.71+.36*r.x);
-   halfY=min(range,.041+.013*range);
+   // Taper the leader toward the top. Longer whorls skew into
+   // the light while older limbs below have weathered unevenly.
+   width=(.061+.923*range)*(.803+.34*r.x);
+   halfY=min(range,.039+.014*r.y+.012*range);
    y=u;
-   dx=width*(.083+.195*r.y);
-   if(i==15){y=.919;halfY=.081;dx=.025;width=.102;}
-   if(i==14){y=.888;halfY=.045;}
+   dx=width*(.086+.196*r.y);
+   if(i==17){y=.961;halfY=.039;dx=.0;width=.04;}
+   if(i==16){y=.919;halfY=.052;dx=.014;width=.102;}
   }else{
-   y=.151+.587*u+.095*(r.z-.5);
-   width=.355+.162*r.x;
-   halfY=.183+.095*r.y;
-   dx=(.37+.101*r.z)*(1.-.38*u);
-   if(i==8){dx=.025;y=.691;halfY=.309;width=.56;}
+   y=.185+.555*u+.146*(r.z-.5);
+   width=.302+.173*r.x;
+   halfY=.155+.117*r.y;
+   dx=(.392+.141*r.z)*(1.-.39*u);
+   if(i==10){dx=.076;y=.729;halfY=.271;width=.39;}
   }
   float cy=lower+y*span;
   halfY*=span;
   vec3 c=vec3(az.x*dx,cy,az.y*dx)+lean*inv*(.28+.72*u);
   width=min(width,.995-length(c.xz));
-  vec2 slope=evergreen?az*(r.z-.56)*.061/max(.25,width):az*.22*(r.z-.5);
+  vec2 slope=evergreen?az*(r.z-.84)*.069/max(.33,width):az*(.018+.115*r.z);
   float pad=halfY+width*length(slope);
   // Reject whole crowns behind a closer hit or outside this row.
   float up=org.y+first*dir.y,down=org.y+limit*dir.y;
   if(min(up,down)>cy+pad||max(up,down)<cy-max(.063,pad))continue;
-  if(farLod<.84&&(evergreen||i!=8)){
+  if(farLod<.84&&(evergreen||i!=10)){
     float joint=cy-(evergreen?.052:.111);
     vec3 a=joint<lower?fork*(joint/lower):mix(fork,apex,sat((joint-lower)/(apex.y/height-lower)));
-    vec3 b=c/inv+vec3(az.x,.0,az.y)*radius*width*.47;
+    vec3 b=c/inv+vec3(az.x,.0,az.y)*radius*width*.57;
     float prev=limit;
-    arStick(o,rd,a,b,trunk*(evergreen?.29:.42)*(1.-u*.7),.019,limit,n);
+    arStick(o,rd,a,b,trunk*(evergreen?.29:.42)*(1.-u*.7),.013,limit,n);
     if(limit<prev)kind=0.;
   }
   vec3 axis=1./vec3(width,halfY,width);
@@ -204,18 +206,22 @@ void arbol(vec3 ro,vec3 rd,float height,float radius,float key,float cone,
   vec3 p=o+z*rd;
   vec3 g=p/radius+seed;
   // Irregular margins, anchored in tree space even when the view moves.
-  float big=arMottle(g*6.4);
-  float fine=arMottle(g.zxy*18.2);
-  float speck=farLod<.93?arMottle(g.yzx*54.3):.5;
-  float lump=.391*big+.359*fine+.25*speck;
-  float cover=.806+1.39*(lump-.5);
-  if(lump<.339-.084*farLod&&i!=count-1)continue;
+  float big=arMottle(g*5.7);
+  float fine=arMottle(g.zxy*16.4);
+  float needleScale=st(.004,.038,footprint/radius);
+  float speck=needleScale<1.?mix(arMottle(g.yzx*52.),.5,needleScale):.5;
+  float lump=.421*big+.327*fine+.252*speck;
+  vec2 radial=local.xz-c.xz;
+  float cover=.791+1.02*(lump-.5);
   if(evergreen){
-    vec2 radial=local.xz-c.xz;
-    float branch=cos(atan(radial.x+.00001,radial.y)*7.+id*4.51);
-    cover+=.19*branch;
+    float arm=atan(radial.y,radial.x+.00001)*6.+id*4.51+phase;
+    cover+=.137*cos(arm)+.082*cos(arm*2.+u*8.);
+    if(i>=16)cover=.81+.85*(lump-.5);
+  }else{
+    cover+=.11*(big-.5);
   }
-  cover=clamp(mix(cover,.886,farLod*.49),.42,1.);
+  if(lump<.31-.071*farLod&&i!=count-1&&d2>.26)continue;
+  cover=clamp(mix(cover,.813,farLod*.51),.34,1.);
   if(d2>=cover*cover)continue;
   float t=max(first,mid-sqrt((cover*cover-d2)*invA));
   if(t>=limit)continue;
@@ -241,29 +247,31 @@ void arbol(vec3 ro,vec3 rd,float height,float radius,float key,float cone,
        +direct*vec3(.205,.113,.063)*(.32+.68*bark);
   color*=.55+.45*exposure;
  }else{
-  float veins=arMottle(g*10.73);
-  float dust=arMottle(g.zxy*38.22);
-  float needle=farLod<.8?arMottle(g.yzx*117.):.5;
-  float leafPatch=.41*veins+.31*dust+.28*needle;
-  vec3 tint=mix(vec3(.249,.296,.111),vec3(.511,.435,.141),type.z);
-  if(!evergreen){
-    tint=mix(vec3(.342,.369,.109),vec3(.538,.501,.184),type.z);
-    if(type.x>.68)tint=mix(vec3(.526,.175,.054),vec3(.724,.469,.13),type.z);
-  }
-  tint=mix(tint,vec3(.466,.579,.141),highView*(evergreen?.31:.66));
-  // Approximate the secondary light ray through the enclosing crown.
+  // Filter fine detail once an individual spray is smaller than a pixel.
+  float veins=arMottle(g*8.27);
+  float dust=arMottle(g.zxy*31.22);
+  float needleFilter=st(.003,.022,footprint/radius);
+  float needle=needleFilter<1.?mix(arMottle(g.yzx*99.),.5,needleFilter):.5;
+  float leafPatch=.45*veins+.33*dust+.22*needle;
+  vec3 tint=evergreen?mix(vec3(.149,.229,.113),vec3(.348,.364,.127),type.z):
+                         mix(vec3(.267,.307,.118),vec3(.461,.442,.151),type.z);
+  // The face of each cluster is lit through the rest of the crown.
   vec3 l=vec3(p.x/radius,(y-lower)/span,p.z/radius);
-  float radiusSun=evergreen?(1.-l.y)*.85+.06:.91;
+  float radiusSun=evergreen?(1.-l.y)*.76+.085:.87;
   vec3 checkP=l+.54*sunDir*vec3(1.,radius/(height*span),1.);
-  float occluder=1.-st(radiusSun-.27,radiusSun+.11,length(checkP.xz));
-  float sun=(1.-occluder*(1.-st(.69,.99,l.y))*.69);
-  float leaves=st(.30,.72,.58*leafPatch+.42*density);
-  float spot=st(.12,.86,.74*dust+.26*needle);
-  float scatter=pow(sat(dot(sunDir,rd)),5.)*(1.-edge)*.44;
-  vec3 ambient=vec3(.036,.079,.091)*(.59+.96*sky)*(.49+.86*leafPatch);
-  vec3 beam=tint*vec3(1.,.87,.71)*(direct*(.18+1.58*leaves)+.33*spot+scatter);
-  color=(ambient+beam*sun*lit)*(.51+.49*exposure);
-  color+=tint*.092*exposure*(.25+leafPatch);
+  float occluder=1.-st(radiusSun-.28,radiusSun+.14,length(checkP.xz));
+  float sun=1.-occluder*(1.-st(.69,.99,l.y))*.739;
+  float leaves=st(.274,.734,.57*leafPatch+.43*density);
+  float spot=st(.28,.77,.76*dust+.24*needle);
+  float against=pow(sat(dot(sunDir,rd)),4.);
+  float rim=(1.-edge)*(1.-edge);
+  float loose=st(.33,.88,length(l.xz)/max(.11,radiusSun));
+  float translucent=against*(.048+.49*rim+.29*loose)*(.27+.73*spot);
+  vec3 ambient=vec3(.044,.078,.083)*(.51+1.11*sky)*(.32+1.24*leafPatch);
+  vec3 beam=tint*vec3(1.08,.793,.55)*(direct*(.21+1.11*leaves)+.18*spot);
+  beam+=vec3(.974,.643,.238)*translucent;
+  color=(ambient+beam*sun*lit)*(.43+.57*exposure);
+  color+=tint*.08*exposure*(.25+leafPatch);
  }
  hit=center+limit;
 }
@@ -775,13 +783,7 @@ vec2 terrainUV(vec2 p){
 }
 vec4 fetchLand(vec2 p){return textureLod(iChannel0,terrainUV(p),.0);}
 float altitude(vec2 p){
- float h=decodeDepth(fetchLand(p).rg)*2400.;
- // Along the near side of the bay, submerge stray survey samples.
- if(h>.0 && h<14. && p.x< -305. && p.x> -1450. && p.y<199.){
-   float tide=(1.-st(55.,158.,p.y))*st(-1450.,-1140.,p.x)*(1.-st(-480.,-305.,p.x));
-   h=max(.0,h-(1.-st(6.,14.,h))*(3.71+3.43*N(p*.037))*tide);
- }
- return h;
+ return decodeDepth(fetchLand(p).rg)*2400.;
 }
 const float townY=2.3;
 const float tileSize=24.;
@@ -837,30 +839,64 @@ void chalet(vec3 o,vec3 d,vec2 sz,float wall,float key,float kind,inout float hi
  rgb*=boards*(.59+.41*st(.0,1.63,p.y));
  rgb*=1.-.45*st(-1.07,-.26,-abs(eave));
 }
-// Bounding ellipsoids stay in local metres so that far canopies do not
-// lose precision. Trunks and individual needles fall below a pixel here.
 void townTree(vec3 o,vec3 d,float height,float radius,float key,float cone,inout float hit,inout vec3 rgb){
- float ry=height*(.347+.093*cone);
- o.y-=height-ry;
- float center=-dot(o,d);
- if(center>hit+ry||center< -ry)return;
+ // The town stays below the flight. Rebase the ray at the trunk and
+ // resolve the whorls from local metres, even across the whole bay.
+ float axis=1./max(.01,dot(d.xz,d.xz));
+ float center=-dot(o.xz,d.xz)*axis;
+ if(center>hit+radius*1.2 || center<.0)return;
  vec3 p=o+center*d;
- if(dot(p,p)>ry*ry+radius*radius)return;
- vec3 scale=1./vec3(radius*(1.-.26*cone),ry,radius*(1.-.26*cone));
- vec3 v=d*scale;
- p*=scale;
- float a=dot(v,v),b=dot(p,v),disc=b*b-a*(dot(p,p)-1.);
- if(disc<.0)return;
- float delta=(-b-sqrt(disc))/a;
- if(center+delta>=hit||center+delta<=0.)return;
- vec3 crown=p+delta*v;
- float light=sat(dot(normalize(crown*scale),sunDir));
- float fleck=N((crown.xy+.65*crown.z)*vec2(8.,15.)+key*27.);
- float fringe=1.-sat(-dot(normalize(crown),normalize(v)));
- if(fringe>.52 && fleck<.31+fringe*.14)return;
- hit=center+delta;
- vec3 tint=mix(vec3(.39,.448,.114),vec3(.213,.315,.109),cone);
- rgb=vec3(.043,.078,.089)+tint*(.177+.386*key)*(.13+.71*light+.76*fleck)*(.75+.25*crown.y);
+ if(p.y<.0 || p.y>=height || dot(p.xz,p.xz)>radius*radius)return;
+ vec3 r=seeds(vec2(key*29.71,3.583));
+ float y=p.y/height;
+ float bottom=mix(.28+.19*r.x,.104+.173*r.y,cone);
+ vec2 side=p.xz/radius-(r.xz-.5)*.32*y;
+ float dist=length(side);
+ float h=(y-bottom)/(1.-bottom);
+ float resolution=1.-st(.069,.285,center*pixelAngle/radius);
+ float cover=.0;
+ float light=.0;
+ vec3 tint=vec3(.0);
+ float offset=key*139.;
+ if(h>0.){
+   vec3 uv=vec3(side.x,h,side.y)+offset;
+   float lump=arMottle(uv*vec3(3.14,8.12,3.57));
+   float leaf=arMottle(uv*vec3(10.28,23.52,11.94));
+   float fine=(leaf-.5)*resolution;
+   float rim=.37*(lump-.5)+.49*fine;
+   if(cone>.5){
+     float tier=fract(h*(7.31+4.28*r.z)+.67*dist+.23*lump+r.x);
+     float spray=st(.0,.21,tier)*(1.-st(.33,1.,tier));
+     float flare=st(.0,.14,h);
+     float taper=(1.-h)*(.8+.61*h);
+     cover=(.061+taper*(.826+.283*r.x))*(.56+.44*flare);
+     cover*=.785+.32*spray+rim;
+     light=.27*spray+.76*st(.25,.85,lump+.63*fine);
+     tint=mix(vec3(.147,.256,.136),vec3(.354,.389,.102),r.x);
+   }else{
+     float rise=sqrt(max(.0,4.*h*(1.-h)));
+     float lobe=cos(10.*h+7.3*(side.x-side.y)+offset);
+     cover=rise*(.69+.21*r.z+.11*lobe+rim);
+     light=st(.285,.805,lump+.78*fine+.09*lobe);
+     tint=mix(vec3(.228,.34,.146),vec3(.422,.451,.121),r.y);
+   }
+ }
+ if(dist>=cover){
+   if(center>=hit||dist>.046*(1.-y)||y>.79)return;
+   hit=center;
+   rgb=vec3(.093,.075,.047);
+   return;
+ }
+ float inward=sqrt(max(.0,cover*cover-dist*dist)*axis);
+ float entry=center-radius*inward;
+ if(entry>=hit || entry<=.0)return;
+ hit=entry;
+ vec2 normal=(side-inward*d.xz)/max(.001,cover);
+ float sun=sat(.09+dot(normal,sunDir.xz));
+ float exposure=st(.1,.96,y);
+ vec3 sky=vec3(.022,.061,.067)*(.42+.9*exposure);
+ float direct=(.121+.89*light)*(.137+.863*sun)*(.39+.61*exposure);
+ rgb=sky+tint*vec3(1.09,1.03,.74)*direct*(.62+.38*r.z);
 }
 float edgeCity(vec2 q){
  float away=st(155.,1400.,q.x);
@@ -1116,11 +1152,31 @@ vec3 cloudscape(vec3 rd){
  c+=vec3(2.38,1.752,1.412)*(1.-st(.012,.013+pixelAngle,m));
  return c;
 }
+// The lookup is in world metres, never in screen coordinates. Each ray
+// meets a single surface with relief from both terrain and tree tops.
+vec4 crowns(vec2 xz){
+ vec2 q=mat2(.91138,-.41156,.41156,.91138)*xz/7.57;
+ vec2 tile=(mod(q-vec2(-224.,64.),128.)+1.)/130.;
+ return textureLod(iChannel0,vec2(.5,.0)+tile*.5,0.);
+}
+float forestDepth(float d,float h,float slope){
+ return st(60.,138.,d)*(1.-st(940.,2480.,d))*st(5.,21.,h)*
+        (1.-st(784.,1060.,h))*(1.-st(.49,.87,slope));
+}
+float forestGap(vec3 p,float d){
+ vec4 a=fetchLand(p.xz);
+ float h=decodeDepth(a.rg)*2400.;
+ float gap=p.y-h;
+ if(gap>20. || gap<=0. || d>=2480. || d<60. || h<=5.)return gap;
+ return gap-20.*crowns(p.xz).r*forestDepth(d,h,a.b);
+}
+
 float horizonHit(vec3 ro,vec3 rd,float endT){
  if(rd.y>.54&&ro.y>0.&&length(ro.xz)<300.)return endT;
+ if(endT<=348.-length(ro.xz))return endT;
  float d=max(.35,348.-length(ro.xz));
  float prev=d;
- for(int i=0;i<166;i++){
+ for(int i=0;i<298;i++){
    if(d>10650.)break;
    if(d>=endT){
      if(rd.y>=0.||endT>10500.||endT<.09)break;
@@ -1128,12 +1184,12 @@ float horizonHit(vec3 ro,vec3 rd,float endT){
    }
    vec3 p=ro+rd*d;
    if(p.y>1640.&&rd.y>.0)break;
-   float gap=p.y-altitude(p.xz);
+   float gap=forestGap(p,d);
    if(gap<=0. && p.y>.00001){
-     for(int k=0;k<7;k++){
+     for(int k=0;k<6;k++){
        float mid=(prev+d)*.5;
        vec3 m=ro+rd*mid;
-       if(m.y<altitude(m.xz))d=mid;
+       if(forestGap(m,mid)<.0)d=mid;
        else prev=mid;
      }
      return d;
@@ -1145,7 +1201,12 @@ float horizonHit(vec3 ro,vec3 rd,float endT){
    // The inner basin is flat. Increase the stride over open water,
    // reducing it again as the ray approaches wooded slopes.
    if(p.y==gap)stepSize=max(stepSize,57.);
-   d+=max(stepSize,min(425.,gap*.69));
+   if(d>60. && d<2480. && gap<p.y-5. && p.y<1080.){
+      float scale=1.-st(940.,2480.,d);
+      float stride=1.36+.00377*d;
+      if(gap<22.*scale)stepSize=min(stepSize,stride);
+      d+=max(stepSize,min(425.,max(gap-15.1*scale,.405*gap)*.69));
+   } else d+=max(stepSize,min(425.,gap*.69));
  }
  return endT;
 }
@@ -1229,6 +1290,45 @@ vec3 distant(vec3 p,vec3 rd,float dist){
  color+=vec3(.083,.061,.027)*light*st(.44,.77,tuft);
  color+=vec3(.103,.083,.041)*(1.-bare)*top.x*top.y*(.15+.91*light);
  color*=.65+.35*st(.0,10.,p.y);
+ // Sun through the trees. A few samples towards the low sun darken
+ // overlapping crowns while leaving the outermost tips backlit.
+ if(dist<2250. && dist>55. && p.y<1070.){
+   vec4 tree=crowns(p.xz);
+   float base=decodeDepth(meta.rg)*2400.;
+   float amount=forestDepth(dist,base,slope);
+   float weight=st(63.,152.,dist)*(1.-st(548.,2080.,dist))*(1.-bare)*st(5.,19.,base);
+   vec2 ahead=p.xz+sunDir.xz*6.8;
+   float h1=altitude(ahead)+crowns(ahead).r*20.*amount;
+   vec2 above=p.xz+sunDir.xz*17.8;
+   float h2=altitude(above)+crowns(above).r*20.*amount;
+   float occlusion=st(-2.3,3.7,max(h1-p.y-1.18,h2-p.y-3.06));
+   float rim=tree.b*tree.b;
+   float cap=tree.g;
+   float leafNoise=arMottle(p*vec3(2.97,4.47,2.97));
+   float brush=arMottle(p*vec3(1.2,1.7,1.02));
+   float detail=1.-st(.24,1.82,footprint);
+   float lightPatch=st(.25,.73,.31*leaf+.27*needle+.42*mix(tuft,leafNoise,detail));
+   float cluster=.56*groves+.44*fb(p.xz*.019+tuft*.34);
+   float sunSpot=st(.33,.69,cluster+.1*(brush-.5)+.21*(lowFog-.5));
+   weight*=.48+.51*st(.13,.53,cluster);
+   float openSky=.37+.63*norm.y;
+   float energy=(1.-.73*occlusion)*(.18+.82*st(-.19,.59,side+.22))*(.34+.66*cloud);
+   energy*=.43+.68*sunSpot;
+   float exposure=(.24+.76*tree.b)*(.781+.42*lightPatch);
+   vec3 crown=mix(vec3(.063,.115,.129),vec3(.206,.203,.054),tree.a);
+   vec3 under=vec3(.026,.062,.071)+crown*vec3(.43,.63,.79)*(.47+.42*lightPatch+.33*tuft)*openSky;
+   vec3 gold=mix(vec3(.227,.227,.061),vec3(.491,.319,.084),tree.a);
+   vec3 beam=gold*energy*(.8*cap*cap+.36*rim)*(.25+1.18*lightPatch)*(.36+1.17*brush);
+   vec3 reflected=vec3(.116,.125,.117)*st(.81,1.,tree.b)*(.243+lightPatch)*energy;
+   vec3 copses=(under+beam+reflected)*(.57+.59*exposure);
+   copses+=vec3(.194,.127,.063)*pow(sat(dot(rd,sunDir)),6.)*(.27+.73*tree.b);
+   float patchLight=st(.32,.66,.49*leafNoise+.51*brush);
+   copses*=mix(.85+.34*tuft,.623+.749*patchLight,detail);
+   copses*=.73+.52*groves;
+   copses+=vec3(.057,.056,.042)*st(.65,.86,lightPatch)*energy*rim;
+   copses=mix(copses,color,.23+.21*st(210.,921.,dist));
+   color=mix(color,copses,weight);
+ }
  // A blue fill in the shade, warmer forward scattering down the lake.
  float facing=sat(dot(rd,sunDir));
  float glare=pow(facing,8.);
@@ -1249,8 +1349,8 @@ vec3 distant(vec3 p,vec3 rd,float dist){
  color+=vec3(.077,.079,.093)*bell((p.y-49.*lowFog-9.)/26.)*st(347.,1308.,dist);
  color*=vec3(.758,.771,.819);
 
- if(dist<279.){
- float bed=1.-st(60.,279.,dist);
+ if(dist<121.){
+ float bed=1.-st(48.,121.,dist);
  vec2 ground=p.xz;
  float micro=fb(ground*2.72);
  float bush=fb(ground*.733+4.6*tuft);
@@ -1269,6 +1369,9 @@ vec3 distant(vec3 p,vec3 rd,float dist){
    fern*=.347+.262*micro+.823*blades;
    fern*=.75+.68*dappling;
    fern+=vec3(.212,.171,.063)*st(.652,.831,blades)*shade;
+   float shadeSample=crowns(ground+sunDir.xz*9.4).r;
+   float shelter=st(.04,.67,shadeSample);
+   fern*=vec3(.87,.74,.82)*(.94-.49*shelter);
    color=mix(color,fern,.71*bed);
  }
  }
@@ -1500,9 +1603,9 @@ void grove(vec3 ro,vec3 rd,inout float d,inout vec3 c){
      float gap=axisClear(pos);
      float glade=st(1.8,8.4,gap);
      float dist=length(pos-ro.xz);
-     float fade=1.-st(119.,197.,dist);
+     float fade=1.-st(88.+38.*seed.y,168.+27.*seed.y,dist);
      float conifer=step(.597,seed.z);
-     float high=(8.1+11.1*seed.x+3.3*conifer)*(.31+.69*glade)*(.14+.86*fade);
+     float high=(8.1+11.1*seed.x+3.3*conifer)*(.31+.69*glade)*(.49+.51*fade);
      float rad=(3.05+1.3*seed.y)*(.441+.559*glade);
      if(layer==1)high*=.814;
      float base=altitude(pos)-3.3;
@@ -1513,7 +1616,12 @@ void grove(vec3 ro,vec3 rd,inout float d,inout vec3 c){
          c*=.86+.19*seed.x;
          vec3 p=ro+d*rd;
          c*=.64+.36*st(.0,.69,(p.y-base)/high);
-         c=mix(c,vec3(.097,.144,.166),.48*st(61.,216.,d));
+         
+         float distanceFade=st(54.,171.,d);
+         c*=mix(vec3(1.),vec3(.80,.84,.91),distanceFade);
+         c=mix(c,vec3(.087,.136,.148),.31*distanceFade);
+         float fleck=arMottle(p*vec3(2.41,3.36,2.41));
+         c+=vec3(.12,.087,.032)*distanceFade*st(.35,.78,fleck)*st(.1,.67,(p.y-base)/high);
          c+=vec3(.189,.147,.058)*highView*st(54.,186.,d)*pow(sat(dot(rd,sunDir)),6.);
        }
      }
@@ -1539,10 +1647,10 @@ vec3 scene(vec3 ro,vec3 rd,float time,inout float d){
  }
  if(bird<d){c=flock;d=bird;}
  if(ro.x< -1250. && ro.x> -1740.)cliff(ro-vec3(-1551.54,198.,333.08),rd,d,c);
+ grove(ro,rd,d,c);
  float old=d;
  float ridgeHit=horizonHit(ro,rd,d);
  d=min(d,ridgeHit);
- grove(ro,rd,d,c);
  // Only the turn to the northeast can see the bay from this ridge.
  if(rd.x>.08 && rd.y<.038 && d>65. &&
     ro.x+rd.x*d> -265. && ro.y+min(.0,rd.y*d)<45. &&

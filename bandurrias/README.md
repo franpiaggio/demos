@@ -1,6 +1,6 @@
 # Bandurrias
 
-[Ver el vuelo](https://franpiaggio.github.io/visualizador/demos/bandurrias/?v=5) · [El pueblo](https://franpiaggio.github.io/visualizador/demos/bandurrias/?v=5#t=16) · [El velero](https://franpiaggio.github.io/visualizador/demos/bandurrias/?v=5#t=34) · [A contraluz](https://franpiaggio.github.io/visualizador/demos/bandurrias/?v=5#t=47&pause)
+[Ver el vuelo](https://franpiaggio.github.io/visualizador/demos/bandurrias/?v=6) · [El bosque](https://franpiaggio.github.io/visualizador/demos/bandurrias/?v=6#t=10.2&pause) · [El pueblo](https://franpiaggio.github.io/visualizador/demos/bandurrias/?v=6#t=16) · [El velero](https://franpiaggio.github.io/visualizador/demos/bandurrias/?v=6#t=34) · [A contraluz](https://franpiaggio.github.io/visualizador/demos/bandurrias/?v=6#t=47&pause)
 
 [![Lago Lácar desde las rocas del mirador Bandurrias](portada.webp)](https://franpiaggio.github.io/visualizador/demos/bandurrias/)
 
@@ -14,11 +14,17 @@ Con teclado, la barra espaciadora pausa y R vuelve al principio. Las flechas per
 
 ## Cómo se hizo
 
-[**valle.glsl**](valle.glsl) reconstruye el relieve a partir de una grilla de 96 × 96 alturas. Al abrir la demo, genera una textura en la GPU con el cielo, el terreno, la pendiente y la luz del sol.
+[**valle.glsl**](valle.glsl) reconstruye el relieve a partir de una grilla de 96 × 96 alturas. Al abrir la demo, genera una textura en la GPU con el cielo, el terreno, la pendiente, la luz del sol y las copas de los árboles. El bosque ocupa el cuadrante que quedaba libre en esa textura.
 
-[**bandurrias.glsl**](bandurrias.glsl) dibuja cada cuadro. La cámara interpola posición, orientación y distancia focal entre puntos del recorrido. Para los reflejos, el shader calcula la silueta de los cerros, las luces de la costa y las velas. Omite los detalles que las ondas desdibujan. Las casas y los árboles lejanos usan intersecciones simples.
+[**bandurrias.glsl**](bandurrias.glsl) dibuja cada cuadro. La cámara interpola posición, orientación y distancia focal entre puntos del recorrido. Para los reflejos, el shader calcula la silueta de los cerros, las luces de la costa y las velas. Omite los detalles que las ondas desdibujan. La costa combina techos a dos aguas con copas de distintas alturas.
 
 [**index.html**](index.html) compila los dos fragment shaders con WebGL 2 y ajusta la resolución al rendimiento del dispositivo. La escena se genera sin fotografías, modelos ni texturas externas. La portada solo aparece en la galería y en esta guía.
+
+### Cómo cambia el bosque con la distancia
+
+Junto al mirador el shader calcula el tronco, las ramas y los grupos de hojas de cada árbol. Para la ladera usa las mismas semillas y posiciones de la grilla para generar un relieve de copas. Los canales de esa textura guardan la altura sobre el suelo, la orientación hacia el sol, la exposición de la copa y la variación de color.
+
+Las dos representaciones se superponen. El relieve empieza a ganar volumen a 60 m, mientras que los árboles cercanos se retiran a distancias ligeramente distintas. Así se evita una línea recta que avance con la cámara. En el fondo, las copas se funden con el color de la ladera y la bruma hasta aproximadamente 2,5 km.
 
 Para correr la demo localmente, ejecutá `python3 -m http.server 8000` desde la raíz del repositorio y abrí [Bandurrias](http://localhost:8000/bandurrias/).
 

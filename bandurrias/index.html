@@ -41,7 +41,7 @@ async function read(file) {
   if (!response.ok) throw Error(file + ' ' + response.status);
   return response.text();
 }
-const sources = inline || Promise.all([read('./valle.glsl?v=1'), read('./bandurrias.glsl?v=5')]);
+const sources = inline || Promise.all([read('./valle.glsl?v=6'), read('./bandurrias.glsl?v=6')]);
 
 function build(body, animated) {
   const program = gl.createProgram();
@@ -187,10 +187,10 @@ async function bake(program, id) {
   let rows = mobile ? 80 : 128;
   for (let y = 0; y < h;) {
     if (generation !== id) return;
-    // Only the lower left quadrant contains terrain. The upper half is sky.
+    // The first half holds terrain and the canopy. The upper half is sky.
     const terrain = y < h/2;
     const n = Math.min((terrain ? h/2 : h) - y, rows);
-    gl.scissor(0, y, terrain ? w/2 : w, n);
+    gl.scissor(0, y, w, n);
     paint(w, h, 0);
     y += n;
     const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);

@@ -513,6 +513,11 @@ vec4 terrain(vec2 p){
  // Submerge low interpolation lobes along the distant shore.
  float edge=st(1650.,2030.,dist)*(1.-st(10.,42.,y));
  y-=edge*(2.35+3.85*fb(p*.038));
+ // Submerge the shallow shelf once, before tracing the forest.
+ if(y>0. && y<14. && p.x< -305. && p.x> -1450. && p.y<199.){
+   float tide=(1.-st(55.,158.,p.y))*st(-1450.,-1140.,p.x)*(1.-st(-480.,-305.,p.x));
+   y=max(.0,y-(1.-st(6.,14.,y))*(3.71+3.43*N(p*.037))*tide);
+ }
  if(y<.075)return vec4(0.,0.,0.,0.);
  for(int i=0;i<9;i++){
     float t=13.*exp2(float(i)*1.03);
@@ -563,6 +568,53 @@ vec3 skyBox(vec3 d){
  sky=mix(sky,vec3(.945,.586,.31),exp(-ds*4.88)*.726);
  return sky;
 }
+// A seamless patch of crowns. Its origin matches the grove beside the
+// lookout. One extra cell around the patch keeps bilinear taps continuous.
+// R stores elevation above the forest floor, G sun-facing facets,
+// B crown exposure and A variation between neighbouring trees.
+vec4 crownAtlas(vec2 uv){
+ vec2 origin=vec2(-224.,64.);
+ vec2 q=uv*130.-1.+origin;
+ vec2 cell=floor(q),f=fract(q);
+ vec2 light=mat2(.91138,-.41156,.41156,.91138)*sunDir.xz;
+ vec4 best=vec4(.0);
+ vec2 warp=vec2(N(q*2.7),N(q.yx*3.46+7.34))-.5;
+ vec2 chips=vec2(N(q*8.9),N(q.yx*10.1))-.5;
+ vec2 wobble=1.13*warp+.91*chips;
+ float fringe=dot(warp,chips);
+ float stand=fb(q*.145+6.21);
+ float clearing=st(.21,.478,stand+.09*chips.y);
+ float mixHeight=.58+.41*clearing;
+ for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){
+    vec2 off=vec2(float(i),float(j));
+    vec2 tile=mod(cell+off-origin,128.)+origin;
+    for(int layer=0;layer<2;layer++){
+       vec3 seed=seeds(tile+77.431+float(layer)*67.271);
+       if(layer>0 && seed.z<.14)continue;
+       vec2 v=(f-off-.5)*7.57-(seed.xy-.5)*7.43;
+       float pine=step(.597,seed.z);
+       float radius=(2.91+1.3*seed.y)*(.94-.109*pine)*(.88+.18*clearing);
+       if(dot(v,v)>radius*radius*1.46)continue;
+       float height=(8.1+11.1*seed.x+3.3*pine)*(layer==0?1.:.814);
+       vec2 drift=(seeds(vec2(47.93*seed.z,1.51)).xz-.5)*radius*.33;
+       vec2 u=(v-drift+.93*wobble)/radius;
+       float r=length(u);
+       if(r>=1.)continue;
+       float lobe=1.-r*r;
+       float apex=mix(.65*lobe+.35*sqrt(lobe),pow(1.-r,.825),pine);
+       apex=sat(apex+.18*chips.x+.122*chips.y+.093*warp.y+.13*fringe);
+       float top=(height-3.3)*(.265+.735*apex)*st(.0,.24,lobe)*mixHeight;
+       if(top<=best.x)continue;
+       float facing=dot(u,light)/max(.22,r);
+       float sun=sat(.43+.4*facing+.135*(1.-r)+.37*wobble.x+.39*chips.y);
+       float value=sat(.45*seed.y+.37*(1.-pine)+.77*(stand-.36));
+       best=vec4(top,sun,apex,value);
+    }
+ }
+ best.x/=20.;
+ return best;
+}
+
 void mainImage(out vec4 fragColor,in vec2 fc){
  vec2 uv=fc/iResolution.xy;
 
@@ -571,7 +623,7 @@ void mainImage(out vec4 fragColor,in vec2 fc){
    vec3 d=vec3(sin(a.x)*cos(a.y),sin(a.y),cos(a.x)*cos(a.y));
    fragColor=vec4(skyBox(d),1.);
  }else if(uv.x<.5)fragColor=terrain(unpackXZ((2.*uv-.5)*worldSize));
- else fragColor=vec4(.0);
+ else fragColor=crownAtlas(uv*2.-vec2(1.,0.));
 }
 
 /*
