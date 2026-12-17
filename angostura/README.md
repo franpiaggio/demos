@@ -1,8 +1,8 @@
 # Quetrihué · Villa La Angostura
 
-[Ver el vuelo](https://franpiaggio.github.io/visualizador/demos/angostura/?v=1) · [Las dos bahías](https://franpiaggio.github.io/visualizador/demos/angostura/?v=1#t=14.5&pause) · [Abrir las capas](https://franpiaggio.github.io/visualizador/demos/angostura/?v=1#t=17&pause&debug) · [Seguir al velero](https://franpiaggio.github.io/visualizador/demos/angostura/?v=1#t=32)
+[Ver el vuelo](https://franpiaggio.github.io/visualizador/demos/angostura/?v=2) · [Las dos bahías](https://franpiaggio.github.io/visualizador/demos/angostura/?v=2#t=14.5&pause) · [Abrir las capas](https://franpiaggio.github.io/visualizador/demos/angostura/?v=2#t=17&pause&debug) · [Seguir al velero](https://franpiaggio.github.io/visualizador/demos/angostura/?v=2#t=32)
 
-[![Vista aérea del istmo de Quetrihué entre Bahía Brava y Bahía Mansa](portada.webp)](https://franpiaggio.github.io/visualizador/demos/angostura/?v=1)
+[![Vista aérea del istmo de Quetrihué entre Bahía Brava y Bahía Mansa](portada.webp)](https://franpiaggio.github.io/visualizador/demos/angostura/?v=2)
 
 En [Bandurrias](../bandurrias/) el vuelo se orientaba por los techos de San Martín de los Andes. Acá la referencia es la estrecha franja de bosque que le dio nombre a Villa La Angostura. El giro deja ver las dos orillas del mismo lago sin entrar al centro.
 
@@ -10,10 +10,10 @@ En [Bandurrias](../bandurrias/) el vuelo se orientaba por los techos de San Mart
 
 | Tiempo | Qué se ve |
 | --- | --- |
-| [0–9 s](https://franpiaggio.github.io/visualizador/demos/angostura/?v=1#t=0) | El mirador Bahía Mansa, las rocas y el bosque de la península de Quetrihué. |
-| [9–21 s](https://franpiaggio.github.io/visualizador/demos/angostura/?v=1#t=9) | La cámara gana altura. El muelle largo de Bahía Brava queda a la izquierda. El muelle Modesta Victoria entra por la derecha, sobre Bahía Mansa. La isla Fray Menéndez aparece detrás. |
-| [21–32 s](https://franpiaggio.github.io/visualizador/demos/angostura/?v=1#t=21) | El giro hacia el este deja entrever El Messidor, entre los árboles de la ladera. La cámara baja sobre los amarres. |
-| [32–60 s](https://franpiaggio.github.io/visualizador/demos/angostura/?v=1#t=32) | El velero sale hacia el sudeste. La cámara alcanza su estela, baja a menos de dos metros del agua y lo acompaña de costado. |
+| [0–9 s](https://franpiaggio.github.io/visualizador/demos/angostura/?v=2#t=0) | El mirador Bahía Mansa, las rocas y el bosque de la península de Quetrihué. |
+| [9–21 s](https://franpiaggio.github.io/visualizador/demos/angostura/?v=2#t=9) | La cámara gana altura. El muelle largo de Bahía Brava queda a la izquierda. El muelle Modesta Victoria entra por la derecha, sobre Bahía Mansa. La isla Fray Menéndez aparece detrás. |
+| [21–32 s](https://franpiaggio.github.io/visualizador/demos/angostura/?v=2#t=21) | El giro hacia el este deja entrever El Messidor, entre los árboles de la ladera. La cámara baja sobre los amarres. |
+| [32–60 s](https://franpiaggio.github.io/visualizador/demos/angostura/?v=2#t=32) | El velero sale hacia el sudeste. La cámara alcanza su estela, baja a menos de dos metros del agua y lo acompaña de costado. |
 
 ![Mapa con la trayectoria de la cámara en rojo y el rumbo del velero en amarillo](recorrido.webp)
 
@@ -31,6 +31,14 @@ El [trazado en GeoJSON](vuelo.geojson) guarda la posición cada medio segundo. L
 
 Los datos geográficos están empaquetados en los shaders. La portada y el mapa ilustran esta guía. La escena se genera sin fotos, modelos ni texturas externas. Para probarla localmente, ejecutá `python3 -m http.server 8000` en la raíz del repositorio y abrí [localhost:8000/angostura/](http://localhost:8000/angostura/).
 
+## El bosque
+
+Cerca del mirador cada rayo puede encontrar ramas aunque el tronco esté en la parcela de al lado. Para ahorrar cálculos, el shader limita la búsqueda según la pendiente del mirador y la altura máxima de las copas. Las coníferas tienen ramas radiales con puntas finas. En los árboles de hoja ancha se superponen grupos de hojas de distintos tamaños y quedan claros entre ellos.
+
+El bosque de la ladera se calcula al iniciar. Comparte las posiciones y las semillas de los árboles cercanos. Con la distancia se atenúan los detalles de menos de un píxel y el relieve de copas toma el lugar de las ramas individuales.
+
+Las referencias de [GLSL Studies](https://github.com/gokayfem/glsl-studies) fueron [Cloudline Forest](https://github.com/gokayfem/glsl-studies/blob/main/showcases/examples/example-cloudline-forest.glsl) para la transición de detalle, [Spruce Fan](https://github.com/gokayfem/glsl-studies/blob/main/terrain/lib/38_spruce_fan_impostors.glsl) para la distribución de ramas y brotes, y [Backlit Tree Stand](https://github.com/gokayfem/glsl-studies/blob/main/terrain/lib/32_backlit_tree_stand.glsl) para la luz que pasa entre las hojas. La escena mantiene los árboles en GLSL.
+
 ## De los mapas al shader
 
 - **Mirador.** El [sendero municipal](https://www.villalaangosturaturismo.gob.ar/senderos/istmo-quetrihue), su [trazado KML](https://www.villalaangosturaturismo.gob.ar/api/documents/file/Miradores%20de%20Quetrihu%C3%A9-3.kml) y la [guía de Parques Nacionales](https://www.argentina.gob.ar/parquesnacionales/regionpatagonia/parque-nacional-los-arrayanes/actividades) orientaron la elección del punto de partida. El [segundo mirador](https://www.openstreetmap.org/node/3351369484) fija el origen local en 40,788184° S, 71,6573168° O. El eje X apunta al este y Z al norte.
@@ -41,4 +49,4 @@ La luz, las especies de árboles, los techos, las embarcaciones y el aspecto de 
 
 Datos de costa, caminos y construcciones derivados de © [colaboradores de OpenStreetMap](https://www.openstreetmap.org/copyright), bajo [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Relieve procesado a partir de Mapzen Terrain Tiles. SRTM and GMTED2010 data courtesy of the U.S. Geological Survey. ETOPO1, NOAA National Geophysical Data Center. [Créditos de elevación](https://github.com/tilezen/joerd/blob/master/docs/attribution.md).
 
-Las técnicas adaptadas de shader-skills conservan su licencia MIT al final de los shaders.
+Los shaders conservan los créditos y las licencias MIT de las técnicas adaptadas de GLSL Studies y shader-skills.
