@@ -28,7 +28,7 @@ body>button{position:fixed;inset:0;margin:auto;width:54px;height:54px;border:0;b
 <script>
 'use strict';
 const inline = /* INLINE_GLSL */ null;
-const duration = 68;
+const duration = 80;
 const canvas = document.querySelector('canvas');
 const mobile = matchMedia('(pointer: coarse)').matches;
 const gl = canvas.getContext('webgl2', {
@@ -41,7 +41,7 @@ async function read(file) {
   if (!response.ok) throw Error(file + ' ' + response.status);
   return response.text();
 }
-const sources = inline || Promise.all([read('./valle.glsl?v=1'), read('./bandurrias.glsl?v=1')]);
+const sources = inline || Promise.all([read('./valle.glsl?v=1'), read('./bandurrias.glsl?v=3')]);
 
 function build(body, animated) {
   const program = gl.createProgram();
