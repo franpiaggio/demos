@@ -174,7 +174,7 @@ void arbol(vec3 ro,vec3 rd,float height,float radius,float key,float cone,
  float lower=evergreen?.147+.109*type.y:.309+.152*type.y;
  vec3 lean=vec3(type.y-.5,0.,type.z-.5)*radius*.256;
  vec3 fork=vec3(0.,lower*height,0.)+lean*.36;
- vec3 apex=vec3(0.,height*(evergreen?.964:.807),0.)+lean;
+ vec3 apex=vec3(0.,height*(evergreen?.996:.807),0.)+lean;
  arStick(o,rd,vec3(0.),fork,trunk,trunk*.74,limit,n);
  arStick(o,rd,fork,apex,trunk*.78,trunk*.087,limit,n);
  vec3 inv=vec3(1./radius,1./height,1./radius);
@@ -197,11 +197,11 @@ void arbol(vec3 ro,vec3 rd,float height,float radius,float key,float cone,
    // Taper the leader toward the top. Longer whorls skew into
    // the light while older limbs below have weathered unevenly.
    width=(.061+.923*range)*(.803+.34*r.x);
-   halfY=min(range,.039+.014*r.y+.012*range);
+   halfY=min(range,.046+.013*r.y+.011*range);
    y=u;
-   dx=width*(.086+.196*r.y);
-   if(i==17){y=.961;halfY=.039;dx=.0;width=.04;}
-   if(i==16){y=.919;halfY=.052;dx=.014;width=.102;}
+   dx=width*(.064+.126*r.y)*(1.-.76*st(.57,.94,u));
+   if(i==17){y=.956;halfY=.044;dx=.0;width=.054;}
+   if(i==16){y=.918;halfY=.052;dx=.004;width=.112;}
   }else{
    y=.185+.555*u+.146*(r.z-.5);
    width=.302+.173*r.x;
@@ -255,8 +255,11 @@ void arbol(vec3 ro,vec3 rd,float height,float radius,float key,float cone,
   }else{
     cover+=.11*(big-.5);
   }
-  if(lump<.276-.104*farLod&&i!=count-1&&d2>.26)continue;
-  cover=clamp(mix(cover,.813,farLod*.51),.34,1.);
+  // Keep the centre of each spray attached to its branch. Restrict
+  // the fine cutouts to its outer leaves, especially against the sky.
+  float core=evergreen?.717:.803;
+  cover=clamp(.835+(cover-.791)*(evergreen?.62:.36),core,.938);
+  cover=mix(cover,.813,farLod*.51);
   if(d2>=cover*cover)continue;
   float t=max(first,mid-sqrt((cover*cover-d2)*invA));
   if(t>=limit)continue;
@@ -1676,55 +1679,73 @@ void grove(vec3 ro,vec3 rd,inout float d,inout vec3 c){
    if(gap+min(.0,slope*limit)>.0 && ro.x+max(.0,rd.x*limit)<-875.)return;
    if(gap>.0 && ro.x+max(.0,rd.x*limit)<-875.)start=max(start,gap/max(.001,-slope));
  }
- float size=7.57;
+ if(start>=limit)return;
+ // A trunk can sit on a cell edge. Test each strip crossed by the ray
+ // expanded by the full reach of the branches, including its neighbours.
+ const float size=7.57;
+ const float reach=4.55;
  mat2 woods=mat2(.91138,-.41156,.41156,.91138);
- vec2 q=woods*ro.xz;
- vec2 iv=1./(woods*rd.xz+.00000001);
- vec2 cell=floor((q+start*(woods*rd.xz))/size),sg=sign(woods*rd.xz);
- vec2 nextEdge=((cell+.5+sg*.5)*size-q)*iv;
- vec2 delta=size*abs(iv);
- float last=start;
-
- for(int k=0;k<39;k++){
-   if(last>=min(d+5.,limit))break;
-   vec2 center=(cell+.5)*size;
-   float h=altitude(center*woods);
-   float eye=ro.y+rd.y*last;
-   if(h>.32 && eye<h+27.+min(34.,abs(rd.y)*12.) && eye>h-16.){
+ vec2 q=woods*ro.xz,v=woods*rd.xz;
+ bool swapXY=abs(v.y)>abs(v.x);
+ if(swapXY){q=q.yx;v=v.yx;}
+ float speed=length(v);
+ v.x+=v.x<.0?-.0000001:.0000001;
+ float invX=1./v.x;
+ float stride=sign(v.x);
+ float span=(size*.5+reach)*abs(invX);
+ float col=floor((q.x+v.x*start-stride*reach)/size);
+ for(int k=0;k<30;k++){
+   float begin=((col+.5)*size-q.x)*invX;
+   float stop=min(d,limit);
+   if(begin-span>stop)break;
+   vec2 other=q.y+v.y*vec2(max(start,begin-span),min(stop,begin+span));
+   float row=floor((min(other.x,other.y)-reach)/size);
+   float endRow=floor((max(other.x,other.y)+reach)/size);
+   for(int j=0;j<5;j++){
+     if(row+float(j)>endRow)break;
+     vec2 cell=vec2(col,row+float(j));
+     if(swapXY)cell=cell.yx;
+     vec2 center=(cell+.5)*size;
+     ivec2 uv=ivec2(terrainUV(center*woods)*vec2(textureSize(iChannel0,0)));
+     float h=decodeDepth(texelFetch(iChannel0,uv,0).rg)*2400.;
+     float eye=ro.y+rd.y*clamp(begin,start,stop);
+     float pad=abs(rd.y)*min(span,stop-start);
+     if(eye>h+35.+pad||eye<h-20.-pad)continue;
      for(int layer=0;layer<2;layer++){
-     vec3 seed=seeds(cell+77.431+float(layer)*67.271);
-     if(layer>0&&seed.z<.14)continue;
-     vec2 pos=(center+(seed.xy-.5)*7.43)*woods;
-     float gap=axisClear(pos);
-     float glade=st(1.8,8.4,gap);
-     float dist=length(pos-ro.xz);
-     float fade=1.-st(88.+38.*seed.y,168.+27.*seed.y,dist);
-     float conifer=step(.597,seed.z);
-     float high=(8.1+11.1*seed.x+3.3*conifer)*(.31+.69*glade)*(.49+.51*fade);
-     float rad=(3.05+1.3*seed.y)*(.441+.559*glade);
-     if(layer==1)high*=.814;
-     float base=altitude(pos)-3.3;
-     if(gap>1.44 && base> -2.97 && dist<197.){
-       float prev=d;
-       arbol(ro-vec3(pos.x,base,pos.y),rd,high,rad,seed.z,conifer,d,c);
-       if(d<prev){
-         c*=.86+.19*seed.x;
-         vec3 p=ro+d*rd;
-         c*=.64+.36*st(.0,.69,(p.y-base)/high);
-         
-         float distanceFade=st(54.,171.,d);
-         c*=mix(vec3(1.),vec3(.80,.84,.91),distanceFade);
-         c=mix(c,vec3(.087,.136,.148),.31*distanceFade);
-         float fleck=arMottle(p*vec3(2.41,3.36,2.41));
-         c+=vec3(.12,.087,.032)*distanceFade*st(.35,.78,fleck)*st(.1,.67,(p.y-base)/high);
-         c+=vec3(.189,.147,.058)*highView*st(54.,186.,d)*pow(sat(dot(rd,sunDir)),6.);
+       vec3 seed=seeds(cell+77.431+float(layer)*67.271);
+       if(layer>0&&seed.z<.14)continue;
+       vec2 pos=(center+(seed.xy-.5)*7.43)*woods;
+       float offset=abs(dot(pos-ro.xz,vec2(-rd.z,rd.x)));
+       if(offset>reach*speed)continue;
+       float gap=axisClear(pos);
+       float glade=st(1.8,8.4,gap);
+       float dist=length(pos-ro.xz);
+       float fade=1.-st(88.+38.*seed.y,168.+27.*seed.y,dist);
+       float conifer=step(.597,seed.z);
+       float high=(8.1+11.1*seed.x+3.3*conifer)*(.31+.69*glade)*(.49+.51*fade);
+       float rad=(3.05+1.3*seed.y)*(.441+.559*glade);
+       if(offset>(rad+.05)*speed)continue;
+       if(layer==1)high*=.814;
+       float base=altitude(pos)-3.3;
+       if(gap>1.44 && base> -2.97 && dist<197.){
+         float prev=d;
+         arbol(ro-vec3(pos.x,base,pos.y),rd,high,rad,seed.z,conifer,d,c);
+         if(d<prev){
+           c*=.86+.19*seed.x;
+           vec3 p=ro+d*rd;
+           c*=.64+.36*st(.0,.69,(p.y-base)/high);
+
+           float distanceFade=st(54.,171.,d);
+           c*=mix(vec3(1.),vec3(.80,.84,.91),distanceFade);
+           c=mix(c,vec3(.087,.136,.148),.31*distanceFade);
+           float fleck=arMottle(p*vec3(2.41,3.36,2.41));
+           c+=vec3(.12,.087,.032)*distanceFade*st(.35,.78,fleck)*st(.1,.67,(p.y-base)/high);
+           c+=vec3(.189,.147,.058)*highView*st(54.,186.,d)*pow(sat(dot(rd,sunDir)),6.);
+         }
        }
      }
    }
-   }
-   last=min(nextEdge.x,nextEdge.y);
-   if(nextEdge.x<nextEdge.y){cell.x+=sg.x;nextEdge.x+=delta.x;}
-   else{cell.y+=sg.y;nextEdge.y+=delta.y;}
+   col+=stride;
  }
 }
 vec3 scene(vec3 ro,vec3 rd,float time,inout float d){
