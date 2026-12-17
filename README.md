@@ -14,6 +14,7 @@ Cada carpeta contiene una demo, su punto de entrada en `index.html` y una guía 
 
 | Demo | Exploración | Código |
 | --- | --- | --- |
+| [Travesía](https://franpiaggio.github.io/visualizador/demos/travesia/) | Un velero cruza el Lácar al atardecer. La cámara lo acompaña desde el agua hasta que aparece la bahía. | [`travesia/`](travesia/) |
 | [Lácar](https://franpiaggio.github.io/visualizador/demos/lacar/?v=4) | Un vuelo al atardecer sobre los techos, la costanera y el muelle de San Martín de los Andes. | [`lacar/`](lacar/) |
 | [Surco](https://franpiaggio.github.io/visualizador/demos/surco/) | El cañón por el que vuela la cámara resulta ser el surco de un vinilo. | [`surco/`](surco/) |
 | [Dune](https://franpiaggio.github.io/visualizador/demos/dune/) | ¿Qué hace que una nave parezca enorme en medio del espacio vacío? | [`dune/`](dune/) |
@@ -50,6 +51,7 @@ Abrí [la galería local](http://localhost:8000/) o entrá directo en [Dune](htt
 
 ## Para leer el código
 
+- [Travesía](travesia/) sigue un velero durante 28 segundos. El viento curva la tela y la proa abre una estela que corta el reflejo del sol.
 - [Lácar](lacar/) combina el relieve de San Martín de los Andes con trazado de rayos en GLSL. Al arrastrar podés rodear la hostería o mirar la cubierta del velero.
 - [Surco](surco/) calcula el paisaje, el vinilo, la púa y la cámara en un solo fragment shader. El [making of](https://franpiaggio.github.io/visualizador/demos/surco/?making-of) permite ver el relieve y las piezas por separado.
 - [Dune](dune/) genera la geometría de la flota y anima la cámara con JavaScript. Los shaders calculan los materiales y la luz.
