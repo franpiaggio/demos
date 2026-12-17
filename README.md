@@ -14,6 +14,7 @@ Cada carpeta contiene una demo, su punto de entrada en `index.html` y una guía 
 
 | Demo | Exploración | Código |
 | --- | --- | --- |
+| [Villa La Angostura](https://franpiaggio.github.io/visualizador/demos/angostura/) | Vuelo desde el mirador de Quetrihué sobre las dos bahías hasta un velero en el Nahuel Huapi. | [`angostura/`](angostura/) |
 | [Bandurrias](https://franpiaggio.github.io/visualizador/demos/bandurrias/) | Vuelo al atardecer desde el mirador hasta un velero en el Lácar. | [`bandurrias/`](bandurrias/) |
 | [La otra orilla](https://franpiaggio.github.io/visualizador/demos/la-otra-orilla/) | Una estrella cae en el Lácar y el agua empieza a reflejar otro cielo. | [`la-otra-orilla/`](la-otra-orilla/) |
 | [Travesía](https://franpiaggio.github.io/visualizador/demos/travesia/) | Un velero cruza el Lácar al atardecer. La cámara lo acompaña desde el agua hasta que aparece la bahía. | [`travesia/`](travesia/) |
