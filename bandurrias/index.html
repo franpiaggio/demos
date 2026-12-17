@@ -28,7 +28,7 @@ body>button{position:fixed;inset:0;margin:auto;width:54px;height:54px;border:0;b
 <script>
 'use strict';
 const inline = /* INLINE_GLSL */ null;
-const duration = 80;
+const duration = 60;
 const canvas = document.querySelector('canvas');
 const mobile = matchMedia('(pointer: coarse)').matches;
 const gl = canvas.getContext('webgl2', {
@@ -41,7 +41,7 @@ async function read(file) {
   if (!response.ok) throw Error(file + ' ' + response.status);
   return response.text();
 }
-const sources = inline || Promise.all([read('./valle.glsl?v=1'), read('./bandurrias.glsl?v=4')]);
+const sources = inline || Promise.all([read('./valle.glsl?v=1'), read('./bandurrias.glsl?v=5')]);
 
 function build(body, animated) {
   const program = gl.createProgram();
@@ -143,9 +143,10 @@ function bind(program, animated = false) {
 
 let generation = 0, draw, ticket, drag, previous;
 const budget = mobile ? 950000 : 1900000;
-let seconds = 0, playing = true, movingPixels = mobile ? 420000 : 745000;
-let looped = false;
-let measured = 0, frames = 0;
+const floorPixels = mobile ? 144000 : 206000;
+let seconds = 0, playing = true, movingPixels = mobile ? 375000 : 690000;
+let looped = false, visible = false;
+let measured = 0, frames = 0, headroom = 0, longest = 0;
 let maxWidth, maxHeight;
 
 function allocate() {
@@ -183,11 +184,13 @@ async function bake(program, id) {
   gl.disable(gl.DITHER);
   gl.viewport(0, 0, w, h);
   gl.enable(gl.SCISSOR_TEST);
-  let rows = mobile ? 40 : 64;
+  let rows = mobile ? 80 : 128;
   for (let y = 0; y < h;) {
     if (generation !== id) return;
-    const n = Math.min(h - y, rows);
-    gl.scissor(0, y, w, n);
+    // Only the lower left quadrant contains terrain. The upper half is sky.
+    const terrain = y < h/2;
+    const n = Math.min((terrain ? h/2 : h) - y, rows);
+    gl.scissor(0, y, terrain ? w/2 : w, n);
     paint(w, h, 0);
     y += n;
     const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
@@ -200,7 +203,7 @@ async function bake(program, id) {
     } while (sync && gl.clientWaitSync(sync, 0, 0) === gl.TIMEOUT_EXPIRED);
     if (sync) gl.deleteSync(sync);
     if (waits > 2) rows = Math.max(8, rows >> 1);
-    if (waits === 1) rows = Math.min(mobile ? 112 : 192, rows + 16);
+    if (waits === 1) rows = Math.min(mobile ? 256 : 512, rows * 2);
   }
   gl.disable(gl.SCISSOR_TEST);
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -214,17 +217,32 @@ function request() {
 }
 function refresh() {
   previous = undefined;
-  measured = frames = 0;
+  measured = frames = headroom = longest = 0;
   request();
 }
-function adapt(dt) {
-  measured += dt;
+// Distinct up/down thresholds avoid repeatedly reallocating the drawing
+// buffer when the frame rate straddles the device's refresh divisor.
+function adapt(dt,w,h) {
+  const sample = Math.min(.08,dt);
+  measured += sample;
+  longest = Math.max(sample,longest);
   frames++;
-  if (measured < .72) return;
-  const average = measured / frames;
-  if (average > .037) movingPixels = Math.max(mobile ? 125000 : 185000, movingPixels * .72);
-  else if (average < .022) movingPixels = Math.min(budget, movingPixels * 1.18);
-  measured = frames = 0;
+  if (frames < 4 || measured < .29) return;
+  // Ignore one outlier, such as a tap or a change of drawing buffer.
+  const average = (measured-longest) / (frames-1);
+  if (average > .0345) {
+    const ratio = Math.max(.57, Math.min(.82, .029/average));
+    movingPixels = Math.max(floorPixels,movingPixels*ratio);
+    headroom = 0;
+  } else if (average < .0215) {
+    headroom += measured;
+    if (headroom >= 1.45) {
+      const limit = Math.min(budget,w*h*devicePixelRatio*devicePixelRatio);
+      if (movingPixels < limit) movingPixels = Math.min(limit,movingPixels*1.14);
+      headroom = 0;
+    }
+  } else headroom = 0;
+  measured = frames = longest = 0;
 }
 // A low-pass response follows the finger. On release a critically damped
 // spring returns to the rail, with a small fraction of the last velocity.
@@ -258,12 +276,14 @@ function frame(now) {
   ticket = undefined;
   if (!draw || document.hidden) return;
   const dt = previous === undefined ? 0 : Math.min(.1, Math.max(0, (now - previous) / 1000));
-  if (drops.length && dt>0) drops = drops.filter(d => (d[2]+=dt)<3.6);
+  if (drops.length && dt>0) {
+    for (const d of drops) d[2]+=dt;
+    while (drops.length && drops[0][2]>=3.6) drops.shift();
+  }
   if (playing && dt > 0) {
     const old = seconds;
     seconds = (seconds + dt) % (duration);
     if(seconds<old) {drops.length=0; looped=true;}
-    adapt(dt);
   }
   previous = now;
   const lookStep = Math.min(dt || 1/60, .06);
@@ -271,8 +291,9 @@ function frame(now) {
   const tilting = moveAxis(pitch, lookStep);
   const moving = playing || turning || tilting;
   const still = !moving && !drag?.moved && !drops.length;
-  const pixels = still ? 4000000 : movingPixels;
   const w = Math.max(1, canvas.clientWidth), h = Math.max(1, canvas.clientHeight);
+  if (!still && dt>0) adapt(dt,w,h);
+  const pixels = still ? Math.min(mobile ? 1240000 : 2600000, movingPixels*2.6) : movingPixels;
   const scale = Math.min(maxWidth/w, maxHeight/h, Math.sqrt(pixels/(w*h)),
                          still ? Math.max(2, devicePixelRatio) : devicePixelRatio);
   const width = Math.max(1, Math.floor(w * scale)), height = Math.max(1, Math.floor(h * scale));
@@ -280,9 +301,13 @@ function frame(now) {
   if (canvas.height !== height) canvas.height = height;
   gl.viewport(0, 0, width, height);
   draw(width, height, seconds);
-  canvas.style.opacity = (looped && seconds<1) ? String(seconds * seconds * (3-2*seconds)) : '1';
+  const opacity = (looped && seconds<1) ? String(seconds * seconds * (3-2*seconds)) : '1';
+  if (canvas.style.opacity !== opacity) canvas.style.opacity = opacity;
   if(seconds>=1)looped=false;
-  canvas.classList.add('ready');
+  if (!visible) {
+    visible = true;
+    canvas.classList.add('ready');
+  }
   if (moving || drops.length) request();
 }
 function setPlaying(value) {
@@ -373,6 +398,7 @@ canvas.addEventListener('webglcontextlost', e => {
   cancelAnimationFrame(ticket);
   ticket = draw = undefined;
   resetView();
+  visible = false;
   canvas.classList.remove('ready');
 });
 async function start() {
@@ -384,15 +410,19 @@ async function start() {
     [maxWidth,maxHeight] = gl.getParameter(gl.MAX_VIEWPORT_DIMS);
     const parallel = gl.getExtension('KHR_parallel_shader_compile');
     const terrain = build(valley,false), water = build(lake,true);
-    if (parallel) {
-      while (!gl.getProgramParameter(terrain, parallel.COMPLETION_STATUS_KHR) ||
-             !gl.getProgramParameter(water, parallel.COMPLETION_STATUS_KHR)) {
-        await nextPaint();
-        if (generation !== id) return;
-      }
+    const compiling = program => parallel && !gl.getProgramParameter(program, parallel.COMPLETION_STATUS_KHR);
+    while (compiling(terrain)) {
+      await nextPaint();
+      if (generation !== id) return;
     }
+    // Start baking as soon as the first pass links. Let the longer main
+    // program continue compiling in parallel with the atlas work.
     await bake(terrain,id);
     if (generation !== id) return;
+    while (compiling(water)) {
+      await nextPaint();
+      if (generation !== id) return;
+    }
     draw = bind(water, true);
     gl.uniform1i(gl.getUniformLocation(water, 'iChannel0'),0);
     refresh();

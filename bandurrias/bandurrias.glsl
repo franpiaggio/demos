@@ -34,8 +34,8 @@ float lineD(vec2 p,vec2 a,vec2 b){
 }
 // Axes in metres, y up. Last light from the mountains across the lake.
 const vec3 sunDir=vec3(-.97645,.1673,.1363);
-float pixelAngle, t, otono, invierno, primavera;
-float elapsedClock(){return mod(iTime,80.);}
+float pixelAngle, t, highView;
+
 
 // Touch pick: 2 RGBA8 pixels encode world x/z at 1/8 m and footprint.
 // No additional scene mesh or CPU camera projection is required.
@@ -250,8 +250,7 @@ void arbol(vec3 ro,vec3 rd,float height,float radius,float key,float cone,
     tint=mix(vec3(.342,.369,.109),vec3(.538,.501,.184),type.z);
     if(type.x>.68)tint=mix(vec3(.526,.175,.054),vec3(.724,.469,.13),type.z);
   }
-  tint=mix(tint,mix(vec3(.823,.109,.024),vec3(.983,.559,.053),type.y),otono*(evergreen?.18:.957));
-  tint=mix(tint,vec3(.466,.579,.141),primavera*(evergreen?.31:.66));
+  tint=mix(tint,vec3(.466,.579,.141),highView*(evergreen?.31:.66));
   // Approximate the secondary light ray through the enclosing crown.
   vec3 l=vec3(p.x/radius,(y-lower)/span,p.z/radius);
   float radiusSun=evergreen?(1.-l.y)*.85+.06:.91;
@@ -264,9 +263,7 @@ void arbol(vec3 ro,vec3 rd,float height,float radius,float key,float cone,
   vec3 ambient=vec3(.036,.079,.091)*(.59+.96*sky)*(.49+.86*leafPatch);
   vec3 beam=tint*vec3(1.,.87,.71)*(direct*(.18+1.58*leaves)+.33*spot+scatter);
   color=(ambient+beam*sun*lit)*(.51+.49*exposure);
-  float iced=invierno*st(.11,.79,.43+.29*n.y+.65*(leafPatch-.44)+.43*(density-.51));
-  color=mix(color,vec3(.814,.843,.873)*(.47+.37*direct+.38*leafPatch),iced);
-  color+=tint*(.092+.154*otono)*exposure*(.25+leafPatch)*(1.-invierno);
+  color+=tint*.092*exposure*(.25+leafPatch);
  }
  hit=center+limit;
 }
@@ -780,346 +777,90 @@ vec4 fetchLand(vec2 p){return textureLod(iChannel0,terrainUV(p),.0);}
 float altitude(vec2 p){
  float h=decodeDepth(fetchLand(p).rg)*2400.;
  // Along the near side of the bay, submerge stray survey samples.
- if(h>.0 && h<14. && p.x< -305. && p.x> -1450. && p.y<199. && t>36.){
-   float tide=st(36.,39.,t)*(1.-st(55.,158.,p.y))*st(-1450.,-1140.,p.x)*(1.-st(-480.,-305.,p.x));
+ if(h>.0 && h<14. && p.x< -305. && p.x> -1450. && p.y<199.){
+   float tide=(1.-st(55.,158.,p.y))*st(-1450.,-1140.,p.x)*(1.-st(-480.,-305.,p.x));
    h=max(.0,h-(1.-st(6.,14.,h))*(3.71+3.43*N(p*.037))*tide);
  }
  return h;
 }
 const float townY=2.3;
 const float tileSize=24.;
-// Chalet lots. Rays stay in metres, including the overhanging eaves.
-// The same slab test handles beams, chimney caps and sheared metal roof panels.
+// Distant houses. Intersect the footprint once and clip the entry
+// against both roof planes. Each roof still has a real ridge and pitch.
 float caSeed(float q){
  q=fract(.1031*q);q*=q+33.33;q*=q+q;return fract(q);
 }
-void caBox(vec3 p,vec3 inv,vec3 b,float id,inout float t,inout vec4 hit){
- vec3 m=-p*inv,r=abs(inv)*b,lo=m-r,hi=m+r;
- float a=max(max(lo.x,lo.z),lo.y);
- if(a>0.&&a<t&&a<=min(min(hi.x,hi.z),hi.y)){
-  t=a;hit=vec4(-sign(inv)*step(vec3(a),lo),id);
- }
-}
-// Local Y is sheared along X so a pitched roof has a true thickness.
-void caShell(vec3 o,vec3 d,vec3 iv,vec2 b,float tipY,float slope,float depth,float trim,float id,inout float t,inout vec4 hit){
- float aTip=tipY-depth;
- vec3 span=vec3(b.x-trim,aTip*.5,b.y-trim);
- vec4 h=vec4(0.);
- float saveT=t;
- caBox(o-vec3(0.,span.y,0.),iv,span,id,t,h);
- if(t<saveT){
-  vec3 f=o+t*d;
-  if(f.y+slope*abs(f.x)<=aTip+.02)hit=h;
-  else t=saveT;
- }
- for(int j=0;j<2;j++){
-  float side=j==0?1.:-1.;
-  vec3 a=vec3(o.x-.5*side*b.x,o.y+slope*side*o.x-tipY+.5*depth,o.z);
-  vec3 v=vec3(iv.x,1./(d.y+slope*side*d.x+1.e-8),iv.z);
-  saveT=t;
-  caBox(a,v,vec3(.5*b.x,.5*depth,b.y),id+1.,t,h);
-  if(t<saveT){h.x+=h.y*side*slope;hit=h;}
- }
-}
-// Staggered fieldstone, cedar boards and folded metal from local coordinates.
-vec3 caStone(vec2 q,float id,float px){
- vec2 p=q*vec2(1.65,3.45);
- p.x+=caSeed(floor(p.y)+id);
- float n=hsh(floor(p)+id);
- float r=N(14.*q);
- vec2 edge=abs(fract(p)-.5);
- float seam=max(edge.x,edge.y)+.06*(r-.5);
- vec3 rock=mix(vec3(.27,.275,.295),vec3(.642,.57,.467),n);
- return rock*(.72+.38*r)*(1.-.41*st(.42,.491,seam)*(1.-st(.025,.187,px)));
-}
-vec3 caBoard(vec2 q,float id,vec3 base,float px){
- float y=q.y*5.6;
- float f=fract(y);
- float p=caSeed(floor(y)+id);
- float g=N(q*vec2(1.79,66.)+p*3.);
- return base*(.76+.251*p+.226*g)*mix(.96,.607+.445*st(.0,.18,f),1.-st(.032,.16,px));
-}
-// Sub-window parallax. Sightlines reach a recessed room with a curtain,
-// an emissive lamp or the dim reflection of the evening sky.
-vec3 caWindow(vec2 xy,vec2 halfSize,vec2 slant,float key,float px,vec3 n,vec3 rd){
- vec2 q=xy/halfSize;
- vec2 back=q+.52*slant;
- float frost=.90+.1*st(-.84,.17,q.y);
- float curtain=st(.52,.97,abs(q.x+.093*slant.x)+.138*key);
- float blind=.57+.43*st(-.75,.83,sin(42.*q.x+4.*slant.x));
- float lamp=bell(length((back-vec2((key-.55)*1.45,.26))*vec2(1.76,1.4)));
- float source=.74+.45*key;
- float openRoom=1.-st(.92,1.49,max(abs(back.x),abs(back.y)));
- vec3 warm=mix(vec3(1.,.469,.132),vec3(1.18,.907,.568),key)*source;
- vec3 shine=warm*(.58+.37*openRoom+.17*q.y)+lamp*vec3(.72,.61,.35);
- shine*=mix(1.,.47+.34*blind,curtain);
- float bright=st(.33,.49,key);
- vec3 glint=mix(vec3(.054,.094,.136),vec3(.42,.595,.728),st(-.15,.42,reflect(rd,n).y));
- vec3 c=mix(glint,shine*frost,bright);
- c+=vec3(.962,.535,.257)*(.07+pow(max(0.,dot(reflect(rd,n),sunDir)),46.))*(.24+.61*key);
- float posts=halfSize.x>1.08?abs(abs(xy.x)-halfSize.x/3.):abs(xy.x);
- float bar=min(posts,abs(xy.y-.43*halfSize.y));
- float mull=1.-st(.015,.051+px*.33,bar);
- c*=1.-.79*mull*(1.-st(.064,.385,px));
- return c;
-}
-void chalet(vec3 ro,vec3 rd,vec2 sz,float wall,float key,float kind,inout float t,inout vec3 rgb){
- vec3 iv=1./(rd+mix(vec3(-1.e-8),vec3(1.e-8),greaterThanEqual(rd,vec3(0.))));
- float H=wall+7.8;
- vec3 slab=-(ro-vec3(0.,.5*H,0.))*iv,reach=vec3(sz.x,.5*H,sz.y)*abs(iv);
- vec3 a=slab-reach,b=slab+reach;
- float beginT=max(max(a.x,a.z),max(0.,a.y));
- if(beginT>=min(min(b.x,b.z),min(t,b.y)))return;
+void chalet(vec3 o,vec3 d,vec2 sz,float wall,float key,float kind,inout float hit,inout vec3 rgb){
+ vec2 iv=1./(d.xz+vec2(1.e-8));
+ vec2 mid=-o.xz*iv,extent=abs(iv)*sz;
+ vec2 lo=mid-extent,hi=mid+extent;
+ float a=max(.0,max(lo.x,lo.y)),b=min(hit,min(hi.x,hi.y));
+ if(a>=b)return;
  float id=key*177.3+5.351;
- bool lodge=kind>.5;
- bool portico=lodge||caSeed(id+8.)>.66;
- bool detail=beginT*pixelAngle<.345;
- float dx=portico?.776:0.;
- vec3 o=ro-vec3(dx,0.,0.);
- vec2 pad=sz-vec2(dx,.0);
- float roofH=min(6.08,(lodge?.81:mix(.437,.876,caSeed(id+3.)))*pad.x);
- float peak=wall+roofH,slope=roofH/pad.x;
- float eave=portico?.782:.563;
- float levels=max(1.,floor(wall/3.+.29));
- float dy=wall/levels;
- vec4 hit=vec4(0.);
- caShell(o,rd,iv,pad,peak,slope,.244,eave,1.,t,hit);
- // Transverse west gable, and an optional second steep dormer.
- float shift=lodge?.336*sz.y:(caSeed(id+14.)-.5)*.71*sz.y;
- vec2 wing=vec2(min(lodge?2.76:2.11,.346*sz.y),.384*pad.x);
- vec3 wc=vec3(-.58*pad.x,wall-.07,shift);
- float wingY=wall+.646*roofH;
- float wingS=min(.725,(.625*roofH-.172)/wing.x);
- bool dormer=caSeed(id+7.)<.677||lodge;
- if(dormer){
-  vec4 h=vec4(0.);
-  caShell((o-wc).zyx,rd.zyx,iv.zyx,wing,wingY-wc.y,wingS,.174,.287,3.,t,h);
-  if(h.w>0.)hit=h.zyxw;
-  if(lodge){
-   vec3 wc2=vec3(wc.x,wc.y,-.411*sz.y);
-   h=vec4(0.);
-   caShell((o-wc2).zyx,rd.zyx,iv.zyx,wing,wingY-wc.y,wingS,.174,.287,3.,t,h);
-   if(h.w>0.)hit=h.zyxw;
-  }
+ float slope=kind>.5?.81:mix(.437,.876,caSeed(id+3.));
+ float peak=wall+min(6.08,slope*sz.x);
+ slope=(peak-wall)/sz.x;
+ vec2 sides=vec2(slope,-slope);
+ vec2 speed=d.y+d.x*sides;
+ vec2 gap=peak-o.y-o.x*sides;
+ vec2 plane=gap/(speed+vec2(1.e-8));
+ float entry=max(a,max(speed.x<.0?plane.x:.0,speed.y<.0?plane.y:.0));
+ if(entry>=b)return;
+ vec3 p=o+entry*d;
+ if(p.y<.0 || p.y+abs(p.x)*slope>peak+.006)return;
+ hit=entry;
+ float wood=caSeed(id+1.31);
+ if(entry>a){
+   vec3 n=normalize(vec3(sign(p.x)*slope,1.,.0));
+   float k=caSeed(id+2.56);
+   vec3 metal=mix(vec3(.193,.217,.256),vec3(.514,.581,.631),caSeed(id+11.));
+   if(k<.16)metal=mix(vec3(.369,.079,.045),vec3(.611,.162,.079),wood);
+   else if(k<.27)metal=mix(vec3(.082,.153,.148),vec3(.231,.324,.308),wood);
+   if(kind>.5)metal=vec3(.182,.248,.322);
+   rgb=metal*(vec3(.268,.338,.464)+vec3(1.14,.779,.43)*sat(dot(n,sunDir)))+vec3(.11,.103,.102);
+   rgb*=.91+.14*caSeed(floor(p.z*1.83)+id);
+   return;
  }
- vec3 flue=vec3(.247*pad.x,peak-.926,(caSeed(id+13.)-.5)*1.28*sz.y);
- bool chimney=lodge||caSeed(id+6.)<.81;
- if(chimney){
-  caBox(o-flue,iv,vec3(.434,2.04,.594),5.,t,hit);
-  caBox(o-flue-vec3(0.,2.04,0.),iv,vec3(.559,.118,.688),6.,t,hit);
-  if(detail){
-   caBox(o-flue-vec3(0.,2.352,0.),iv,vec3(.227,.217,.317),7.,t,hit);
-   caBox(o-flue-vec3(0.,2.612,0.),iv,vec3(.36,.065,.469),6.,t,hit);
-  }
- }
- float front=-pad.x+eave;
- float outer=-sz.x+.186-dx;
- float extent=sz.y-eave-.485;
-
- if(portico){
-   float center=.5*(front+outer);
-   float radius=.5*(front-outer)+.126;
-   // Stone plinth, exposed cantilevers and timber galleries.
-   caBox(o-vec3(center,.184,0.),iv,vec3(radius,.184,extent+.195),8.,t,hit);
-   for(int i=1;i<=2;i++){
-    float h=float(i)*dy;
-    if(float(i)>=levels)break;
-    caBox(o-vec3(center,h-.102,0.),iv,vec3(radius,.143,extent+.143),9.,t,hit);
-    caBox(o-vec3(outer,h+1.03,0.),iv,vec3(.096,.073,extent),10.,t,hit);
-    for(int j=0;j<2;j++){
-     float s=j==0?1.:-1.;
-     caBox(o-vec3(center,h+1.03,s*extent),iv,vec3(radius,.073,.108),10.,t,hit);
-     if(detail){
-       float r=(s*extent-o.z)*iv.z;
-       vec3 l=o+r*rd;
-       if(r>0.&&r<t&&l.y>=h&&l.y<h+1.03&&abs(l.x-center)<radius){
-          float baluster=center+floor((l.x-center)*4.+.5)*.25;
-          caBox(o-vec3(baluster,h+.511,s*extent),iv,vec3(.036,.515,.038),10.,t,hit);
-       }
-     }
-    }
-    if(detail){
-     float d=(outer-o.x)*iv.x;
-     vec3 local=o+d*rd;
-     if(d>0.&&d<t&&local.y>=h&&local.y<h+1.03&&abs(local.z)<extent){
-       float stepZ=extent/ceil(extent*3.92);
-       float loc=floor(local.z/stepZ+.5)*stepZ;
-       caBox(o-vec3(outer,h+.482,loc),iv,vec3(.039,.51,.035),10.,t,hit);
-     }
-    }
-   }
-   for(int j=-2;j<=2;j++){
-     float z=float(j)*extent*.5;
-     float h=wall-.24;
-     caBox(o-vec3(outer,.5*h,z),iv,vec3(.132,.5*h,.132),11.,t,hit);
-     caBox(o-vec3(center,h-.03,z),iv,vec3(radius,.154,.154),10.,t,hit);
-     if(detail){
-      caBox(o-vec3(outer,.535,z),iv,vec3(.181,.533,.246),8.,t,hit);
-      if(levels>1.)caBox(o-vec3(center,dy-.289,z),iv,vec3(radius,.127,.107),10.,t,hit);
-      // Timber knee braces below each outer eave.
-      if(lodge||beginT<84.){
-       for(int m=0;m<2;m++){
-         float k=m==0?-1.:1.;
-         if(k*float(j)>1.5)continue;
-         vec3 offset=o-vec3(outer,h-.498,z+k*.424);
-         offset.y-=k*offset.z;
-         float t0=t;
-         caBox(offset,vec3(iv.x,1./(rd.y-k*rd.z+1.e-8),iv.z),vec3(.092,.118,.41),10.,t,hit);
-         if(t<t0)hit.z-=k*hit.y;
-       }
-      }
-     }
-   }
-   // Sloping porch roof anchored to the main house, with a full fascia.
-   float k=.36;
-   vec3 aRoof=o-vec3(center,wall+.256,0.);
-   aRoof.y-=aRoof.x*k;
-   float old=t;
-   caBox(aRoof,vec3(iv.x,1./(rd.y-rd.x*k+1.e-8),iv.z),vec3(radius,.189,extent+.272),12.,t,hit);
-   if(t<old)hit.x-=hit.y*k;
- }
- if(hit.w<.5)return;
- vec3 p=o+t*rd;
- vec3 n=normalize(hit.xyz);
- float px=max(.002,t*pixelAngle);
- float up=max(0.,n.y);
- float left=max(0.,dot(n,sunDir));
- vec3 ambient=vec3(.302,.394,.536)*(.48+.49*up+.052*n.z);
- vec3 sun=vec3(1.,.682,.374)*left*1.22;
- vec3 light=ambient+sun;
- float varnish=caSeed(id+1.31);
- vec3 wood=mix(vec3(.304,.159,.076),vec3(.6,.336,.172),varnish);
- vec3 plaster=mix(vec3(.603,.518,.426),vec3(.951,.874,.745),varnish);
- float roofKey=caSeed(id+2.56);
- vec3 pigment=mix(vec3(.193,.217,.256),vec3(.514,.581,.631),caSeed(id+11.));
- if(roofKey<.16)pigment=mix(vec3(.369,.079,.045),vec3(.611,.162,.079),varnish);
- else if(roofKey<.27)pigment=mix(vec3(.082,.153,.148),vec3(.231,.324,.308),varnish);
- if(lodge)pigment=vec3(.182,.248,.322);
- if(lodge&&p.z<0.)wc.z=-.411*sz.y;
- vec3 c;
- if(hit.w==2.||hit.w==4.||hit.w==12.){
-   bool crossRoof=hit.w==4.;
-   vec3 q=crossRoof?(p-wc).zyx:p;
-   vec2 ext=crossRoof?wing:pad;
-   float d=abs(q.x);
-   float rim=min(ext.x-d,ext.y-abs(q.z));
-   float k=q.z*1.83;
-   float seam=abs(fract(k)-.5);
-   float strip=caSeed(id+floor(k));
-   float mottled=N(q.xz*5.1);
-   float ridgeLine=1.-st(.047,.113+px,d);
-   float detailSeam=1.-st(.033,.219,px);
-   float v=.877+.119*strip+.106*mottled;
-   v*=1.-.51*(1.-st(.019,.052+px,seam))*detailSeam;
-   v+=.121*ridgeLine;
-   float shadows=1.;
-   if(hit.w==2.){
-     vec2 qf=p.xz-flue.xz;
-     vec2 l=sunDir.xz;
-     float along=dot(-qf,l)/dot(l,l);
-     vec2 closest=abs(qf+l*max(0.,along));
-     float shadow=max(closest.x/.44,closest.y/.58);
-     if(chimney)shadows*=mix(.14,1.,st(.86,1.42,shadow));
-     if(dormer&&p.x>-.57*pad.x){
-       float nearWing=abs(q.z-wc.z+sunDir.z*max(0.,q.x+.704*pad.x));
-       shadows*=mix(.36,1.,st(.23,wing.x,nearWing+max(0.,q.y-wingY)*1.8));
-     }
-   }
-   float glint=max(0.,dot(reflect(rd,n),sunDir));
-   c=pigment*(ambient+sun*shadows)*v;
-   c+=vec3(.071,.083,.099)*up;
-   c+=vec3(1.,.76,.54)*(.068+.46*pow(glint,23.))*up*shadows*(.62+.42*strip);
-   if(up<.01)c=wood*light*.84;
-   else if(rim<.113)c+=vec3(.102,.084,.076);
-   if(hit.w==12.)c*=.817;
-   c*=1.-.098*(1.-st(.0,.69,rim))*up;
-   if(hit.w==2.&&detail){
-     vec2 vFlue=max(abs(p.xz-flue.xz)-vec2(.44,.60),0.);
-     if(chimney)c*=.64+.36*st(.0,.71,length(vFlue));
-     if(dormer&&p.x<-.41*pad.x){
-       float dWing=max(.0,abs(p.z-wc.z)-wing.x);
-       c*=.67+.33*st(.0,.72,length(vec2(dWing,max(.0,p.y-wingY+.344))));
-     }
-   }
- }else if(hit.w>4.5){
-   vec2 j=vec2(abs(n.x)>.5?p.z:p.x,p.y);
-   if(hit.w==5.||hit.w==8.)c=caStone(j,id,px);
-   else if(hit.w==6.||hit.w==7.)c=vec3(.128,.132,.136);
-   else c=caBoard(hit.w==11.?j.yx:j,id,wood,px);
-   c*=light;
-   if(hit.w==9.||hit.w==10.)c*=.821;
-   if(hit.w>=8.){
-     c*=.558+.442*st(.0,1.8,p.y);
-     c+=vec3(.096,.041,.015)*max(0.,n.x);
-   }
- }else{
-   bool gable=hit.w==3.;
-   vec3 q=gable?(p-wc).zyx:p;
-   vec2 ext=gable?wing:pad;
-   vec3 axis=gable?n.zyx:n;
-   vec3 rayDir=gable?rd.zyx:rd;
-   float yTop=(gable?wingY:peak)-(gable?wingS:slope)*abs(q.x);
-   bool endWall=abs(axis.z)>.5;
-   float halfW=endWall?ext.x:ext.y;
-   float u=endWall?q.x:q.z;
-   float row=floor(p.y/dy),attic=step(wall,p.y);
-   float center=(row+.528)*dy;
-   float cols=max(1.,floor((halfW-.4)*.647));
-   if(gable||attic>.5)cols=1.;
-   float bay=2.*(halfW-.41)/cols;
-   float cell=floor(u/bay+cols*.5);
-   float x=(fract(u/bay+cols*.5)-.5)*bay;
-   float y=p.y-mix(center,wall+.322*(gable?.646:1.)*roofH,attic);
-   bool timber=portico||caSeed(id+41.)<.511||p.y>=wall-.125;
-   c=timber?caBoard(vec2(u,p.y),id,wood,px):plaster;
-   if(p.y<1.04||(portico&&row<.5))c=caStone(vec2(u,p.y),id,px);
-   if(halfW-abs(u)<.811||abs(fract(p.y/dy)-.5)>.458||abs(x)>.5*bay-.123)c=wood*.614;
-   float soffit=st(.19,1.49,yTop-p.y);
-   if(dormer&&n.x<-.9&&!gable){
-     float gap=abs(p.z-wc.z)-wing.x;
-     soffit*=.49+.51*st(-.1,.86,max(gap,.57*(wall-p.y)));
-   }
-   float shade=.224+.776*soffit;
-   if(portico&&n.x<-.9){
-      float zHits=p.z+max(0.,p.x-outer)*.607;
-      float dz=abs(fract(zHits*2./extent+.5)-.5)*extent*.5;
-      shade*=.772*mix(.251,1.,st(.09,.26,dz));
-      shade*=.379+.621*st(.05,.36,1.-fract(p.y/dy));
-   }
-   c*=(.46+.54*soffit)*(ambient+sun*shade);
-   float randomWindow=caSeed(id+cell*1.45+row*73.3+axis.x*55.+axis.z*7.+(gable?wc.z:0.));
-   bool door=row<.5&&cell==floor(cols*.5)&&attic<.5&&(axis.x<-.93||axis.z<-.93);
-   vec2 halfWin=vec2(min(.895,bay*.29),min(.937,.296*dy));
-   if(portico)halfWin=vec2(min(1.49,bay*.377),dy*.353);
-   if(attic>.5)halfWin=vec2(min(1.478,halfW*.433),.785);
-   if(door){y+=.365;halfWin.y=dy*.405;}
-   vec2 edge=halfWin-abs(vec2(x,y));
-   float inside=min(edge.x,edge.y);
-   if(!lodge)randomWindow*=.675+.291*caSeed(id+59.);
-   if(door)randomWindow=.225;
-   if(abs(x)<halfWin.x+.15&&y< -halfWin.y-.118&&y> -halfWin.y-.23)c*=.55;
-   if(detail&&inside<-.132){
-      float warmGlass=st(.33,.65,randomWindow);
-      c+=vec3(.273,.123,.039)*warmGlass*exp(4.5*inside);
-   }
-   if(inside>-.133&&yTop-p.y>.286&&(randomWindow>.06||portico)){
-     c=wood*light*.54;
-     if(inside>.0){
-       vec2 slant=vec2(endWall?rayDir.x:rayDir.z,rd.y)/max(.23,abs(dot(rd,n)));
-       c=caWindow(vec2(x,y),halfWin,slant,randomWindow,px,n,rd);
-       if(door){
-         vec3 entry=caBoard(vec2(y,x),id,wood,px)*(.7*ambient+.73*sun*shade);
-         if(y<-.05||abs(x)>halfWin.x*.64)c=entry;
-         else c=mix(c,vec3(1.,.543,.219),.612);
-         c+=vec3(.764,.578,.214)*bell(length(vec2(x-halfWin.x*.725,y+.073))/.078);
-       }
-       c*=.58+.42*st(.014,.132,inside);
-       if(!lodge)c*=.824+.123*caSeed(id+6.92);
-     }else if(y<0.&&edge.y<.0)c=plaster*light;
-   }
-   c*=.66+.34*st(0.,1.36,p.y);
- }
- rgb=clamp(c,0.,1.);
+ bool endWall=lo.y>lo.x;
+ float u=endWall?p.x:p.z;
+ float direct=sat(endWall?-sign(d.z)*sunDir.z:-sign(d.x)*sunDir.x);
+ vec3 pigment=mix(vec3(.306,.16,.081),vec3(.638,.336,.172),wood);
+ if(caSeed(id+41.)>.69&&p.y<wall) pigment=vec3(.753,.664,.569);
+ rgb=pigment*(vec3(.131,.185,.261)+vec3(.878,.584,.34)*direct);
+ vec2 pane=vec2(u,p.y)/vec2(3.55,3.22);
+ float lamp=hsh(floor(pane)+id);
+ vec2 edge=abs(fract(pane)-.5);
+ if(edge.x<.276&&edge.y<.255&&p.y<wall-.22)
+   rgb=lamp>.414?vec3(.995,.597,.247)*(.64+.41*lamp):vec3(.075,.121,.164);
+ float eave=wall-p.y;
+ float boards=.854+.146*caSeed(floor(p.y*3.13)+id);
+ rgb*=boards*(.59+.41*st(.0,1.63,p.y));
+ rgb*=1.-.45*st(-1.07,-.26,-abs(eave));
+}
+// Bounding ellipsoids stay in local metres so that far canopies do not
+// lose precision. Trunks and individual needles fall below a pixel here.
+void townTree(vec3 o,vec3 d,float height,float radius,float key,float cone,inout float hit,inout vec3 rgb){
+ float ry=height*(.347+.093*cone);
+ o.y-=height-ry;
+ float center=-dot(o,d);
+ if(center>hit+ry||center< -ry)return;
+ vec3 p=o+center*d;
+ if(dot(p,p)>ry*ry+radius*radius)return;
+ vec3 scale=1./vec3(radius*(1.-.26*cone),ry,radius*(1.-.26*cone));
+ vec3 v=d*scale;
+ p*=scale;
+ float a=dot(v,v),b=dot(p,v),disc=b*b-a*(dot(p,p)-1.);
+ if(disc<.0)return;
+ float delta=(-b-sqrt(disc))/a;
+ if(center+delta>=hit||center+delta<=0.)return;
+ vec3 crown=p+delta*v;
+ float light=sat(dot(normalize(crown*scale),sunDir));
+ float fleck=N((crown.xy+.65*crown.z)*vec2(8.,15.)+key*27.);
+ float fringe=1.-sat(-dot(normalize(crown),normalize(v)));
+ if(fringe>.52 && fleck<.31+fringe*.14)return;
+ hit=center+delta;
+ vec3 tint=mix(vec3(.39,.448,.114),vec3(.213,.315,.109),cone);
+ rgb=vec3(.043,.078,.089)+tint*(.177+.386*key)*(.13+.71*light+.76*fleck)*(.75+.25*crown.y);
 }
 float edgeCity(vec2 q){
  float away=st(155.,1400.,q.x);
@@ -1143,7 +884,8 @@ void intersectTown(vec3 ro,vec3 rd,inout float hit,inout vec3 rgb){
    vec2 center=(cell+.5)*tileSize;
    float border=shoreDist(center);
    // Streets are 96 metres apart, with the seafront road curving west.
-   if(border>4.&&edgeCity(center)>0.){
+   float city=border>4.?edgeCity(center):-1.;
+   if(city>0.){
      vec3 lot=seeds(cell+vec2(91.31,77.13));
      vec3 key=seeds(cell+vec2(39.6,55.41));
      vec2 block=mod(cell-vec2(2.,.0),4.);
@@ -1153,7 +895,7 @@ void intersectTown(vec3 ro,vec3 rd,inout float hit,inout vec3 rgb){
      float inland=st(204.,1387.,center.x);
      float lowland=altitude(center);
      if(lowland>22.)lowland=23.;
-     float clearance=st(0.,159.,edgeCity(center));
+     float clearance=st(0.,159.,city);
      float density=.906-.39*inland-.61*(1.-clearance);
      density*=1.-st(12.,23.,lowland);
      bool build=hero||(border>17.2&&lot.z>1.-density&&!park);
@@ -1163,8 +905,9 @@ void intersectTown(vec3 ro,vec3 rd,inout float hit,inout vec3 rgb){
        vec2 move=hero?vec2(.0):setback*2.72+(key.xy-.5)*1.18;
        float wall=hero?6.8:3.1+3.17*floor(3.18*key.y)+.71*lot.y;
        vec3 q=p-vec3(move.x,.0,move.y);
-       if(hero||lot.y<.678)chalet(q,rd,extent,wall,hero?.42:key.x,hero?1.:0.,hit,rgb);
-       else chalet(vec3(-q.z,q.y,q.x),vec3(-rd.z,rd.y,rd.x),extent,wall,key.x,.0,hit,rgb);
+       vec3 ray=rd;
+       if(!hero&&lot.y>=.678){q=vec3(-q.z,q.y,q.x);ray=vec3(-rd.z,rd.y,rd.x);}
+       chalet(q,ray,extent,wall,hero?.42:key.x,hero?1.:0.,hit,rgb);
      }
      vec2 pos=vec2(key.z<.5?-1.:1.,key.x<.46?-1.:1.)*8.52;
      if(setback.x!=.0)pos.x=-setback.x*8.25;
@@ -1180,13 +923,13 @@ void intersectTown(vec3 ro,vec3 rd,inout float hit,inout vec3 rgb){
      }
      if(hero){pos=vec2(8.9,8.6);high=16.6;}
      if(border>13.75||(!build&&border>8.)){
-       arbol(p-vec3(pos.x,.0,pos.y),rd,high,radius,key.z,cone,hit,rgb);
+       townTree(p-vec3(pos.x,.0,pos.y),rd,high,radius,key.z,cone,hit,rgb);
        if(build&&!hero&&lot.x>.263){
          vec2 extra=vec2(-pos.x,.981*pos.y);
          if(setback.x!=.0)extra=vec2(pos.x,-pos.y);
-         arbol(p-vec3(extra.x,.0,extra.y),rd,9.2+8.*lot.z,3.15,lot.z,step(.6,key.x),hit,rgb);
+         townTree(p-vec3(extra.x,.0,extra.y),rd,9.2+8.*lot.z,3.15,lot.z,step(.6,key.x),hit,rgb);
        }
-       if(!build&&lot.x>.248)arbol(p+vec3(7.5,.0,7.5),rd,13.+9.*key.y,3.79,lot.z,1.,hit,rgb);
+       if(!build&&lot.x>.248)townTree(p+vec3(7.5,.0,7.5),rd,13.+9.*key.y,3.79,lot.z,1.,hit,rgb);
      }
    }
    if(min(edge.x,edge.y)>min(hit,farT))break;
@@ -1316,26 +1059,6 @@ void marina(vec3 o,vec3 d,inout float hit,inout vec3 c){
  p=o-vec3(-75.8,.0,100.);
  jetSpan(p.zyx,d.zyx,18.,2.9,hit,c);
 }
-void moored(vec3 o,vec3 d,float time,inout float hit,inout vec3 c){
- if(o.y>14.2&&d.y>=0.)return;
- for(int i=0;i<6;i++){
-    float k=float(i);
-    vec3 r=seeds(vec2(151.,k+2.));
-    vec2 z=vec2(-53.-68.*r.x,104.+29.*k);
-    if(i==0)z=vec2(-44.,75.);
-    if(i==1)z=vec2(-86.,104.);
-    vec3 p=o-vec3(z.x,.039*sin(1.64*time+k*2.),z.y);
-    float a=.91*(r.y-.44)+.045*sin(.372*time+k);
-    mat2 turn=mat2(cos(a),sin(a),-sin(a),cos(a));
-    float heel=.028*sin(1.224*time+4.92*k);
-    mat2 tilt=mat2(cos(heel),sin(heel),-sin(heel),cos(heel));
-    vec3 v=d;
-    p.xz=turn*p.xz;v.xz=turn*v.xz;
-    p.yz=tilt*p.yz;v.yz=tilt*v.yz;
-    yate(p,v,r.z,hit,c,0.);
- }
-}
-
 // The boat, the wave train and its reflection share this moving frame.
 const vec2 heading=vec2(-.228753,.973485);
 vec2 crossing(float time){
@@ -1365,8 +1088,8 @@ void sailboat(vec3 o,vec3 d,float time,inout float hit,inout vec3 c){
 vec3 cloudscape(vec3 rd){
  vec2 p=vec2(.5+atan(rd.x,rd.z)/TAU,.5+max(.003,asin(clamp(rd.y,-.999,.999)))/PI);
  vec3 c=textureLod(iChannel0,p,0.).rgb;
- if(primavera>.0 && rd.y<.156){
-   // Ridges beyond the surveyed basin. Long flutes and late spring snow.
+ if(highView>.0 && rd.y<.137){
+   // Ridges beyond the surveyed basin. Long flutes and high snowfields.
    float a=atan(rd.x,rd.z);
    float h=.024+.085*fb(vec2(a*11.,391.))+.019*ridge(vec2(a*33.,247.));
    h+=.007*(fb(vec2(a*121.,111.))-.5);
@@ -1381,15 +1104,13 @@ vec3 cloudscape(vec3 rd){
    float sunlit=st(.373,.684,spurs);
    vec3 far=horizon*(.884+.141*sunlit*(1.-foot)+.198*foot);
    far+=mix(vec3(.117,.122,.129),vec3(.357,.312,.237),sunlit)*snow*(1.-.35*warm);
-   c=mix(c,far,primavera*.94*(1.-st(h-.001,h+.001,rd.y)));
+   c=mix(c,far,highView*.94*(1.-st(h-.001,h+.001,rd.y)));
    vec3 nearHill=horizon*(.808+.223*foot+.091*fb(q*vec2(64.,33.)-rd.y*9.)*(1.-foot));
-   c=mix(c,nearHill,primavera*.86*(1.-st(peak-.001,peak+.001,rd.y)));
+   c=mix(c,nearHill,highView*.86*(1.-st(peak-.001,peak+.001,rd.y)));
  }
 
  float m=length(rd-sunDir);
- vec3 veil=vec3(.379,.478,.61)+.516*dot(c,vec3(.27,.59,.14));
- c=mix(c,veil,.823*invierno);
- c=mix(c,c*vec3(.81,.94,1.17)+vec3(.0,.026,.052),.54*primavera);
+ c=mix(c,c*vec3(.81,.94,1.17)+vec3(.0,.026,.052),.54*highView);
  c+=vec3(.39,.267,.114)*exp(-m*22.);
  c+=vec3(.17,.226,.125)*exp(-m*62.);
  c+=vec3(2.38,1.752,1.412)*(1.-st(.012,.013+pixelAngle,m));
@@ -1399,7 +1120,7 @@ float horizonHit(vec3 ro,vec3 rd,float endT){
  if(rd.y>.54&&ro.y>0.&&length(ro.xz)<300.)return endT;
  float d=max(.35,348.-length(ro.xz));
  float prev=d;
- for(int i=0;i<392;i++){
+ for(int i=0;i<166;i++){
    if(d>10650.)break;
    if(d>=endT){
      if(rd.y>=0.||endT>10500.||endT<.09)break;
@@ -1419,12 +1140,12 @@ float horizonHit(vec3 ro,vec3 rd,float endT){
    }
    if(d>=endT-.026)break;
    prev=d;
-   float stepSize=.94+.0065*d+.00000061*d*d;
-   if(p.y<64.)stepSize=min(15.,stepSize);
+   float stepSize=2.08+.011*d+.0000012*d*d;
+   if(p.y<64.)stepSize=min(24.,stepSize);
    // The inner basin is flat. Increase the stride over open water,
    // reducing it again as the ray approaches wooded slopes.
-   if(p.y==gap)stepSize=max(stepSize,27.);
-   d+=max(stepSize,min(250.,gap*.527));
+   if(p.y==gap)stepSize=max(stepSize,57.);
+   d+=max(stepSize,min(425.,gap*.69));
  }
  return endT;
 }
@@ -1480,13 +1201,8 @@ vec3 distant(vec3 p,vec3 rd,float dist){
  vec3 needles=mix(vec3(.041,.086,.099),vec3(.148,.204,.111),cool);
  vec3 broad=mix(vec3(.148,.176,.094),vec3(.357,.304,.121),cool);
  float species=st(.331,.654,fb(uv*.00461+74.21)+.36*(tuft-.47)+.23*(top.z-.5));
- float gold=st(.18,.76,fb(uv*.0171+.05*p.y)+.41*(needle-.46));
- vec3 rust=mix(vec3(.46,.095,.018),vec3(.834,.413,.041),gold);
- broad=mix(broad,rust,otono);
- needles=mix(needles,vec3(.105,.206,.083),primavera*.69);
- vec3 forest=mix(needles,broad,max(.153*otono,species));
- float coating=invierno*st(.14,.78,norm.y*.68+.341*tuft+.35*(top.x-.43)+.175*needle);
- forest=mix(forest,vec3(.872,.91,.958),coating*.931);
+ needles=mix(needles,vec3(.105,.206,.083),highView*.69);
+ vec3 forest=mix(needles,broad,species);
  float canopyShade=.492+.632*top.x+.246*top.y+.26*(top.z-.5);
  float variation=.80+.338*st(.276,.677,tuft)+(.455*(leaf-.5)+.563*(needle-.5))*(1.-.63*st(.42,2.38,footprint));
  float gap=st(.624,.78,groves+.239*(tuft-.5)+.041*face);
@@ -1501,12 +1217,11 @@ vec3 distant(vec3 p,vec3 rd,float dist){
  float bare=max(exposed,barren);
  vec3 color=mix(forest*variation*canopyShade,rock,bare);
  float snow=st(1035.,1220.,p.y-261.*slope+209.*(fracture-.46));
- snow=max(snow,invierno*st(.46,.86,norm.y+.28*(tuft-.5)+.36*needle)*.77);
  color=mix(color,vec3(.781,.854,.956),snow);
  float sky=.398+.354*norm.y+.291*nLight;
  float light=sun*(.48+.94*nLight);
  vec3 ambient=vec3(.551,.723,1.018)*sky;
- vec3 solar=mix(vec3(1.532,1.094,.66),vec3(.65,.682,.738),invierno)*pow(light,.853);
+ vec3 solar=vec3(1.532,1.094,.66)*pow(light,.853);
  float lowFog=st(.36,.735,fb(p.xz*.0031+p.y*.00079+25.4));
  float band=st(.152,.645,lowFog+.129*tuft);
  float cloud=.41+.59*band;
@@ -1533,20 +1248,18 @@ vec3 distant(vec3 p,vec3 rd,float dist){
  color+=vec3(.128,.113,.102)*fogBank+vec3(.096,.057,.039)*sunset;
  color+=vec3(.077,.079,.093)*bell((p.y-49.*lowFog-9.)/26.)*st(347.,1308.,dist);
  color*=vec3(.758,.771,.819);
- color+=vec3(.14,.056,.009)*otono*species*gold*(.69+sun);
 
+ if(dist<279.){
  float bed=1.-st(60.,279.,dist);
  vec2 ground=p.xz;
  float micro=fb(ground*2.72);
  float bush=fb(ground*.733+4.6*tuft);
  vec3 litter=mix(vec3(.131,.079,.028),vec3(.32,.313,.09),st(.31,.529,bush));
  litter*=.68+.59*micro+.19*leaf;
- vec3 cover=mix(litter,vec3(.519,.609,.71)*(.9+.162*micro),invierno);
+ vec3 cover=litter;
  color=mix(color,cover*(.298+.54*sky+.167*light),bed*.718);
- color=mix(color,vec3(.635,.707,.771)*(.677+.116*needle+.171*top.x),invierno*.63);
- // At the crest, moss and the last patches of snow lie between the trunks.
- float thaw=st(40.,48.,elapsedClock())*bed;
- if(thaw>.001) {
+ // At the crest, moss and ferns lie between the trunks.
+ if(bed>.001) {
    vec2 bank=vec2(ground.x*.77+ground.y*.64,ground.y*.77-ground.x*.64);
    float hummocks=fb(bank*.366+2.5*tuft+micro*.16);
    float blades=fb((bank*vec2(.91,2.77)+hummocks*2.11));
@@ -1556,11 +1269,10 @@ vec3 distant(vec3 p,vec3 rd,float dist){
    fern*=.347+.262*micro+.823*blades;
    fern*=.75+.68*dappling;
    fern+=vec3(.212,.171,.063)*st(.652,.831,blades)*shade;
-   color=mix(color,fern,.71*thaw);
+   color=mix(color,fern,.71*bed);
  }
- float fogs=st(50.,383.,dist)*invierno;
- color=mix(color,vec3(.688,.741,.784),.574*fogs);
- color+=vec3(.031,.053,.013)*primavera*st(.14,.65,tuft);
+ }
+ color+=vec3(.031,.053,.013)*highView*st(.14,.65,tuft);
  
  color+=vec3(.227,.097,.033)*pow(facing,23.)*st(236.,3170.,dist);
  return color;
@@ -1643,8 +1355,6 @@ vec3 penStone(vec3 p,vec3 ray,float distanceToEye){
  vec3 moss=mix(vec3(.182,.196,.096),vec3(.571,.412,.132),st(.396,.734,patina+.51*grains));
  base=mix(base,moss*(.7+.56*fine),lichen*.797);
  base*=1.-.69*crack/(1.+w*18.);
- float powder=st(.451,.724,invierno*(.85+.15*mist)-.627*(1.-n.y)+.188*grains);
- base=mix(base,vec3(.833,.881,.927)*(.85+.253*textureA),powder);
  // Short and long self-shadow samples are anchored to the rock.
  float ao=.53+.47*sat(penRock(p+.47*n)/.47);
  float grazingDepth=min(penRock(p+sunDir*.38),penRock(p+sunDir*1.87));
@@ -1710,10 +1420,9 @@ void penTufts(vec3 ro,vec3 rd,inout float hit,inout vec3 c){
        if(dist>width+aa)continue;
        float alpha=1.-st(width-aa,width+aa,dist);
        if(alpha<.016)continue;
-       vec3 green=mix(vec3(.172,.221,.062),vec3(.689,.476,.138),.49*rnd.y+.38*rnd.z+.13*invierno);
+       vec3 green=mix(vec3(.172,.221,.062),vec3(.689,.476,.138),.49*rnd.y+.38*rnd.z);
        green*=.24+1.08*pos;
        green+=vec3(.31,.192,.081)*sq(pos)+vec3(.326,.265,.18)*ear;
-       green=mix(green,vec3(.794,.794,.747),invierno*.63);
        c=mix(c,green,alpha);
        if(alpha>.42)hit=depth;
      }
@@ -1750,18 +1459,35 @@ float axisClear(vec2 q){
  return min(min(a,b),v);
 }
 void grove(vec3 ro,vec3 rd,inout float d,inout vec3 c){
- if(ro.x> -655. || ro.x< -1830. || (ro.y>234. && rd.y>0.))return;
+ if(ro.x> -900. || rd.y>.39 || (ro.y>234. && rd.y>-.035))return;
+ // Conservative bounds on the tree tops along this ridge. Include
+ // the full width of each cell and the tallest conifer. Start the
+ // grid traversal only when the ray can pass below the canopy.
+ float limit=min(197.,d);
+ float zMax=ro.z+max(.0,rd.z*limit);
+ float start=.0;
+ if(zMax<320.){
+   float gap=ro.y+.15*(ro.x+1450.)-241.;
+   float slope=rd.y+.15*rd.x;
+   if(zMax<240. && ro.x+max(.0,rd.x*limit)<-875.){
+     float second=ro.y+.25*(ro.x+1450.)-252.;
+     float trend=rd.y+.25*rd.x;
+     if(second+min(.0,trend*limit)>.0)return;
+     if(second>.0)start=second/max(.001,-trend);
+   }
+   if(gap+min(.0,slope*limit)>.0 && ro.x+max(.0,rd.x*limit)<-875.)return;
+   if(gap>.0 && ro.x+max(.0,rd.x*limit)<-875.)start=max(start,gap/max(.001,-slope));
+ }
  float size=7.57;
  mat2 woods=mat2(.91138,-.41156,.41156,.91138);
  vec2 q=woods*ro.xz;
  vec2 iv=1./(woods*rd.xz+.00000001);
- vec2 cell=floor(q/size),sg=sign(woods*rd.xz);
+ vec2 cell=floor((q+start*(woods*rd.xz))/size),sg=sign(woods*rd.xz);
  vec2 nextEdge=((cell+.5+sg*.5)*size-q)*iv;
  vec2 delta=size*abs(iv);
- float last=.0;
- float limit=min(246.,d);
+ float last=start;
 
- for(int k=0;k<49;k++){
+ for(int k=0;k<39;k++){
    if(last>=min(d+5.,limit))break;
    vec2 center=(cell+.5)*size;
    float h=altitude(center*woods);
@@ -1774,13 +1500,13 @@ void grove(vec3 ro,vec3 rd,inout float d,inout vec3 c){
      float gap=axisClear(pos);
      float glade=st(1.8,8.4,gap);
      float dist=length(pos-ro.xz);
-     float fade=1.-st(143.,246.,dist);
+     float fade=1.-st(119.,197.,dist);
      float conifer=step(.597,seed.z);
      float high=(8.1+11.1*seed.x+3.3*conifer)*(.31+.69*glade)*(.14+.86*fade);
      float rad=(3.05+1.3*seed.y)*(.441+.559*glade);
      if(layer==1)high*=.814;
      float base=altitude(pos)-3.3;
-     if(gap>1.44 && base> -2.97 && dist<246.){
+     if(gap>1.44 && base> -2.97 && dist<197.){
        float prev=d;
        arbol(ro-vec3(pos.x,base,pos.y),rd,high,rad,seed.z,conifer,d,c);
        if(d<prev){
@@ -1788,8 +1514,7 @@ void grove(vec3 ro,vec3 rd,inout float d,inout vec3 c){
          vec3 p=ro+d*rd;
          c*=.64+.36*st(.0,.69,(p.y-base)/high);
          c=mix(c,vec3(.097,.144,.166),.48*st(61.,216.,d));
-         c=mix(c,vec3(.721,.758,.781),invierno*.69*st(6.,193.,d));
-         c+=vec3(.189,.147,.058)*primavera*st(54.,186.,d)*pow(sat(dot(rd,sunDir)),6.);
+         c+=vec3(.189,.147,.058)*highView*st(54.,186.,d)*pow(sat(dot(rd,sunDir)),6.);
        }
      }
    }
@@ -1801,12 +1526,17 @@ void grove(vec3 ro,vec3 rd,inout float d,inout vec3 c){
 }
 vec3 scene(vec3 ro,vec3 rd,float time,inout float d){
  vec3 c=vec3(0.);
- if(ro.x> -495.)sailboat(ro,rd,time,d,c);
+ sailboat(ro,rd,time,d,c);
  float bird=d;
  vec3 flock;
- vec3 position=vec3(-324.,22.+1.9*sin(time*.43),-9.+time*8.51);
- if(time<14.)bandada(vec3(ro.xy,-ro.z),vec3(rd.xy,-rd.z),time,position,bird,flock);
- if(time>48.)bandada(ro,rd,time,vec3(-1659.,201.+9.*sin(.51*time),321.+9.74*(time-55.)),bird,flock);
+ if(time< -14. || time>8.){
+    bool crest=time< -14.;
+    float when=crest?time+80.:time-11.;
+    vec3 position=crest ? vec3(-1659.,201.+9.*sin(.51*when),321.+9.74*(when-55.)) :
+                          vec3(-324.,22.+1.9*sin(when*.43),-9.+when*8.51);
+    vec3 flip=vec3(1.,1.,crest?1.:-1.);
+    bandada(ro*flip,rd*flip,when,position,bird,flock);
+ }
  if(bird<d){c=flock;d=bird;}
  if(ro.x< -1250. && ro.x> -1740.)cliff(ro-vec3(-1551.54,198.,333.08),rd,d,c);
  float old=d;
@@ -1814,13 +1544,14 @@ vec3 scene(vec3 ro,vec3 rd,float time,inout float d){
  d=min(d,ridgeHit);
  grove(ro,rd,d,c);
  // Only the turn to the northeast can see the bay from this ridge.
- if(ro.x< -930. && rd.x>.42 && rd.y<.0 && d>620.){
+ if(rd.x>.08 && rd.y<.038 && d>65. &&
+    ro.x+rd.x*d> -265. && ro.y+min(.0,rd.y*d)<45. &&
+    (rd.y>=.0 || ro.y*rd.x>rd.y*(265.+ro.x))){
     float beforeTown=d;
     beachHit(ro,rd,d,c);
     intersectTown(ro,rd,d,c);
     marina(ro,rd,d,c);
-    moored(ro,rd,time,d,c);
-    sailboat(ro,rd,time,d,c);
+
     if(d<beforeTown){
       float fire=st(.578,.945,c.r)*st(.191,.406,c.r-c.b);
       vec3 terra=c*vec3(.949,.773,.653)+vec3(.019,.027,.028);
@@ -1847,6 +1578,7 @@ vec2 waves(vec2 x,float footprint){
  float wavelength=1.54, amp=.475, angle=1.212;
  vec2 grad=vec2(0.);
  for(int i=0;i<10;i++){
+   if(wavelength*footprint*.22>=3.45)break;
    vec2 axis=vec2(cos(angle),sin(angle));
    float resolve=1.-st(.53,3.45,wavelength*footprint*(.22+.78*abs(axis.y)));
    float b=dot(x,axis)*wavelength-t*sqrt(9.81*wavelength)*.76+20.94*float(i);
@@ -1868,6 +1600,10 @@ vec2 waterNormal(vec2 hit,float dist,float grazing){
  float footprint=pixelAngle*dist/max(.016,grazing);
  vec2 wind=vec2(N(.094*hit+t*.074),N(.185*hit-t*.11));
  vec2 g=waves(hit+wind*1.24,footprint);
+ if(footprint>=6.){
+   vec2 farSlope=vec2(N(hit*vec2(.096,.31)+.17*t),N(hit*vec2(.046,.18)+.348*t))-.5;
+   return (.49+.673*wind.x)*(.089*g+.032*farSlope)*(1.-.77*st(12.,113.,footprint));
+ }
  float small=1.-st(.03,.7,footprint);
  vec2 na=vec2(N(hit*3.62+.49*t),N(hit*6.07-.78*t))-.5;
  vec2 b=hit*vec2(.84,1.57);
@@ -1875,7 +1611,7 @@ vec2 waterNormal(vec2 hit,float dist,float grazing){
  float s=.49+.673*wind.x;
  float distant=st(.26,6.,footprint);
  vec2 farChop=vec2(N(hit*vec2(.096,.31)+.17*t),N(hit*vec2(.046,.18)+.348*t))-.5;
- return s*(.081*g+.026*na*small+.034*chaos*(1.-distant)+.027*farChop*distant)*(1.-.77*st(12.,113.,footprint));
+ return s*(.089*g+.033*na*small+.042*chaos*(1.-distant)+.032*farChop*distant)*(1.-.77*st(12.,113.,footprint));
 }
 // In the hull frame +X points astern. The two oblique wave trains
 // spread from the bow and stern, with slower transverse ripples between.
@@ -1920,6 +1656,69 @@ vec2 wake(vec2 x,float dist,out float foam,out float wash){
  return vec2(.228753*delta.x+.973485*delta.y,-.973485*delta.x+.228753*delta.y);
 }
 
+// A secondary ray only resolves broad slopes, sky and the moving sailboat.
+// The wave footprint hides the finer trees, windows and rigging.
+vec3 lakeMirror(vec3 p,vec3 ray,float depth){
+ vec2 q=p.xz-crossing(t);
+ if(dot(q,q)<14400. && depth<300.){
+   vec3 o=vec3(q.x,p.y+.042-.048*sin(t*1.31),q.y),v=ray;
+   o.xz=yawSail()*o.xz;v.xz=yawSail()*v.xz;
+   float heel=.095+.027*sin(1.01*t)+.013*sin(t*1.51);
+   mat2 tip=mat2(cos(heel),sin(heel),-sin(heel),cos(heel));
+   o.yz=tip*o.yz;v.yz=tip*v.yz;
+   vec3 inv=1./(v+vec3(.0000001));
+   vec2 b=ytBounds(o,inv,vec3(0.,6.68,0.),vec3(5.55,6.96,2.1));
+   if(b.y>=max(.0,b.x)){
+     vec2 lower=ytBounds(o,inv,vec3(0.,.44,.0),vec3(4.86,.71,1.42));
+     if(lower.y>max(0.,lower.x))return vec3(.166,.189,.208);
+     float h=(.655-o.z)*inv.z;
+     vec2 a=o.xy+h*v.xy;
+     bool mainSail=a.y>3.45 && a.x>-.78 && a.x<5.05-.431*a.y;
+     bool jib=a.y>1.7 && a.x> -5.36+.383*a.y && a.x< -1.47+.066*a.y;
+     if(h>.0 && a.y<13. && (mainSail||jib))
+       return vec3(.846,.551,.238)*(.66+.34*st(1.7,7.,a.y));
+   }
+ }
+ if(ray.x>.18 && ray.y<.26 && p.x< -4. && p.x> -620.){
+   float z=p.z-ray.z*p.x/ray.x;
+   float dist=(coast(z)-p.x)/ray.x;
+   if(dist>0. && z> -299. && z<441.){
+     vec2 street=vec2(p.z+ray.z*dist,ray.y*dist);
+     float row=hsh(vec2(floor(street.x*.0625),2.31));
+     if(street.y<(5.+10.*row)*(1.-st(282.,440.,z))){
+       float windowLight=st(.45,.72,N(street*vec2(.37,.5)));
+       return vec3(.113,.131,.143)+vec3(.439,.193,.046)*windowLight*(1.-st(212.,430.,z));
+     }
+   }
+ }
+ float m=length(ray-sunDir);
+ float warm=pow(sat(dot(ray,sunDir)),6.);
+ if(ray.y<.58){
+   float d=41.;
+   for(int i=0;i<34;i++){
+     vec3 x=p+ray*d;
+     if(x.y>1530. || d>10200.)break;
+     vec4 land=fetchLand(x.xz);
+     float h=decodeDepth(land.rg)*2400.;
+     if(h>x.y){
+       float treeShade=.78+.41*N(x.xz*.029);
+       vec3 slope=vec3(.062,.093,.098)+vec3(.171,.141,.052)*land.a;
+       slope*=treeShade;
+       slope+=vec3(.191,.154,.121)*exp(-x.y*.024)*st(288.,1400.,d);
+       slope+=vec3(.265,.147,.057)*exp(-m*7.26);
+       vec3 haze=mix(vec3(.446,.521,.595),vec3(.966,.626,.352),warm);
+       return mix(slope,haze,1.-exp(-.000255*d));
+     }
+     d+=max(h<.03?155.:48.+.065*d,min(590.,x.y-h));
+   }
+ }
+ vec2 uv=vec2(.5+atan(ray.x,ray.z)/TAU,.5+max(.003,asin(clamp(ray.y,-.999,.999)))/PI);
+ vec3 sky=textureLod(iChannel0,uv,0.).rgb;
+ sky=mix(sky,sky*vec3(.81,.94,1.17)+vec3(.0,.026,.052),.54*highView);
+ return sky+vec3(.39,.267,.114)*exp(-m*22.)+vec3(.17,.226,.125)*exp(-m*62.)+
+     vec3(2.38,1.752,1.412)*(1.-st(.012,.013+pixelAngle,m));
+}
+
 vec3 surface(vec3 o,vec3 rd,float depth){
  vec3 point=o+depth*rd;
  point.y=.009;
@@ -1934,8 +1733,7 @@ vec3 surface(vec3 o,vec3 rd,float depth){
  vec3 n=normalize(vec3(g.x,1.,g.y));
  vec3 reflected=reflect(rd,n);
  reflected.y=max(.001,reflected.y);
- float hit=11500.;
- vec3 reflection=scene(point,reflected,t,hit);
+ vec3 reflection=lakeMirror(point,reflected,depth);
  float fres=fresnelSchlick(abs(dot(rd,n)),vec3(.027)).r;
  float delta=length(reflected-sunDir);
  float shallow=exp(-abs(shoreDist(point.xz))*.069);
@@ -1949,7 +1747,7 @@ vec3 surface(vec3 o,vec3 rd,float depth){
  c=mix(c,vec3(.862,.853,.772),sat(foam*.782));
  c+=vec3(.172,.24,.241)*(g.x+.54*g.y);
  c+=mix(vec3(.602,.826,1.),vec3(1.,.824,.547),pow(sat(dot(rd,sunDir)),10.))*drops.z;
- if(primavera>.001){
+ if(highView>.001){
     vec2 p=point.xz;
     float shadow=exp(-.008*abs(altitude(p+.281*vec2(240.,94.))));
     float uneven=fb(vec2(.0022,.0061)*p+vec2(t*.012,0.));
@@ -1971,227 +1769,152 @@ vec3 surface(vec3 o,vec3 rd,float depth){
     vec3 mist=mix(vec3(.347,.45,.5),vec3(.951,.676,.441),pow(sat(dot(rd,sunDir)),5.8));
     blue=mix(blue,mist,.79*st(1720.,6470.,depth));
     blue=mix(blue,blue*vec3(.44,.74,.84),1.-shadow);
-    c=mix(c,blue+.231*reflection*vec3(.911,.924,1.),.93*primavera);
-    c+=vec3(.326,.735,.961)*drops.z*primavera;
+    c=mix(c,blue+.231*reflection*vec3(.911,.924,1.),.93*highView);
+    c+=vec3(.326,.735,.961)*drops.z*highView;
  }
- return aerial(c,o,rd,min(mix(616.,316.,primavera),depth*.71));
+ return aerial(c,o,rd,min(mix(616.,316.,highView),depth*.71));
 }
 
 // Cubic Hermite flight in survey coordinates, +Y up.
 void route(float time,out vec3 eye,out vec4 shot){
  float u;
- if(time<3.){
-   u=clamp((time-0.00)/3.00,0.,1.);
-   eye=vec3(-194.,2.18,-63.)+u*(vec3(-0.75,-0.115,0.25)+u*(vec3(1.,-0.715,-0.5)+u*vec3(-3.25,0.37,1.25)));
-   shot=vec4(-1.372,0.075,0.012,1.49)+u*(vec4(0.037,-0.0005,-0.011,0.02325)+u*(vec4(0.275,-0.005,-0.11,0.2325)+u*vec4(-0.164,0.0035,0.077,-0.16275)));
+ if(time<4.){
+   u=clamp((time-0.00)/4.00,0.,1.);
+   eye=vec3(-1543.86,204.86,329.1)+u*(vec3(-2.785,1.285,0.975)+u*(vec3(-27.85,-4.3866667,9.75)+u*vec3(19.495,8.2416667,-6.825)));
+   shot=vec4(-1.131,-0.19,0.014,1.051)+u*(vec4(-0.02725,0.0085,-0.0035,0.01725)+u*(vec4(-0.2725,0.0506667,-0.0133333,0.1725)+u*vec4(0.19075,-0.0251667,0.0028333,-0.12075)));
    return;
  }
- if(time<6.){
-   u=clamp((time-3.00)/3.00,0.,1.);
-   eye=vec3(-197.,1.72,-62.)+u*(vec3(-8.5,-0.435,3.)+u*(vec3(-0.75,-0.36,2.)+u*vec3(-4.75,0.385,0.)));
-   shot=vec4(-1.224,0.073,-0.032,1.583)+u*(vec4(0.095,0.,0.,0.)+u*(vec4(-0.064,0.0935,-0.0285,0.19)+u*vec4(0.011,-0.0555,0.0435,-0.21)));
-   return;
- }
- if(time<8.){
-   u=clamp((time-6.00)/2.00,0.,1.);
-   eye=vec3(-211.,1.31,-57.)+u*(vec3(-16.1666667,0.,4.6666667)+u*(vec3(-5.1666667,1.255,4.1666667)+u*vec3(-1.6666667,-0.145,-2.8333333)));
-   shot=vec4(-1.182,0.111,-0.017,1.563)+u*(vec4(0.,0.0136667,0.049,-0.1666667)+u*(vec4(0.0835,-0.0213333,0.166,-0.2771667)+u*vec4(-0.1005,0.0096667,-0.127,0.1238333)));
+ if(time<7.){
+   u=clamp((time-4.00)/3.00,0.,1.);
+   eye=vec3(-1555.,210.,333.)+u*(vec3(0.,12.9275,0.)+u*(vec3(-14.5,18.145,-1.)+u*vec3(15.5,-9.0725,-10.)));
+   shot=vec4(-1.24,-0.156,0.,1.12)+u*(vec4(0.,0.02575,-0.01625,0.)+u*(vec4(0.24,0.0265,-0.006,-0.215)+u*vec4(0.02,-0.02625,0.00025,0.107)));
    return;
  }
  if(time<10.){
-   u=clamp((time-8.00)/2.00,0.,1.);
-   eye=vec3(-234.,2.42,-51.)+u*(vec3(-31.5,2.075,4.5)+u*(vec3(-5.6666667,3.23,0.)+u*vec3(-2.8333333,-2.265,-1.5)));
-   shot=vec4(-1.199,0.113,0.071,1.243)+u*(vec4(-0.1345,0.,0.,-0.3495)+u*(vec4(-0.1936667,-0.1923333,-0.0096667,-0.2438333)+u*vec4(0.0761667,0.1063333,-0.0123333,0.2143333)));
+   u=clamp((time-7.00)/3.00,0.,1.);
+   eye=vec3(-1554.,232.,322.)+u*(vec3(17.5,22.,-32.)+u*(vec3(22.,4.5,-39.)+u*vec3(-5.5,-4.5,18.)));
+   shot=vec4(-0.98,-0.13,-0.022,1.012)+u*(vec4(0.54,0.,-0.0275,-0.109)+u*(vec4(0.4435,-0.055,-0.044,-0.112)+u*vec4(-0.1635,0.032,0.0385,0.111)));
    return;
  }
  if(time<13.){
    u=clamp((time-10.00)/3.00,0.,1.);
-   eye=vec3(-274.,5.46,-48.)+u*(vec3(-77.,2.61,0.)+u*(vec3(-11.5,-3.24,-64.5)+u*vec3(-5.5,1.29,32.5)));
-   shot=vec4(-1.451,0.027,0.049,0.864)+u*(vec4(-0.44,-0.0985,-0.0845,-0.29125)+u*(vec4(-0.626,-0.007,-0.239,0.5525)+u*vec4(0.564,0.0375,0.1875,-0.27525)));
+   eye=vec3(-1520.,254.,269.)+u*(vec3(45.,17.5,-56.)+u*(vec3(22.,4.,-13.5)+u*vec3(-11.,-8.5,10.5)));
+   shot=vec4(-0.16,-0.153,-0.055,0.902)+u*(vec4(0.9365,-0.014,0.,0.)+u*(vec4(0.4235,0.013,0.,0.155)+u*vec4(-0.307,-0.004,0.,-0.027)));
    return;
  }
  if(time<16.){
    u=clamp((time-13.00)/3.00,0.,1.);
-   eye=vec3(-368.,6.12,-80.)+u*(vec3(-116.5,0.,-31.5)+u*(vec3(-37.,-4.53,-30.)+u*vec3(14.5,2.56,30.5)));
-   shot=vec4(-1.953,-0.041,-0.087,0.85)+u*(vec4(0.,0.,0.,-0.012)+u*(vec4(0.6785,0.12,0.04,-0.006)+u*vec4(-0.3275,-0.067,-0.02,0.008)));
+   eye=vec3(-1464.,267.,210.)+u*(vec3(56.,0.,-51.5)+u*(vec3(6.25,-9.5,11.75)+u*vec3(-6.25,4.5,-4.25)));
+   shot=vec4(0.893,-0.158,-0.055,1.03)+u*(vec4(0.8625,0.,0.,0.229)+u*(vec4(-0.17625,0.0385,0.09825,0.3145)+u*vec4(-0.01425,-0.0195,-0.05325,-0.2135)));
    return;
  }
- if(time<19.){
-   u=clamp((time-16.00)/3.00,0.,1.);
-   eye=vec3(-507.,4.15,-111.)+u*(vec3(-147.,-1.38,0.)+u*(vec3(-31.,0.39,36.5)+u*vec3(23.,0.2,-12.5)));
-   shot=vec4(-1.602,0.012,-0.067,0.84)+u*(vec4(0.3745,0.039,0.02,0.)+u*(vec4(0.153,-0.0495,0.02,0.0985)+u*vec4(-0.1295,0.0355,-0.02,-0.0485)));
+ if(time<18.){
+   u=clamp((time-16.00)/2.00,0.,1.);
+   eye=vec3(-1408.,262.,166.)+u*(vec3(33.1666667,-3.6666667,-27.1666667)+u*(vec3(-33.5,7.3333333,17.5)+u*vec3(29.3333333,-7.6666667,-15.3333333)));
+   shot=vec4(1.565,-0.139,-0.01,1.36)+u*(vec4(0.3115,0.0123333,0.0245,0.145)+u*(vec4(-0.098,0.0113333,0.008,-0.08)+u*vec4(-0.0385,-0.0116667,-0.0135,0.005)));
    return;
  }
- if(time<22.){
-   u=clamp((time-19.00)/3.00,0.,1.);
-   eye=vec3(-662.,3.36,-87.)+u*(vec3(-140.,0.,35.5)+u*(vec3(7.5,1.4,19.)+u*vec3(7.5,1.84,-7.5)));
-   shot=vec4(-1.204,0.037,-0.047,0.89)+u*(vec4(0.292,0.0465,0.,0.0515)+u*(vec4(-0.026,0.015,-0.015,0.056)+u*vec4(-0.08,0.0065,0.01,-0.0545)));
+ if(time<21.){
+   u=clamp((time-18.00)/3.00,0.,1.);
+   eye=vec3(-1379.,258.,141.)+u*(vec3(81.25,-18.,-57.25)+u*(vec3(22.5,-6.5,-26.)+u*vec3(15.25,-5.5,6.25)));
+   shot=vec4(1.74,-0.127,0.009,1.43)+u*(vec4(0.,0.,0.,0.)+u*(vec4(-0.008,-0.042,0.003,-0.035)+u*vec4(-0.028,0.02,-0.004,-0.015)));
    return;
  }
- if(time<25.){
-   u=clamp((time-22.00)/3.00,0.,1.);
-   eye=vec3(-787.,6.6,-40.)+u*(vec3(-102.5,8.32,51.)+u*(vec3(41.,-9.14,19.5)+u*vec3(-18.5,14.22,-15.5)));
-   shot=vec4(-1.018,0.105,-0.052,0.943)+u*(vec4(0.,0.096,0.,0.)+u*(vec4(0.1305,0.0215,0.2395,-0.1715)+u*vec4(-0.1445,0.0065,-0.1305,0.0935)));
+ if(time<24.){
+   u=clamp((time-21.00)/3.00,0.,1.);
+   eye=vec3(-1260.,228.,64.)+u*(vec3(172.,-47.5,-90.5)+u*(vec3(66.,-26.,-41.5)+u*vec3(-13.,8.5,28.)));
+   shot=vec4(1.704,-0.149,0.008,1.38)+u*(vec4(-0.1,-0.024,-0.006,-0.115)+u*(vec4(-0.151,-0.03,-0.0095,-0.16)+u*vec4(0.087,0.028,0.0045,0.095)));
    return;
  }
- if(time<28.){
-   u=clamp((time-25.00)/3.00,0.,1.);
-   eye=vec3(-867.,20.,15.)+u*(vec3(-76.,32.7,43.5)+u*(vec3(8.,38.6,-9.)+u*vec3(-4.,-19.3,-2.5)));
-   shot=vec4(-1.032,0.229,0.057,0.865)+u*(vec4(-0.1725,0.1585,0.0875,-0.0625)+u*(vec4(-0.294,0.262,0.023,0.022)+u*vec4(0.1355,-0.2275,-0.0445,-0.0065)));
+ if(time<27.){
+   u=clamp((time-24.00)/3.00,0.,1.);
+   eye=vec3(-1035.,163.,-40.)+u*(vec3(265.,-74.,-89.5)+u*(vec3(101.8776115,-39.,7.730043)+u*vec3(-61.8776115,30.,6.769957)));
+   shot=vec4(1.54,-0.175,-0.003,1.2)+u*(vec4(-0.141,0.,-0.0115,-0.15)+u*(vec4(0.148,0.162,-0.013,-0.06)+u*vec4(-0.125,-0.108,0.0125,0.09)));
    return;
  }
- if(time<31.){
-   u=clamp((time-28.00)/3.00,0.,1.);
-   eye=vec3(-939.,72.,47.)+u*(vec3(-72.,52.,18.)+u*(vec3(2.5,7.,-24.)+u*vec3(-2.5,-7.,10.)));
-   shot=vec4(-1.363,0.422,0.123,0.818)+u*(vec4(-0.354,0.,0.,-0.038)+u*(vec4(-0.2115,-0.063,-0.1665,-0.011)+u*vec4(0.1885,-0.016,0.0765,0.02)));
+ if(time<30.){
+   u=clamp((time-27.00)/3.00,0.,1.);
+   eye=vec3(-730.,80.,-115.)+u*(vec3(283.1223885,-62.,-53.730043)+u*(vec3(29.007106,31.,10.079828)+u*vec3(-50.8847175,-10.,11.190129)));
+   shot=vec4(1.422,-0.121,-0.015,1.08)+u*(vec4(-0.22,0.,0.,0.)+u*(vec4(-0.224,-0.095523,-0.0045,0.31)+u*vec4(0.122,0.063682,0.0135,-0.18)));
    return;
  }
- if(time<34.){
-   u=clamp((time-31.00)/3.00,0.,1.);
-   eye=vec3(-1011.,124.,51.)+u*(vec3(-74.5,45.,0.)+u*(vec3(2.5,-8.5,-51.5)+u*vec3(-5.,1.5,29.5)));
-   shot=vec4(-1.74,0.343,0.033,0.789)+u*(vec4(-0.2115,-0.174,-0.1035,0.)+u*(vec4(0.285,-0.253,-0.082,0.008)+u*vec4(-0.1195,0.158,0.0685,-0.001)));
+ if(time<33.){
+   u=clamp((time-30.00)/3.00,0.,1.);
+   eye=vec3(-468.755223,39.,-147.460086)+u*(vec3(188.482448,-30.,0.)+u*(vec3(-122.427952,17.,66.0051755)+u*vec3(49.665623,-6.,-34.2691025)));
+   shot=vec4(1.1,-0.152841,-0.006,1.21)+u*(vec4(-0.302,0.,0.0315,0.08)+u*(vec4(0.166,0.026522,0.099,-0.105)+u*vec4(-0.146,-0.010422,-0.0765,0.055)));
    return;
  }
- if(time<37.){
-   u=clamp((time-34.00)/3.00,0.,1.);
-   eye=vec3(-1088.,162.,29.)+u*(vec3(-84.5,32.5,-14.5)+u*(vec3(-19.5,-5.5,8.)+u*vec3(12.,0.,-0.5)));
-   shot=vec4(-1.786,0.074,-0.084,0.796)+u*(vec4(0.,-0.206,-0.062,0.013)+u*(vec4(0.719,0.063,0.103,0.0135)+u*vec4(-0.344,0.,-0.048,-0.0075)));
+ if(time<36.){
+   u=clamp((time-33.00)/3.00,0.,1.);
+   eye=vec3(-353.035104,20.,-115.724013)+u*(vec3(92.623413,-14.,29.2030435)+u*(vec3(-29.706187,8.,-8.779525)+u*vec3(6.609481,-3.,6.2464955)));
+   shot=vec4(0.818,-0.136741,0.048,1.24)+u*(vec4(-0.408,0.021778,0.,0.035)+u*(vec4(-0.1885,-0.016861,-0.019,-0.015)+u*vec4(0.0625,0.022539,0.008,0.02)));
    return;
  }
  if(time<39.){
-   u=clamp((time-37.00)/2.00,0.,1.);
-   eye=vec3(-1180.,189.,22.)+u*(vec3(-58.3333333,14.3333333,0.)+u*(vec3(-0.6666667,-2.5,30.)+u*vec3(3.,1.1666667,-12.)));
-   shot=vec4(-1.411,-0.069,-0.091,0.815)+u*(vec4(0.2706667,-0.0533333,0.,0.0116667)+u*(vec4(-0.4878333,0.0595,0.2381667,0.0461667)+u*vec4(0.1441667,-0.0291667,-0.1351667,-0.0268333)));
+   u=clamp((time-36.00)/3.00,0.,1.);
+   eye=vec3(-283.508397,11.,-89.053999)+u*(vec3(53.039482,-7.,30.38348)+u*(vec3(-18.825381,2.945,7.9195195)+u*vec3(2.338156,-0.945,-4.2060535)));
+   shot=vec4(0.284,-0.109285,0.037,1.28)+u*(vec4(-0.5975,0.055673,-0.014,0.065)+u*(vec4(-0.224,0.0563645,0.0035,0.06)+u*vec4(0.1605,-0.0281475,-0.0065,-0.035)));
    return;
  }
  if(time<42.){
    u=clamp((time-39.00)/3.00,0.,1.);
-   eye=vec3(-1236.,202.,40.)+u*(vec3(-76.,19.25,36.)+u*(vec3(5.,-1.5,16.)+u*vec3(3.,1.25,-7.)));
-   shot=vec4(-1.484,-0.092,0.012,0.846)+u*(vec4(-0.40875,-0.03275,0.10625,0.03525)+u*(vec4(-0.439,0.0035,-0.0385,-0.0395)+u*vec4(0.13975,-0.00175,-0.00975,0.02825)));
+   eye=vec3(-246.95614,6.,-54.957053)+u*(vec3(22.403188,-3.945,33.6043585)+u*(vec3(-20.044019,1.395,3.3174155)+u*vec3(5.89495,-0.34,-3.810003)));
+   shot=vec4(-0.377,-0.025395,0.02,1.37)+u*(vec4(-0.564,0.0839595,-0.0265,0.08)+u*(vec4(0.1125,0.007492,-0.055,-0.01)+u*vec4(-0.0155,-0.0074225,0.0455,0.)));
    return;
  }
  if(time<45.){
    u=clamp((time-42.00)/3.00,0.,1.);
-   eye=vec3(-1304.,221.,85.)+u*(vec3(-57.,20.,47.)+u*(vec3(12.5,4.,23.)+u*vec3(-1.5,-3.,-21.)));
-   shot=vec4(-2.192,-0.123,0.07,0.87)+u*(vec4(-0.8675,-0.031,0.,0.041)+u*(vec4(-0.3135,-0.015,-0.0515,-0.0735)+u*vec4(0.154,0.015,0.0245,0.0905)));
+   eye=vec3(-238.702021,3.11,-21.845282)+u*(vec3(0.,-2.175,28.8091805)+u*(vec3(-4.278946,-0.03,-5.890708)+u*vec3(1.872105,0.745,1.5881175)));
+   shot=vec4(-0.844,0.058634,-0.016,1.44)+u*(vec4(-0.3855,0.076676,0.,0.06)+u*(vec4(0.124,0.0150135,0.001,0.03)+u*vec4(-0.0425,-0.0223665,0.001,-0.04)));
    return;
  }
  if(time<48.){
    u=clamp((time-45.00)/3.00,0.,1.);
-   eye=vec3(-1350.,242.,134.)+u*(vec3(-36.5,19.,30.)+u*(vec3(14.5,1.5,-27.)+u*vec3(-5.,-3.5,8.)));
-   shot=vec4(-3.219,-0.154,0.043,0.928)+u*(vec4(-1.0325,-0.016,-0.0295,0.1655)+u*(vec4(-0.323,0.029,-0.003,0.2045)+u*vec4(0.3175,-0.014,0.0005,-0.097)));
+   eye=vec3(-241.108862,1.65,2.661308)+u*(vec3(-2.941577,0.,21.792117)+u*(vec3(-2.0684555,0.045,-3.858574)+u*vec3(1.5337195,0.065,1.144101)));
+   shot=vec4(-1.148,0.127957,-0.014,1.49)+u*(vec4(-0.265,0.0396035,0.005,0.)+u*(vec4(0.047,-0.049555,0.006,-0.065)+u*vec4(-0.008,0.0198355,-0.003,0.025)));
    return;
  }
- if(time<50.){
-   u=clamp((time-48.00)/2.00,0.,1.);
-   eye=vec3(-1377.,259.,145.)+u*(vec3(-15.,7.6666667,0.)+u*(vec3(7.,-3.3333333,0.)+u*vec3(-4.,-0.3333333,0.)));
-   shot=vec4(-4.257,-0.155,0.011,1.201)+u*(vec4(-0.484,0.,-0.0226667,0.189)+u*(vec4(0.3523333,0.111,-0.0266667,0.21)+u*vec4(-0.1443333,-0.074,0.0253333,-0.203)));
+ if(time<51.){
+   u=clamp((time-48.00)/3.00,0.,1.);
+   eye=vec3(-244.585175,1.76,21.738952)+u*(vec3(-2.4773295,0.285,17.507272)+u*(vec3(0.519621,-0.125,-2.6568515)+u*vec3(0.4793625,0.3,1.0864795)));
+   shot=vec4(-1.374,0.137841,-0.006,1.45)+u*(vec4(-0.195,0.,0.008,-0.055)+u*(vec4(0.041,-0.049186,0.008,-0.03)+u*vec4(-0.01,0.017716,-0.008,0.015)));
    return;
  }
- if(time<53.){
-   u=clamp((time-50.00)/3.00,0.,1.);
-   eye=vec3(-1389.,263.,145.)+u*(vec3(-19.5,0.,0.)+u*(vec3(-0.5,-2.5,84.5)+u*vec3(-1.,-1.5,-44.5)));
-   shot=vec4(-4.533,-0.118,-0.013,1.397)+u*(vec4(-0.3185,0.,0.,0.)+u*(vec4(0.483,-0.054,0.0405,0.105)+u*vec4(-0.3875,0.026,-0.0145,-0.133)));
+ if(time<54.){
+   u=clamp((time-51.00)/3.00,0.,1.);
+   eye=vec3(-246.063521,2.22,37.675852)+u*(vec3(0.,0.935,15.4530075)+u*(vec3(0.103608,0.135,-1.2030825)+u*vec3(0.610946,0.34,0.71919)));
+   shot=vec4(-1.538,0.106371,0.002,1.38)+u*(vec4(-0.143,-0.045224,0.,-0.07)+u*(vec4(0.0465,-0.0121225,-0.003,-0.01)+u*vec4(-0.0255,-0.0016315,0.002,0.01)));
    return;
  }
- if(time<56.){
-   u=clamp((time-53.00)/3.00,0.,1.);
-   eye=vec3(-1410.,259.,185.)+u*(vec3(-23.5,-9.5,35.5)+u*(vec3(-8.,-11.,-4.5)+u*vec3(5.5,5.5,0.)));
-   shot=vec4(-4.756,-0.146,0.013,1.369)+u*(vec4(-0.515,-0.03,0.0375,-0.189)+u*(vec4(-0.4635,-0.036,0.041,-0.4205)+u*vec4(0.1715,0.034,-0.0295,0.2595)));
-   return;
- }
- if(time<59.){
-   u=clamp((time-56.00)/3.00,0.,1.);
-   eye=vec3(-1436.,244.,216.)+u*(vec3(-23.,-15.,26.5)+u*(vec3(5.75,-3.,-7.)+u*vec3(-2.75,3.,2.5)));
-   shot=vec4(-5.563,-0.178,0.062,1.019)+u*(vec4(-0.9275,0.,0.031,-0.2515)+u*(vec4(-0.524861,0.05,-0.023,0.044)+u*vec4(0.404361,-0.027,0.005,0.0545)));
-   return;
- }
- if(time<61.){
-   u=clamp((time-59.00)/2.00,0.,1.);
-   eye=vec3(-1456.,229.,238.)+u*(vec3(-13.1666667,-8.,13.3333333)+u*(vec3(13.3333333,5.5,-18.1666667)+u*vec3(-13.1666667,-3.5,16.8333333)));
-   shot=vec4(-6.611,-0.155,0.075,0.866)+u*(vec4(-0.509426,0.0126667,0.,0.)+u*(vec4(0.2763887,0.0046667,-0.0535,0.151)+u*vec4(-0.087148,-0.0073333,0.0295,-0.082)));
-   return;
- }
- if(time<63.){
-   u=clamp((time-61.00)/2.00,0.,1.);
-   eye=vec3(-1469.,223.,250.)+u*(vec3(-26.,-7.5,27.5)+u*(vec3(-31.5,-4.5,38.)+u*vec3(18.5,3.,-22.5)));
-   shot=vec4(-6.9311853,-0.145,0.051,0.935)+u*(vec4(-0.2180927,0.,-0.0185,0.056)+u*(vec4(0.2671853,-0.0845,0.0115,-0.0285)+u*vec4(-0.1650926,0.0455,-0.006,0.0155)));
-   return;
- }
- if(time<65.){
-   u=clamp((time-63.00)/2.00,0.,1.);
-   eye=vec3(-1508.,214.,293.)+u*(vec3(-33.5,-7.5,36.)+u*(vec3(3.,2.5,-4.5)+u*vec3(2.5,-1.,-2.5)));
-   shot=vec4(-7.0471853,-0.184,0.038,0.978)+u*(vec4(-0.179,-0.0325,-0.0135,0.0455)+u*(vec4(-0.1445,-0.013,-0.0005,0.0065)+u*vec4(0.0815,0.0195,0.,-0.004)));
-   return;
- }
- if(time<67.){
-   u=clamp((time-65.00)/2.00,0.,1.);
-   eye=vec3(-1536.,208.,322.)+u*(vec3(-20.,-5.5,19.5)+u*(vec3(14.,-1.1,-15.6)+u*vec3(-6.,1.6,6.1)));
-   shot=vec4(-7.2891853,-0.21,0.024,1.026)+u*(vec4(-0.2235,0.,-0.0145,0.0465)+u*(vec4(-0.0231,0.1256,0.0003,-0.0033)+u*vec4(0.0416,-0.0736,-0.0008,0.0018)));
-   return;
- }
- if(time<69.5){
-   u=clamp((time-67.00)/2.50,0.,1.);
-   eye=vec3(-1548.,203.,332.)+u*(vec3(-12.5,-3.625,8.25)+u*(vec3(8.5,4.25,-10.)+u*vec3(-6.,-1.625,5.75)));
-   shot=vec4(-7.4941853,-0.158,0.009,1.071)+u*(vec4(-0.181125,0.038,-0.020375,0.056625)+u*(vec4(0.12525,-0.043,-0.01175,0.00225)+u*vec4(-0.050125,0.016,0.010125,-0.001875)));
-   return;
- }
- if(time<72.){
-   u=clamp((time-69.50)/2.50,0.,1.);
-   eye=vec3(-1558.,202.,336.)+u*(vec3(-13.5,0.,5.5)+u*(vec3(-0.8125,0.,1.1875)+u*vec3(-2.6875,1.,0.3125)));
-   shot=vec4(-7.6001853,-0.147,-0.013,1.128)+u*(vec4(-0.081,0.,-0.0135,0.0555)+u*(vec4(-0.006,-0.126,0.012,0.0143125)+u*vec4(0.031,0.084,-0.0035,-0.0158125)));
-   return;
- }
- if(time<76.){
-   u=clamp((time-72.00)/4.00,0.,1.);
-   eye=vec3(-1575.,203.,343.)+u*(vec3(-37.1,4.8,14.1)+u*(vec3(-34.3,8.4,11.8)+u*vec3(24.4,-5.2,-8.9)));
-   shot=vec4(-7.6561853,-0.189,-0.018,1.182)+u*(vec4(0.,0.,0.,0.0587)+u*(vec4(0.2595,0.0935,0.0575,-0.0474)+u*vec4(-0.1395,-0.0495,-0.0335,0.0197)));
+ if(time<57.){
+   u=clamp((time-54.00)/3.00,0.,1.);
+   eye=vec3(-245.348967,3.63,52.644967)+u*(vec3(2.040054,2.225,15.2044125)+u*(vec3(1.8946585,0.875,-0.087726)+u*vec3(-0.5691585,-0.06,0.3230235)));
+   shot=vec4(-1.66,0.047393,0.001,1.31)+u*(vec4(-0.1265,-0.0743635,0.,-0.06)+u*(vec4(-0.028,-0.0246815,0.006,0.045)+u*vec4(0.0235,0.009296,-0.004,-0.035)));
    return;
  }
  {
-   u=clamp((time-76.00)/4.00,0.,1.);
-   eye=vec3(-1622.,211.,360.)+u*(vec3(-32.5,6.,11.)+u*(vec3(12.8,-0.4,-7.5)+u*vec3(1.7,-1.6,1.5)));
-   shot=vec4(-7.5361853,-0.145,0.006,1.213)+u*(vec4(0.1005,0.0385,0.0145,0.023)+u*(vec4(0.0339,0.0187,-0.0145,-0.0025)+u*vec4(-0.0534,-0.0242,0.005,-0.0055)));
+   u=clamp((time-57.00)/3.00,0.,1.);
+   eye=vec3(-241.983413,6.67,68.084677)+u*(vec3(4.1218955,3.795,15.998031)+u*(vec3(5.9030963,5.605,16.0173588)+u*vec3(-5.1467548,-4.85,-15.4590378)));
+   shot=vec4(-1.791,-0.042356,0.003,1.26)+u*(vec4(-0.112,-0.0958385,0.,-0.075)+u*(vec4(-0.0457,-0.1039142,-0.0174,-0.14)+u*vec4(0.0647,0.0978247,0.0114,0.115)));
    return;
  }
-}
-vec3 flurries(vec3 c,vec2 screen,float hit,float amount){
- if(amount<.001)return c;
- for(int i=0;i<5;i++){
-   float k=float(i);
-   float phase=fract(t*(.104+.021*k)+.21*k);
-   float scale=10.+26.*(1.-phase)+.8*k;
-   vec2 q=screen*scale;
-   q+=vec2(-1.5*t+.619*sin(1.296*t+k),t*(2.87+.36*k))+k*13.7;
-   vec3 n=seeds(floor(q));
-   vec2 p=fract(q)-.24-.52*n.xy;
-   p.x+=.095*sin(t*2.01+k+n.x*8.);
-   p.y-=p.x*.33;
-   float fade=sin(phase*3.14159265);
-   float size=.026+.061*n.y*n.y;
-   float brightness=bell(length(p*vec2(1.,.69))/size)*st(.41,.87,n.z)*fade;
-   c+=vec3(.822,.895,1.)*amount*brightness*.638*st(.84,6.,hit);
- }
- return c;
 }
 void mainImage(out vec4 fragColor,in vec2 fc){
  float slot=fc.x;
  if(uProbe.z>.5)fc=uProbe.xy;
- float elapsed=mod(iTime,80.);
- t=elapsed-12.*st(36.,61.,elapsed);
- otono=st(8.,17.5,t)*(1.-st(22.,31.,t));
- invierno=st(21.,32.,t)*(1.-st(36.5,48.,elapsed));
- primavera=st(38.,50.,elapsed);
+ float elapsed=mod(iTime,60.);
+ t=elapsed-26.;
+ highView=1.-st(21.,39.,elapsed);
  vec2 view=fc/iResolution.xy;
  vec2 screen=(fc-iResolution.xy*.5)/iResolution.y;
  float aspect=iResolution.x/iResolution.y;
  float wide=st(.52,2.32,aspect);
  float phone=1.-st(.5,1.18,aspect);
  vec3 eye;vec4 shot;route(elapsed,eye,shot);
- float yaw=shot.x;
- float pitch=shot.y+.012*sin(t*1.24);
- float roll=shot.z+.009*sin(t*1.01+.12);
- float lens=shot.w*mix(.478+.522*wide,1.-.43*phone-.102*(1.-wide),st(6.,11.,t));
+ float yaw=shot.x-phone*.113*st(13.,22.,t)*(1.-st(26.,34.,t));
+ float pitch=shot.y+.005*sin(t*1.24);
+ float roll=shot.z+.004*sin(t*1.01+.12);
+ float lens=shot.w*(1.-.43*phone-.102*(1.-wide));
  lens=max(min(.344*aspect,1.051),lens);
  yaw+=uLook.x;
  pitch+=uLook.y;
@@ -2215,12 +1938,12 @@ void mainImage(out vec4 fragColor,in vec2 fc){
  float halo=exp(-length(arc)*8.9);
  float flare=exp(-abs(arc.x)*3.91)*bell(arc.y/.0087);
  float shine=sat(dot(sunDir,front));
- c+=(1.-.61*invierno)*(vec3(.562,.309,.128)*pow(sun,17.)*(.046+.107*st(.0,201.,d))
+ c+=(vec3(.562,.309,.128)*pow(sun,17.)*(.046+.107*st(.0,201.,d))
   +vec3(.114,.062,.019)*(halo+.421*flare)*shine);
- c=flurries(c,screen,d,invierno);
+
  float l=dot(c,vec3(.251,.672,.077));
- c=mix(vec3(l),c,.968-.156*invierno);
- c*=mix(vec3(1.031,1.002,.937),vec3(.933,.978,1.03),invierno);
+ c=mix(vec3(l),c,.968);
+ c*=vec3(1.031,1.002,.937);
  c+=vec3(-.013,.012,.028)*(1.-st(.032,.473,l));
  c*=1.117-.477*dot(view-.5,view-.5);
  c=max(vec3(.0),c);
@@ -2228,7 +1951,7 @@ void mainImage(out vec4 fragColor,in vec2 fc){
  c=1.122*c/(.996+.182*c);
  c+=vec3(.009,.011,.018);
  c+=.009*(hsh(fc+floor(t*24.)*vec2(5.9,7.3))-.5);
- fragColor=vec4(c*(1.-st(66.,67.98,t)),1.);
+ fragColor=vec4(c*(1.-st(58.,59.98,elapsed)),1.);
 }
 
 /*
