@@ -34,7 +34,7 @@ float lineD(vec2 p,vec2 a,vec2 b){
 }
 // Axes in metres, y up. Morning over Lago Nahuel Huapi.
 const vec3 sunDir=vec3(.85943,.17676,-.47971);
-float pixelAngle, t, highView;
+float pixelAngle=0., t=0., highView=0.;
 
 
 // Touch pick: 2 RGBA8 pixels encode world x/z at 1/8 m and footprint.
@@ -386,7 +386,10 @@ vec2 slabRay(vec3 origin,vec3 iv,vec3 extent){
  return vec2(max3(d-w),min3(d+w));
 }
 
-float decodeDepth(vec2 p){return p.x+p.y/255.;}
+// Interpolate signed elevations first. Clipping each submerged texel
+// before interpolation would extend dry ground by up to a full atlas cell.
+float bedMetres(vec2 p){return (p.x-3./255.+p.y/255.)*2400.;}
+float decodeDepth(vec2 p){return max(.0,bedMetres(p))/2400.;}
 
 // A 10.5 m cruising sloop. Both sides of the hull are quadrics. The
 // rail and the deck follow their intersections with a curved sheer line.
@@ -1306,7 +1309,7 @@ float horizonHit(vec3 ro,vec3 rd,float endT){
        else {prev=mid;above=g;}
      }
      float fraction=sat(above/max(.00001,above-gap));
-     d=mix(mix(prev,d,fraction),d,st(120.,180.,d));
+     d=mix(mix(prev,d,fraction),d,st(120.,180.,d)*st(5.,9.,p.y));
      return d;
    }
    if(d>=endT-.026)break;
@@ -1352,6 +1355,27 @@ vec3 canopy(vec2 p,float sprig){
  float peak=st(-.74,.15,h+.33*(sprig-.5));
  float edge=st(-.44,.37,-best.x*.99+best.y*.48+.71*(sprig-.5));
  return vec3(peak,edge,best.z);
+}
+// A single gravel bed above and below the waterline, in world metres.
+// Patches of pale shingle break up where wooded spurs reach the lake.
+vec3 shingle(vec2 p,float h,float width,out float beach){
+ float deposit=fb(.0137*p+vec2(8.21,37.3));
+ float pebbles=fb(.147*p+1.38*deposit);
+ float chips=mix(N(p*.95),.5,st(.38,1.86,width));
+ float patches=st(.37,.72,deposit+.36*(pebbles-.5));
+ float bay=st(-390.,-132.,p.x)*st(364.,561.,p.y)*(1.-st(209.,517.,p.x));
+ // The sunlit shingle beach is concentrated around the Mansa piers.
+ float port=1.-st(65.,174.,length((p-vec2(41.,594.))*vec2(.86,1.32)));
+ float slope=length(vec2(altitude(p+vec2(9.,.0))-altitude(p-vec2(9.,.0)),
+                          altitude(p+vec2(.0,9.))-altitude(p-vec2(.0,9.))))/9.;
+ float low=1.-st(.18,.68,slope);
+ beach=sat((.143+.88*patches+.4*port)*(.53+.47*bay)*(.34+.66*low));
+ float dry=st(.0,.69,h+.14*(pebbles-.5));
+ vec3 wet=mix(vec3(.149,.201,.196),vec3(.387,.393,.326),beach);
+ vec3 exposed=mix(vec3(.191,.208,.186),vec3(.637,.565,.426),beach);
+ vec3 gravel=mix(wet,exposed,dry);
+ float shards=st(.39,.63,pebbles+.28*(chips-.5));
+ return gravel*(.92+.35*(pebbles-.5)+.265*(chips-.5)+.19*shards);
 }
 vec3 distant(vec3 p,vec3 rd,float dist){
  vec4 meta=fetchLand(p.xz);
@@ -1523,19 +1547,20 @@ vec3 distant(vec3 p,vec3 rd,float dist){
  }
  }
  color+=vec3(.031,.053,.013)*highView*st(.14,.65,tuft);
- 
+
  color+=vec3(.227,.097,.033)*pow(facing,23.)*st(236.,3170.,dist);
  if(showLayer(L_TOWN))color=settlement(color,p,norm,dist);
- if(showLayer(L_SHORE) && p.y<5.5){
-   float stones=fb(p.xz*.18);
-   float grains=fb(p.xz*.97);
-   float sandbar=st(.32,.61,fb(p.xz*.012+12.));
-   float wet=st(.07,.74,p.y);
-   vec3 sand=mix(vec3(.164,.173,.14),vec3(.783,.66,.451),wet);
-   sand*=.55+.23*sun+.37*grains+.48*(stones-.44);
-   sand=mix(sand,vec3(.133,.16,.134),.45*sandbar);
-   float cover=st(.89,3.33,p.y+.59*(grains-.4)+2.35*(stones-.49));
-   color=mix(sand,color,max(cover,st(932.,2114.,dist)));
+ if(showLayer(L_SHORE) && p.y<6.){
+   float beach;
+   vec3 gravel=shingle(p.xz,p.y,footprint,beach);
+   float stones=fb(p.xz*.084+2.3*tuft);
+   float rise=p.y+1.26*(stones-.49)+.79*(leaf-.5);
+   float cover=st(.22+1.21*beach,1.3+1.89*beach,rise);
+   float coverShade=st(.29,.66,stones+.63*(tuft-.5));
+   float light=(.84+.18*nLight+.11*(sun-.38))*(.72+.28*max(coverShade,beach));
+   gravel*=mix(1.,light,st(.0,1.26,p.y));
+   gravel=mix(gravel,vec3(.364,.45,.514),.26*st(190.,1280.,dist));
+   color=mix(gravel,color,max(cover,st(780.,1710.,dist)));
  }
  return color;
 }
@@ -1824,7 +1849,7 @@ vec3 scene(vec3 ro,vec3 rd,float time,inout float d){
  vec3 c=vec3(0.);
  if(showLayer(L_BOAT))sailboat(ro,rd,time,d,c);
  float bird=d;
- vec3 flock;
+ vec3 flock=vec3(.0);
  if(showLayer(L_BIRDS) && (time< -14. || time>8.)){
     bool crest=time< -14.;
     float when=crest?time+80.:time-11.;
@@ -1961,31 +1986,51 @@ vec3 lakeMirror(vec3 p,vec3 ray,float depth){
  }
  float m=length(ray-sunDir);
  float warm=pow(sat(dot(ray,sunDir)),6.);
- if(showLayer(L_HILLS) && ray.y<.58){
-   float d=26.+12.*N(p.xz*.44);
+ // Keep a partial silhouette at grazing intersections. The width is
+ // angular, so a slope fading into the sky never switches in a single step.
+ float cover=0.;
+ vec3 reflectedLand=vec3(0.);
+ if(showLayer(L_HILLS) && ray.y<.84){
+   float d=5.8;
+   float spread=.052+.071*highView+.11*st(.18,.58,ray.y);
+   float visibility=1.-st(.63,.84,ray.y);
    for(int i=0;i<34;i++){
      vec3 x=p+ray*d;
      if(x.y>1530. || d>10200.)break;
      vec4 land=fetchLand(x.xz);
-     float h=decodeDepth(land.rg)*2400.;
-     if(h>x.y){
+     float h=bedMetres(land.rg);
+     float tree=showLayer(L_FOREST)?st(1.9,8.,h)*(1.-st(1460.,2730.,d)):.0;
+     float hill=h+tree*7.4;
+     float silhouette=st(-spread,spread,(hill-x.y)/d)*st(.0,2.8,hill);
+     if(silhouette>cover){
+       float previousCover=cover;
+       cover=silhouette;
        float treeShade=.78+.41*N(x.xz*.029);
        vec3 slope=vec3(.062,.093,.098)+vec3(.171,.141,.052)*land.a;
        slope*=treeShade;
        slope+=vec3(.191,.154,.121)*exp(-x.y*.024)*st(288.,1400.,d);
        slope+=vec3(.265,.147,.057)*exp(-m*7.26);
        vec3 haze=mix(vec3(.446,.521,.595),vec3(.966,.626,.352),warm);
-       return mix(slope,haze,1.-exp(-.000255*d));
+       vec3 sampleLight=mix(slope,haze,1.-exp(-.000255*d));
+       reflectedLand=mix(reflectedLand,sampleLight,1.-previousCover/max(.0001,cover));
+       if(cover>.996)break;
      }
-     d+=max(h<.03?68.+.083*d:22.+.085*d,min(590.,x.y-h));
+     float stepD=5.3+.183*d+st(25.,135.,d)*st(1.,22.,-h)*30.;
+     d+=min(600.,max(stepD,(x.y-max(.0,h))*.73));
    }
+   cover*=visibility;
  }
  vec2 uv=vec2(.5+atan(ray.x,ray.z)/TAU,.5+max(.003,asin(clamp(ray.y,-.999,.999)))/PI);
  vec3 sky=showLayer(L_CLOUDS)?textureLod(iChannel0,uv,0.).rgb:skyGradient(ray);
  sky=mix(sky,sky*vec3(.81,.94,1.17)+vec3(.0,.026,.052),.54*highView);
- if(!showLayer(L_SUN))return sky;
- return sky+vec3(.39,.267,.114)*exp(-m*22.)+vec3(.17,.226,.125)*exp(-m*62.)+
+ if(showLayer(L_SUN))sky+=vec3(.39,.267,.114)*exp(-m*22.)+vec3(.17,.226,.125)*exp(-m*62.)+
      vec3(2.38,1.752,1.412)*(1.-st(.012,.013+pixelAngle,m));
+ return mix(sky,reflectedLand,cover);
+}
+
+// Beer-Lambert transmission (shader-skills, glsl/water.glsl).
+vec3 beerTransmittance(vec3 extinction,float pathLength){
+ return exp(-max(extinction,vec3(0.))*max(pathLength,.0));
 }
 
 vec3 surface(vec3 o,vec3 rd,float depth){
@@ -2011,7 +2056,13 @@ vec3 surface(vec3 o,vec3 rd,float depth){
  float fres=fresnelSchlick(abs(dot(rd,n)),vec3(.027)).r;
  float delta=length(reflected-sunDir);
  vec4 shoal=fetchLand(point.xz);
- float shallow=showLayer(L_SHORE) ? shoal.a : .0;
+ float bedDepth=max(.0,-bedMetres(shoal.rg));
+ float shallow=showLayer(L_SHORE) ? mix(1.,shoal.a,st(.0,2.2,bedDepth)) : .0;
+ float shade=showLayer(L_HILLS)?shoal.b:0.;
+ if(!showLayer(L_HILLS) && bedMetres(shoal.rg)>=.0){
+    bedDepth=28.;
+    shallow=.0;
+ }
  vec3 body=mix(vec3(.008,.124,.169),vec3(.076,.391,.327),shallow);
  body+=vec3(.029,.066,.074)*fb(.193*point.xz);
  body=mix(body,vec3(.224,.38,.377),wash);
@@ -2024,16 +2075,27 @@ vec3 surface(vec3 o,vec3 rd,float depth){
  c+=mix(vec3(.602,.826,1.),vec3(1.,.824,.547),pow(sat(dot(rd,sunDir)),10.))*drops.z;
  if(highView>.001){
     vec2 p=point.xz;
-    float shadow=exp(-.008*abs(altitude(p+.281*vec2(240.,94.))));
-    float uneven=fb(vec2(.0022,.0061)*p+vec2(t*.012,0.));
+
+    float uneven=fb(vec2(.0032,.0061)*p+vec2(t*.012,0.));
     float wind=N(p*vec2(.022,.036)+vec2(0.,.075*t));
     float rough=fb(vec2(.027,.071)*p+6.*uneven);
-    float thin=fb(vec2(.058,.387)*p+8.73*uneven+.17*t);
+    float thin=fb(vec2(.051,.296)*p+8.73*uneven+.17*t);
+    float chop=N(rot*p*vec2(.323,.55)+vec2(.14,-.27)*t+rough);
+    float resolved=1.-st(1.12,5.24,pixelAngle*depth/max(.053,-rd.y));
+    float ruffle=(chop-.5)*resolved+.51*(thin-.5);
+    // Wind streaks have a fixed compass bearing. Short crests fade
+    // with projected size before they can turn into isolated specks.
+    vec2 drift=mat2(.81,.5864,-.5864,.81)*p;
+    vec2 lane=drift*vec2(.078,.68)+vec2(2.81*rough,.69*t+1.46*uneven);
+    float crest=N(lane)-.5;
+    float crossWind=N(lane*vec2(2.48,1.61)-vec2(.04*t,.22*t))-.5;
     vec3 blue=mix(vec3(.009,.117,.219),vec3(.061,.311,.372),.79*uneven+.21*wind);
-    blue+=vec3(.021,.037,.036)*(rough+thin-1.)*2.35;
+    blue+=vec3(.027,.048,.054)*(rough+thin-1.);
+    blue+=vec3(.018,.025,.031)*ruffle*(.52+.75*wind);
+    blue+=vec3(.029,.046,.045)*(crest+.63*crossWind)*(.53+.79*wind)*resolved;
     float stripe=length((reflected-sunDir)*vec3(.57,1.,1.));
     float sunset=exp(-stripe*6.6);
-    float beam=exp(-abs(dot(normalize(rd.xz),vec2(.47971,.85943)))*6.3)
+    float beam=exp(-abs(dot(rd.xz/max(length(rd.xz),.0001),vec2(.47971,.85943)))*6.3)
       *st(-.51,.27,dot(rd,sunDir));
     float blaze=pow(sat(.163*wind+.529*thin+.308*rough),3.);
     if(showLayer(L_GLINT) && showLayer(L_SUN)){
@@ -2042,18 +2104,40 @@ vec3 surface(vec3 o,vec3 rd,float depth){
     }
     blue+=vec3(.101,.11,.13)*st(650.,2810.,depth);
     // The protected eastern bay changes from cobalt to turquoise in the shallows.
-    float fringe=pow(sat(shallow),.77);
+    float fringe=shallow*(.789+.398*rough+.09*ruffle);
     float green=st(-285.,-46.,p.x);
     blue*=mix(vec3(.66,.81,.985),vec3(.72,.989,1.01),green);
-    blue+=vec3(.021,.294,.244)*fringe*(.45+.55*green);
-    blue+=vec3(.123,.136,.076)*shoal.b*fringe;
+    blue+=vec3(.003,.246,.189)*fringe*(.54+.46*green);
+    blue=mix(blue,blue*vec3(.62,.88,.93),st(.0,.72,fringe)*(1.-green*.69));
     vec3 mist=mix(vec3(.347,.45,.5),vec3(.951,.676,.441),pow(sat(dot(rd,sunDir)),5.8));
     if(showLayer(L_MIST))blue=mix(blue,mist,.79*st(1720.,6470.,depth));
-    if(showLayer(L_HILLS))blue=mix(blue,blue*vec3(.44,.74,.84),1.-shadow);
-    c=mix(c,blue+.231*reflection*vec3(.911,.924,1.),.93*highView);
+    if(showLayer(L_HILLS))blue=mix(blue,blue*vec3(.44,.74,.84),shade);
+    float shine=.148+.082*st(.49,.92,1.+rd.y);
+    c=mix(c,blue+shine*reflection*vec3(.911,.924,1.),.93*highView);
     c+=vec3(.326,.735,.961)*drops.z*highView;
  }
- return aerial(c,o,rd,min(mix(616.,316.,highView),depth*.71));
+ // Approximate a refracted ray through the shallow shelf. As the
+ // optical path vanishes the water meets the exposed gravel continuously.
+ if(showLayer(L_SHORE) && bedDepth<12. && depth<1710.){
+   vec3 through=refract(rd,n,.75019);
+   float travel=bedDepth/max(.57,-through.y);
+   vec2 bottom=point.xz+through.xz*travel;
+   float corrected=max(.0,-bedMetres(fetchLand(bottom).rg))/max(.57,-through.y);
+   travel=mix(travel,clamp(corrected,.46*travel,1.57*travel),.71);
+   float beach;
+   vec3 gravel=shingle(point.xz+through.xz*travel,.0,pixelAngle*depth,beach);
+   float gravelPatch=fb(bottom*.087+.146*fb(bottom*.214));
+   float shallows=st(.0,2.8,bedDepth);
+   gravel*=1.-.32*shade*st(.0,1.64,bedDepth);
+   c*=1.+(.33*(gravelPatch-.50)-.18*(1.-beach))*(1.-st(3.,11.,bedDepth));
+   c+=vec3(.052,.069,.039)*st(.49,.75,gravelPatch)*shallows*(1.-st(4.,11.,bedDepth));
+   vec3 T=beerTransmittance(vec3(.79,.387,.289),travel);
+   float seeBed=(1.-st(7.,12.,bedDepth))*(1.-st(780.,1710.,depth));
+   c=mix(c,gravel,T*seeBed*(1.-.72*fres*st(.0,1.52,travel)));
+ }
+ c=aerial(c,o,rd,min(mix(616.,316.,highView),depth*.71));
+ if(depth>7600. && showLayer(L_MIST))c=mix(c,cloudscape(rd),st(7600.,11498.,depth));
+ return c;
 }
 
 // A single continuous Hermite rail. Time in seconds, positions in metres.
@@ -2240,7 +2324,7 @@ void mainImage(out vec4 fragColor,in vec2 fc){
 
 /*
 Contains code and techniques adapted from gokayfem/shader-skills,
-templates/{terrain,cloudline-forest,ocean}.glsl, glsl/shading.glsl and
+templates/{terrain,cloudline-forest,ocean}.glsl, glsl/{water,shading}.glsl and
 multipass/forest-lod (shared seeds, branch structure and foliage lighting).
 https://github.com/gokayfem/shader-skills
 

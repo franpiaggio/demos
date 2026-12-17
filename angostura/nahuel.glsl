@@ -36,11 +36,12 @@ float lineD(vec2 p,vec2 a,vec2 b){
 const vec3 sunDir=vec3(.85943,.17676,-.47971);
 const float PI=3.14159265;
 const float worldSize=3600.;
+// Reserve three coarse steps for submerged slopes. Zero metres is
+// exactly representable, and the height precision on land is unchanged.
 vec2 encodeDepth(float n){
- float x=sat(n)*255.;
+ float x=sat(n+3./255.)*255.;
  return vec2(floor(x)/255.,fract(x));
 }
-float decodeDepth(vec2 p){return p.x+p.y/255.;}
 // Origin: Mirador Bahía Mansa at 40.788184 S, 71.6573168 W. East X, north Z.
 // Resampled Mapzen Terrain Tiles via AWS Open Data. SRTM and GMTED2010
 // data courtesy of the U.S. Geological Survey. Local lake datum 769 m.
@@ -1228,15 +1229,35 @@ vec4 terrain(vec2 p){
  float bankDist=basin(p);
  if(core>.0)bankDist=mix(bankDist,bayDistance(p),core);
  float broken=fb(.041*p+18.);
- bankDist+=(broken-.484)*6.7+(N(p*.306)-.5)*2.24;
+ // The depth field continues beneath the shoreline. Keep the deepest
+ // part of the lake clamped; these are visual estimates, not soundings.
+ float cove=st(-380.,-140.,p.x)*st(365.,551.,p.y)*(1.-st(217.,514.,p.x));
+ float bar=fb(p*.014+vec2(23.2,-5.3));
+ float beaches=cove*(.52+.48*st(.22,.64,bar));
+ float grade=max(.105,.168+.39*(1.-beaches)+.81*steep+.29*(broken-.48));
+ bankDist+=(broken-.484)*4.3+(N(p*.21)-.5)*.91;
  if(bankDist<=.0){
-   float shelf=(1.-st(0.,45.+82.*broken,-bankDist))*(.73+.27*N(p*.046));
-   return vec4(.0,.0,st(-4.2,.0,bankDist),shelf);
+   float offshore=-bankDist;
+   float toe=min(grade,.82);
+   // Broad gravel fans in the bay, broken by deeper rock channels.
+   float fan=fb(p*.0073+vec2(.8,3.36)+.57*bar);
+   float cut=st(.29,.72,fan+.38*(bar-.5));
+   float shelfSlope=(.132+.188*(1.-cove)+.29*min(steep,1.))*(.47+1.06*cut);
+   float bottom=toe*min(3.,offshore)+shelfSlope*max(.0,offshore-3.);
+   bottom+=(.093+.129*bar)*max(.0,offshore-38.);
+   float shelf=(1.-st(1.,19.,bottom))*(.70+.30*cove);
+   // Cache soft shelter from the slopes facing the morning sun.
+   float shelter=.0;
+   if(offshore<238.){
+     for(int k=0;k<4;k++){
+       float r=27.*exp2(float(k)*1.12);
+       float rise=lowHeight(p+sunDir.xz*r);
+       shelter=max(shelter,st(.064,.38,rise/r)*(1.-.19*float(k)));
+     }
+     shelter*=1.-st(125.,238.,offshore);
+   }
+   return vec4(encodeDepth(-bottom/2400.),shelter,shelf);
  }
- // Fine shingle in the coves and steep, wooded approaches on the headlands.
- float beaches=st(-380.,-140.,p.x)*st(365.,551.,p.y)*(1.-st(217.,514.,p.x));
- float grade=.168+.39*(1.-beaches)+.81*steep+.37*(broken-.48);
- grade=max(grade,.105);
  float ramp=max(.0,bankDist*grade);
  float edgeHeight=mix(ramp,max(h,min(2.86,bankDist*.196)),st(4.,29.+14.*beaches,bankDist));
  h=mix(edgeHeight,max(h,1.79+17.*st(.0,1.,steep)),st(40.,92.,bankDist));
@@ -1250,7 +1271,7 @@ vec4 terrain(vec2 p){
  float y=max(.0,h+detail);
  // Weathered upper ledge on the surveyed lookout, in the local DEM cell.
  if(radius<36.)y=mix(108.7+.06*p.y-.24*p.x,y,st(10.,36.,radius));
- if(y<.025)return vec4(.0);
+ if(y<.025)return vec4(encodeDepth(y/2400.),.0,1.);
  for(int i=0;i<9;i++){
    float t=15.*exp2(float(i)*1.05);
    float dh=lowHeight(p+sunDir.xz*t)-h;

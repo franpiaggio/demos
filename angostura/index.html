@@ -7,7 +7,7 @@
 <title>Quetrihué · Villa La Angostura</title>
 <meta name="description" content="Un vuelo en GLSL sobre el istmo de Quetrihué, desde el mirador de Bahía Mansa hasta un velero en el Nahuel Huapi.">
 <meta property="og:title" content="Quetrihué · Villa La Angostura">
-<meta property="og:image" content="https://franpiaggio.github.io/visualizador/demos/angostura/portada.webp?v=2">
+<meta property="og:image" content="https://franpiaggio.github.io/visualizador/demos/angostura/portada.webp?v=3">
 <meta property="og:type" content="website">
 <style>
 html,body{margin:0;overflow:hidden;background:#111a24;overscroll-behavior:none}
@@ -146,7 +146,7 @@ async function read(file) {
   if (!response.ok) throw Error(file + ' ' + response.status);
   return response.text();
 }
-const sources = inline || Promise.all([read('./nahuel.glsl?v=2'), read('./quetrihue.glsl?v=2')]);
+const sources = inline || Promise.all([read('./nahuel.glsl?v=3'), read('./quetrihue.glsl?v=3')]);
 
 function build(body, animated) {
   const program = gl.createProgram();

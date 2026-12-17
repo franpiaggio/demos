@@ -1,8 +1,8 @@
 # Quetrihué · Villa La Angostura
 
-[Ver el vuelo](https://franpiaggio.github.io/visualizador/demos/angostura/?v=2) · [Las dos bahías](https://franpiaggio.github.io/visualizador/demos/angostura/?v=2#t=14.5&pause) · [Abrir las capas](https://franpiaggio.github.io/visualizador/demos/angostura/?v=2#t=17&pause&debug) · [Seguir al velero](https://franpiaggio.github.io/visualizador/demos/angostura/?v=2#t=32)
+[Ver el vuelo](https://franpiaggio.github.io/visualizador/demos/angostura/?v=3) · [Las dos bahías](https://franpiaggio.github.io/visualizador/demos/angostura/?v=3#t=14.5&pause) · [Abrir las capas](https://franpiaggio.github.io/visualizador/demos/angostura/?v=3#t=17&pause&debug) · [Seguir al velero](https://franpiaggio.github.io/visualizador/demos/angostura/?v=3#t=32)
 
-[![Vista aérea del istmo de Quetrihué entre Bahía Brava y Bahía Mansa](portada.webp)](https://franpiaggio.github.io/visualizador/demos/angostura/?v=2)
+[![Vista aérea del istmo de Quetrihué entre Bahía Brava y Bahía Mansa](portada.webp)](https://franpiaggio.github.io/visualizador/demos/angostura/?v=3)
 
 En [Bandurrias](../bandurrias/) el vuelo se orientaba por los techos de San Martín de los Andes. Acá la referencia es la estrecha franja de bosque que le dio nombre a Villa La Angostura. El giro deja ver las dos orillas del mismo lago sin entrar al centro.
 
@@ -10,14 +10,14 @@ En [Bandurrias](../bandurrias/) el vuelo se orientaba por los techos de San Mart
 
 | Tiempo | Qué se ve |
 | --- | --- |
-| [0–9 s](https://franpiaggio.github.io/visualizador/demos/angostura/?v=2#t=0) | El mirador Bahía Mansa, las rocas y el bosque de la península de Quetrihué. |
-| [9–21 s](https://franpiaggio.github.io/visualizador/demos/angostura/?v=2#t=9) | La cámara gana altura. El muelle largo de Bahía Brava queda a la izquierda. El muelle Modesta Victoria entra por la derecha, sobre Bahía Mansa. La isla Fray Menéndez aparece detrás. |
-| [21–32 s](https://franpiaggio.github.io/visualizador/demos/angostura/?v=2#t=21) | El giro hacia el este deja entrever El Messidor, entre los árboles de la ladera. La cámara baja sobre los amarres. |
-| [32–60 s](https://franpiaggio.github.io/visualizador/demos/angostura/?v=2#t=32) | El velero sale hacia el sudeste. La cámara alcanza su estela, baja a menos de dos metros del agua y lo acompaña de costado. |
+| [0–9 s](https://franpiaggio.github.io/visualizador/demos/angostura/?v=3#t=0) | El mirador Bahía Mansa, las rocas y el bosque de la península de Quetrihué. |
+| [9–21 s](https://franpiaggio.github.io/visualizador/demos/angostura/?v=3#t=9) | La cámara gana altura. El muelle largo de Bahía Brava queda a la izquierda. El muelle Modesta Victoria entra por la derecha, sobre Bahía Mansa. La isla Fray Menéndez aparece detrás. |
+| [21–32 s](https://franpiaggio.github.io/visualizador/demos/angostura/?v=3#t=21) | El giro hacia el este deja entrever El Messidor, entre los árboles de la ladera. La cámara baja sobre los amarres. |
+| [32–60 s](https://franpiaggio.github.io/visualizador/demos/angostura/?v=3#t=32) | El velero sale hacia el sudeste. La cámara alcanza su estela, baja a menos de dos metros del agua y lo acompaña de costado. |
 
 ![Mapa con la trayectoria de la cámara en rojo y el rumbo del velero en amarillo](recorrido.webp)
 
-El [trazado en GeoJSON](vuelo.geojson) guarda la posición cada medio segundo. La cámara recorre unos 738 m en planta y alcanza unos 298 m sobre el lago. Las franjas turquesas indican cercanía a la orilla. El vuelo y la navegación son ficticios.
+El [trazado en GeoJSON](vuelo.geojson) guarda la posición cada medio segundo. La cámara recorre unos 738 m en planta y alcanza unos 298 m sobre el lago. El turquesa marca las zonas de menor profundidad estimada. El vuelo y la navegación son ficticios.
 
 ## Para explorar
 
@@ -30,6 +30,12 @@ El [trazado en GeoJSON](vuelo.geojson) guarda la posición cada medio segundo. L
 [La página](index.html) usa WebGL 2. [El primer fragment shader](nahuel.glsl) genera al iniciar un atlas con elevación, iluminación, copas de árboles y cielo. [El segundo](quetrihue.glsl) calcula el vuelo, la visibilidad del terreno, los muelles, las aves, las velas, las olas y la luz de cada píxel. Una pasada final opcional suaviza los bordes. El navegador ajusta la resolución al tiempo por cuadro.
 
 Los datos geográficos están empaquetados en los shaders. La portada y el mapa ilustran esta guía. La escena se genera sin fotos, modelos ni texturas externas. Para probarla localmente, ejecutá `python3 -m http.server 8000` en la raíz del repositorio y abrí [localhost:8000/angostura/](http://localhost:8000/angostura/).
+
+## La orilla
+
+El shader interpola las alturas de la costa a ambos lados del nivel del lago. La misma grava continúa bajo el agua. A medida que aumenta el recorrido de la luz en el agua, el fondo pierde contraste y domina el color del lago. El reflejo de las laderas se mezcla con el del cielo según cuánto ocupa cada uno en la superficie ondulada.
+
+La forma de la costa viene de OpenStreetMap. La profundidad se estima a partir de la distancia a la orilla y la pendiente del terreno. La escena carece de mediciones batimétricas. La transmisión de la luz adapta [Beer-Lambert de Shader Skills](https://github.com/gokayfem/shader-skills/blob/main/skills/shader-art-coding/glsl/water.glsl).
 
 ## El bosque
 
