@@ -14,6 +14,8 @@ Cada carpeta contiene una demo, su punto de entrada en `index.html` y una guía 
 
 | Demo | Exploración | Código |
 | --- | --- | --- |
+| [Sima II · Conjunción](https://franpiaggio.github.io/visualizador/demos/sima-ii/) | Cinco lunas rodean un eclipse. Al otro lado, un cubo se abre en ocho piezas. | [`sima-ii/`](sima-ii/) |
+| [Sima](https://franpiaggio.github.io/visualizador/demos/sima/) | Un eclipse se parte en dos en un abismo de piedra negra y cobre. | [`sima/`](sima/) |
 | [Villa La Angostura](https://franpiaggio.github.io/visualizador/demos/angostura/) | Vuelo desde el mirador de Quetrihué sobre las dos bahías hasta un velero en el Nahuel Huapi. | [`angostura/`](angostura/) |
 | [Bandurrias](https://franpiaggio.github.io/visualizador/demos/bandurrias/) | Vuelo al atardecer desde el mirador hasta un velero en el Lácar. | [`bandurrias/`](bandurrias/) |
 | [La otra orilla](https://franpiaggio.github.io/visualizador/demos/la-otra-orilla/) | Una estrella cae en el Lácar y el agua empieza a reflejar otro cielo. | [`la-otra-orilla/`](la-otra-orilla/) |
