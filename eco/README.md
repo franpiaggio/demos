@@ -10,7 +10,7 @@ La pieza conserva los 18 pivotes, los 36 brazos y las 576 copas del [estudio de 
 
 ## Controles
 
-Tocá la escena para escuchar el recorrido. El parlante activa o silencia el sonido. Arrastrá para mirar alrededor durante el viaje o para girar alrededor de la escultura en una vista fija. Usá dos dedos o la rueda para hacer zoom. Volvé al recorrido con doble clic o desde el selector de vistas.
+Tocá la escena para escuchar el recorrido. El parlante activa o silencia el sonido. Arrastrá para mirar alrededor durante el viaje o para girar alrededor de la escultura en una vista fija. Usá dos dedos o la rueda para hacer zoom. Al soltar o dejar de usar la rueda, la cámara vuelve suavemente al encuadre actual, incluso en pausa. El recorrido sigue mientras mirás alrededor. Si elegiste una vista fija, vuelve a esa vista. Para pasar de una vista fija al recorrido, hacé doble clic o elegí **Recorrido** en el selector.
 
 | Tecla | Acción |
 | --- | --- |
