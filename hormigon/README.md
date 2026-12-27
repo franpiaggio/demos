@@ -25,4 +25,7 @@
 <td width="50%" align="center"><a href="https://franpiaggio.github.io/visualizador/arca/"><img src="../arca/cover.jpg" alt="Una esfera de aros dorados suspendida entre galerías de hormigón, frente a once pórticos circulares" width="100%"></a><br>Arca</td>
 <td width="50%" align="center"><a href="https://franpiaggio.github.io/visualizador/sima/"><img src="../sima/cover.jpg" alt="Un pozo de hormigón visto desde arriba, con un ojo redondo de anillos en la pared, un puente que entra en él y la misma estructura repetida más chica hacia el fondo" width="100%"></a><br>Sima</td>
 </tr>
+<tr>
+<td width="50%" align="center"><a href="https://franpiaggio.github.io/visualizador/di-octo/"><img src="../di-octo/cover.jpg" alt="Una corona de brazos de acero se pliega sobre una pasarela en un patio circular de hormigón" width="100%"></a><br>Di-Octo</td>
+</tr>
 </table>
