@@ -713,32 +713,6 @@ void annulus(vec3 o,float z,float front,float inner,float outer,float k,float i)
  vec3 p=o+rd*t;
  record(t,k,i,vec3(p.xy/radius*(inward?-1.:1.),0),vec3(p.xy,z-p.z));
 }
-void crown(){
- // Nervaduras fijas de la fachada.
- float t=(-3.16-ro.z)/rd.z;
- if(t<=0.||t>tHit+5.)return;
- vec2 xy=ro.xy+t*rd.xy;
- float dist=length(xy);
- if(dist<2.1||dist>14.)return;
- float stepA=TAU/36.;
- float start=floor(atan(xy.y,xy.x)/stepA+.5);
- for(int j=-2;j<=2;j++){
-  float idx=start+float(j);
-  float a=idx*stepA;
-  vec3 radial=unitXY(a),side=cross(FRONT,radial);
-  float len=2.15+.66*cos(a*4.)+.41*cos(a*12.);
-  float hinge=.052;
-  vec3 axis=radial*cos(hinge)+FRONT*sin(hinge);
-  vec3 z=cross(axis,side);
-  vec3 c=radial*3.93-FRONT*3.16;
-  vec3 v=ro-c;
-  vec3 o=vec3(dot(v,side),dot(v,axis)-len,dot(v,z));
-  vec3 d=vec3(dot(rd,side),dot(rd,axis),dot(rd,z));
-  float old=tHit;
-  block(o,d,vec3(.202,len,.239),6.,mod(idx,36.),SIDE,UP);
-  if(tHit<old)nn=side*nn.x+axis*nn.y+z*nn.z;
- }
-}
 void spires(){
  // Una hilera de contrafuertes se pierde en la bruma.
  if(rd.z>=-.01)return;
@@ -797,8 +771,6 @@ void temple(){
    box(vec3(signX*6.01,-3.68,-5.53),vec3(.54,8.35,1.45),2.,8.);
    box(vec3(signX*3.92,-6.85,-13.51),vec3(.806,11.21,2.82),7.,.212);
    box(vec3(signX*4.67,-6.95,-14.22),vec3(.241,12.14,1.61),2.,7.);
-   box(vec3(signX*4.18,-6.31,-15.12),vec3(.165,12.77,.18),2.,5.);
-   box(vec3(signX*6.01,.18,-6.04),vec3(.072,6.95,.26),2.,8.);
  }
  box(vec3(0,-9.,-6.2),vec3(4.66,6.,2.84),2.,6.);
  annulus(ro,-1.22,.42,2.06,2.294,3.,0.);
@@ -808,7 +780,12 @@ void temple(){
  annulus(ro,-2.46,1.01,3.18,3.42,3.,4.);
  annulus(ro,-2.64,3.28,2.89,4.279,3.,5.);
  annulus(ro,-3.37,12.77,2.4,3.113,3.,6.);
- crown();spires();sentinels();
+ // Un único tambor de hormigón escalonado y dos juntas en sombra.
+ annulus(ro,-2.91,1.12,4.21,4.435,3.,7.);
+ annulus(ro,-3.21,1.12,4.31,4.48,3.,8.);
+ annulus(ro,-3.46,2.22,4.44,5.33,3.,9.);
+ annulus(ro,-3.58,2.28,5.30,5.38,3.,10.);
+ spires();sentinels();
 }
 float throat(float i){return 1.34-.063*i;}
 void gallery(vec3 origin){
@@ -839,8 +816,8 @@ float cement(vec2 uv,float seed){
  float grout=max(repeatLine(uv.x,.29,.00089),repeatLine(uv.y,.143,.001));
  float f=fbm(uv*5.+seed);
  float leaks=noise(uv*vec2(18.,.65)+seed)+.53*noise(uv*vec2(100.,3.7));
- float tint=.50+.44*f+.32*hash12(cell+seed);
- tint*=1.-.43*smoothstep(.68,1.33,leaks);
+ float tint=.31+.69*f+.44*hash12(cell+seed);
+ tint*=1.-.42*smoothstep(.66,1.32,leaks);
  tint*=1.-grout*.62;
  vec2 dotUV=(abs(fract(g)-.5)-.268)*vec2(.29,.143);
  tint*=1.-.57*line(length(dotUV),.0049);
@@ -879,22 +856,25 @@ vec3 stone(vec3 p){
  float v=cement(uv,id);
  float up=sat(n.y*.65+.46);
  float direct=sat(dot(n,solar));
- vec3 c=vec3(.024,.035,.052)*up+sunColor*.036*smoothstep(-5.,4.5,p.y);
- c+=sunColor*1.19*direct*smoothstep(-4.,1.,p.y+p.x*.13);
+ vec3 c=vec3(.017,.024,.033)*up+vec3(.006,.007,.009)*smoothstep(-5.,4.5,p.y);
+ c+=sunColor*.46*direct*smoothstep(-4.,1.,p.y+p.x*.13);
  if(kind==3.){
    float index=mod(a+PI,TAU)*32./TAU;
    float seam=repeatLine(a,TAU/32.,.0013);
    float back=sat(1.-abs(n.z));
    float seat=bell(u-2.27,.28);
-   c*=.35+.64*sat(u-2.1);
+   // Las molduras atenúan la luz que recibe el paramento posterior.
+   float recess=.76+.24*sat(1.-abs(u-3.29)*2.);
+   c*=(.29+.71*sat(u-2.1))*recess;
    c*=1.-.84*seam;
-   c+=ice*(.016+.06*back)*sat(n.y+.2)*(.4+seat);
+   c+=ice*(.011+.028*back)*sat(n.y+.2)*(.4+seat);
    c*=v;
    float k=bell(u-2.361,.021)+bell(u-3.264,.014)+.5*bell(u-3.991,.023);
-   c+=gold*k*.35;
+   c+=gold*k*.23;
+   c+=gold*line(u-4.321,.004)*.19;
    c+=amber*.46*repeatLine(a,TAU/96.,.0018)*line(u-2.59,.018);
    c+=gold*line(u-2.084,.004)*.3;
-   c+=amber*bell(u-2.19,.12)*.11;
+   c+=amber*bell(u-2.19,.085)*.045;
    c+=amber*step(.8,hash12(vec2(floor(index),1.)))*line(u-3.88,.008);
    return c;
  }
@@ -914,7 +894,7 @@ vec3 stone(vec3 p){
    c*=1.-.67*gap-.23*groove;
    c+=sunColor*(.024+.063*under)*v*exp(-rim*5.);
    c+=amber*v*.108*exp(-rim*11.);
-   c+=gold*(.038*teeth+band*(.55+.52*step(10.5,id))+cracks*.16)*k;
+   c+=gold*(.015*teeth+band*(.68+.43*step(10.5,id))+cracks*.07)*k;
    c*=.16+.48*smoothstep(2.5,9.5,id);
    return c;
  }
@@ -922,15 +902,12 @@ vec3 stone(vec3 p){
  float shadow=smoothstep(.0,.27,st.z);
  float slit=repeatLine(uv.x,.098,.005)*line(uv.y-floor(uv.y*1.7+.5)/1.7,.039);
  c*=v*(.66+.34*shadow);
- c+=ice*.018*edge;
+ c+=ice*.007*edge;
  if(kind==11.){
-   c+=gold*repeatLine(uv.x,.384,.008)*.056;
    c+=gold*.49*slit*step(.52,hash12(floor(uv*vec2(11.,2.))));
- }else if(kind==6.){
-   c+=gold*(.137*edge+line(st.x,.006)*.195);
  }else{
    c+=gold*.6*slit*step(.72,hash12(floor(uv*vec2(11.,2.))));
-   c+=gold*.8*line(st.z,.004)*repeatLine(uv.y,.45,.025);
+   c+=gold*.27*line(st.z,.003)*repeatLine(uv.y,.45,.016);
  }
  return c;
 }
@@ -953,14 +930,18 @@ float sea(vec2 q){
 vec3 atmosphere(vec3 c,float t){
  float mu=sat(dot(rd,sun()));
  vec3 forward=sunColor*pow(mu,22.);
- vec3 fog=mix(vec3(.50,.388,.29),vec3(.133,.196,.26),smoothstep(-.39,.31,rd.y));
- fog+=forward*.58;
+ vec3 fog=mix(vec3(.35,.325,.278),vec3(.087,.124,.166),smoothstep(-.42,.18,rd.y));
+ fog+=forward*.13;
  if(kind!=0.){
-   float air=1.-exp(-.011*max(0.,t-1.));
+   float depth=max(0.,t-1.);
+   float air=1.-exp(-depth*(.0043+.0087*smoothstep(9.,55.,depth)));
    c=mix(c,fog,air);
    vec3 p=ro+rd*t;
-   float layer=exp(-.82*abs(p.y+3.81))*smoothstep(.61,7.,t)*(.29+.62*noise(vec2(p.x*.48,p.y*1.49)+vec2(.46,.89)*.83));
-   c=mix(c,vec3(.40,.36,.325)+.44*forward,layer);
+   // Espesor de niebla delante de cada punto, más denso bajo la pasarela.
+   float h=noise(p.xz*.37)+.24*noise(p.xz*1.35);
+   float base=smoothstep(1.34,5.8,-p.y+h*.84);
+   float layer=1.-exp(-min(t,31.)*.072*base*base*(.39+.77*h));
+   c=mix(c,vec3(.389,.356,.324)+.27*forward,layer);
  }else c+=.18*forward;
  // En cada paso se integra sólo el espesor que queda delante de la fachada.
  if(rd.y<-.001&&ro.y+rd.y*t< -2.96){
@@ -986,23 +967,6 @@ vec3 atmosphere(vec3 c,float t){
  }
  return c;
 }
-vec3 lightInDust(vec3 c){
- if(ro.z<=0.||kind==10.||kind==4.||kind==5.||kind==9.)return c;
- float farD=min(tHit,56.);
- for(int i=0;i<6;i++){
-   float f=float(i);
-   vec2 d=vec2(1.,.471+f*.045);
-   vec2 band=vec2(ro.x+ro.y*d.y+2.66-f*.352,rd.x+rd.y*d.y);
-   float t=clamp(-band.x/(band.y+.00001),0.,farD);
-   vec3 p=ro+rd*t;
-   float energy=bell(p.z-1.4,3.6)*bell(p.y-.38,4.8);
-   energy*=exp(-abs(band.x+band.y*t)*6.23);
-   float spread=.035+.085*noise(vec2(f,1.));
-   float factor=min(2.,spread/(.04+abs(band.y)));
-   c+=sunColor*energy*factor*(.025+.036*hash12(vec2(31.,f)))*smoothstep(.07,1.5,farD);
- }
- return c;
-}
 void main(){
  vec2 uv=(gl_FragCoord.xy-.5*res)/minRes();
  vec3 ray=normalize(vec3(uv,-lens.x));
@@ -1024,7 +988,7 @@ void main(){
  vec3 c=kind==0.?sky():kind==10.?mist():stone(ro+rd*tHit);
  if(!tunnelWall){
    if(kind!=4.&&kind!=5.&&kind!=9.&&kind!=10.)c=atmosphere(c,tHit);
-   c=mix(lightInDust(c),mist(),veil());
+   c=mix(c,mist(),veil());
  }
  if(mode==1)c*=.34;
  if(mode==2)c=kind==0.?vec3(.009):(.5+.5*nn)*.29;
@@ -1105,6 +1069,22 @@ vec3 glare(vec2 uv,float lod){
  vec3 c=textureLod(scene,uv,lod).rgb;
  return c*c;
 }
+// Curva AgX de Troy Sobotka. Ajuste polinómico de Benjamin Wrensch (MIT).
+vec3 agx(vec3 c){
+ c=mat3(.842479062,.042328242,.042375655,.0784336,.878468636,.0784336,.079223745,.079166127,.879142974)*max(c,0.);
+ c=clamp((log2(max(c,1e-10))+12.47393)/16.5,0.,1.);
+ vec3 a=c*c,b=a*a;
+ return 15.5*b*a-40.14*b*c+31.96*b-6.868*a*c+.4298*a+.1191*c-.00232;
+}
+// El mismo contraste y virado de Arca, con la exposición ajustada al acero.
+vec3 grade(vec3 c){
+ c=max(agx(c*1.87),0.);
+ c=pow(c,vec3(1.61))*1.10;
+ float l=dot(c,vec3(.2126,.7152,.0722));
+ c=mix(vec3(l),c,1.10)*mix(vec3(.93,1.0,1.06),vec3(1.025,1.0,.955),smoothstep(.04,.62,l));
+ return clamp(c,0.,1.);
+}
+
 void main(){
  vec2 uv=gl_FragCoord.xy/res;
  vec3 color=texture(scene,uv).rgb;
@@ -1113,12 +1093,9 @@ void main(){
  vec3 nearLight=glare(uv,level+1.5);
  vec3 bloom=glare(uv,level+3.5);
  vec3 haze=glare(uv,level+5.);
- c+=.235*nearLight+.248*bloom+.1*haze;
+ c+=.225*nearLight+.214*bloom+.071*haze;
  c*=1.01-1.13*dot(uv-.5,uv-.5);
- c=max(c-.005,vec3(0.));
- vec3 v=clamp((c*(1.95*c+.124))/(c*(1.89*c+.70)+.173),0.,1.);
- v=pow(v,vec3(.467));
- v+=vec3(.012,.018,.026)*(1.-v);
+ vec3 v=grade(c);
  v+=(hash12(gl_FragCoord.xy)-.5)*.021;
  fragColor=vec4(v,1.);
 }
@@ -1137,6 +1114,13 @@ function phaseAt(t){
  const a=(t-crossing)*TAU/duration;
  return -2.676-2*a-.096*Math.sin(a)+.046*Math.sin(4*a);
 }
+// Integral de una aceleración gradual, un tramo uniforme y un frenado simétrico.
+function arcProgress(u){
+ const ease=.28;
+ const h=Math.min(u,1-u),v=h/ease;
+ const a=(h<ease?ease*v*v*v*(1-.5*v):h-.5*ease)/(1-ease);
+ return u<.5?a:1-a;
+}
 function frameAt(t,aspect,view=0){
  t=mod(t,duration);
  let x=0,y=0,z=radius,yaw=0,pitch=0,focal=1.22;
@@ -1145,11 +1129,12 @@ function frameAt(t,aspect,view=0){
    const u=t/alignment;
    const d=radius+.5*speedIn*alignment*(1-u)**3*(1+u);
    const v=clamp((t-1.65)/(alignment-1.65),0,1);
-   yaw=bearing*(1-v*v*v*(10-15*v+6*v*v));
+   yaw=bearing*(1-arcProgress(v));
    x=d*Math.sin(yaw);z=d*Math.cos(yaw);
  }else if(t>departure){
    // Integral de una rampa cúbica de velocidad. El segundo tramo es rectilíneo.
-   const elapsed=t-departure,u=elapsed/ramp;
+   const dt=t-departure,tail=Math.max(0,1-dt/(crossing-departure));
+   const elapsed=dt*(1+.65*tail**3),u=elapsed/ramp;
    z-=speedIn*(u<1?ramp*u*u*u*(1-.5*u):elapsed-ramp*.5);
  }
  if(view){
@@ -1307,10 +1292,10 @@ const initialBudget=budget;
 const layerButtons=Array.from(document.querySelectorAll('[data-pass]'));
 const stages=[
  [4,'01   /   Silueta', 'geo','float widthAt','void cup'],
- [1,'02   /   Relieve', 'world','void annulus','void crown'],
+ [1,'02   /   Relieve', 'world','void annulus','void spires'],
  [2,'03   /   Normales', 'world','void gallery','float cement'],
  [3,'04   /   Sombras', 'shade','float shadow','vec3 steelSky'],
- [0,'05   /   Luz', 'world','vec3 lightInDust','void main']
+ [0,'05   /   Luz', 'finish','vec3 agx','void main']
 ];
 const samplesOfCode=stages.map(([id,label,file,start,end])=>{
  const raw=src(file);

@@ -22,11 +22,11 @@ Tocá la escena para escuchar el recorrido. El parlante activa o silencia el son
 
 ## Cómo se hizo
 
-La toma dura 30 segundos. Arranca a 64° del eje y a una distancia de 22,8 radios del aro. La cámara mantiene el horizonte nivelado, la misma altura y la misma focal. Se detiene a 5,7 radios del centro entre los segundos 9,5 y 14,1. Después avanza en línea recta y cruza el plano de la rueda a los 18,6 segundos. La velocidad de salida de la galería coincide con la de la siguiente aproximación.
+La toma dura 30 segundos. Arranca a 64° del eje y a una distancia de 22,8 radios del aro. La cámara describe un arco con entrada y salida suaves, a velocidad angular constante en el tramo intermedio. Mantiene el horizonte nivelado, la misma altura y la misma focal. Se detiene a 5,7 radios del centro entre los segundos 9,5 y 14,1. Después avanza en línea recta y cruza el plano de la rueda a los 18,6 segundos. La velocidad de salida de la galería coincide con la de la siguiente aproximación.
 
 Los brazos completan dos vueltas por ciclo. Las copas, los flejes y sus sombras se mueven con ellos. Las torres, las luces, los doce aros de la galería y las nubes permanecen fijos. Los programas GLSL reciben la posición de la cámara y la fase del mecanismo. El entorno se calcula sin reloj de animación.
 
-Todo el visor está en `index.html`. WebGL 2 dibuja el metal con instancias de superficies paramétricas. Un fragment shader intersecta cada rayo con la arquitectura de hormigón, integra las nubes y escribe la profundidad que se usa para situar el acero. La última pasada compone el resplandor. El navegador sintetiza el viento y la resonancia del acero en estéreo. La escena no descarga modelos, imágenes ni pistas de audio.
+Todo el visor está en `index.html`. WebGL 2 dibuja el metal con instancias de superficies paramétricas. Un fragment shader intersecta cada rayo con la arquitectura de hormigón, integra las nubes y escribe la profundidad que se usa para situar el acero. Para separar el acero del hormigón oscuro, la última pasada combina el resplandor con la misma curva AgX de [Arca](../arca/), ajustada a los reflejos de las copas. Las sombras son frías y las luces altas toman un tono marfil. El navegador sintetiza el viento y la resonancia del acero en estéreo. La escena no descarga modelos, imágenes ni pistas de audio.
 
 ## Comprobaciones
 
