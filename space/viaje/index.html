@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#020305">
 <meta name="description" content="Tres planos de espacio profundo en tiempo real. Una nave, una galaxia, un gigante gaseoso y un agujero negro.">
-<meta property="og:image" content="https://franpiaggio.github.io/visualizador/space/espira.jpg?v=2">
+<meta property="og:image" content="https://franpiaggio.github.io/visualizador/space/espira.jpg?v=3">
 <title>Space · Visualizador</title>
 <style>
 :root{color-scheme:dark;background:#020305;color:#f4f3ef;font:14px/1.2 system-ui,sans-serif;--gap:clamp(12px,2.2vw,32px);--edge:max(var(--gap),env(safe-area-inset-left),env(safe-area-inset-right));--base:calc(env(safe-area-inset-bottom) + var(--gap))}
@@ -144,16 +144,45 @@ vec3 film(vec3 c) {
 }
 </script>
 <script id="glsl-espira" type="x-shader/x-fragment">
-// The tilted disk is intersected at several different heights.
-// An inner bulb lies behind the dark molecular lanes on the near side.
-vec3 mist(vec2 pos,float height,float tilt,float spin,float px,vec3 col,int stage) {
-    float y=(pos.y-height)/tilt;
-    vec2 v=vec2(pos.x,y);
+// Keep all of a star's halo inside its cell as it drifts across the frame.
+vec3 points(vec2 p,float freq,float chance,float size,float px){
+    vec2 uv=p*freq;
+    vec3 seed=hash3(floor(uv)+freq*7.);
+    vec2 delta=fract(uv)-.211-.578*seed.xy;
+    float power=sat(1.-seed.z/chance);
+    float spread=size*freq*(.56+.69*power*power);
+    float aa=sq(px*freq*.5)+spread*spread;
+    float d2=dot(delta,delta);
+    float q=d2/aa;
+    float light=exp(-q)+.038*exp(-q*.108)+.002*exp(-q*.016);
+    light*=1.-smoothstep(.009,.044,d2);
+    return mix(vec3(.57,.76,1.),vec3(1.,.79,.57),seed.x)*
+           (power*power*light*spread*spread/aa);
+}
+// Pinhole projection. Intersect the sightline with the tilted disk at
+// three heights. At positive y we see the far arm across the bulge.
+vec3 crossDisk(vec2 ray, float height, float tilt, float distanceToCore){
+    float cs=sqrt(1.-tilt*tilt);
+    float denom=max(.001,tilt-ray.y*cs/distanceToCore);
+    float y=(ray.y-height*(cs+ray.y*tilt/distanceToCore))/denom;
+    float z=1.+(y*cs-height*tilt)/distanceToCore;
+    return vec3(ray.x*z,y,z);
+}
+vec3 mist(vec2 pos,float height,float tilt,float depth,float spin,float px,vec3 col,int stage) {
+    vec3 hit=crossDisk(pos,height,tilt,depth);
+    float y=hit.y;
+    if(dot(hit.xy,hit.xy)>1.32 || hit.z<=0.) return col;
+    px*=hit.z;
+    vec2 v=hit.xy;
     float r=length(v);
-    if (r>1.85) return col;
+    // Warps in the outer stellar disk and gaps in the molecular arms.
+    float plane=wisps(v*3.12+1.11);
+    v+=r*vec2(.097*plane,.168*plane+.108*sin(8.04*v.x+1.2));
+    r=length(v);
+    if (r>.96) return col;
     float side=(1.-smoothstep(-.1,.1,y));
     float az=atan(v.y,v.x+.000001);
-    float turn=spin+3.95*log(.20+r);
+    float turn=.16*plane+spin+3.45*log(.159+r);
     vec2 w=rot(turn)*v;
     float cloud=wisps(v*8.+31.)+.36*wisps(v*42.+6.);
     w+=.039*cloud;
@@ -164,53 +193,53 @@ vec3 mist(vec2 pos,float height,float tilt,float spin,float px,vec3 col,int stag
     float cold=wisps(twist*59.+.49*silk+.6*gas)*(1.-.38*smoothstep(.003,.01,footprint));
     float shred=wisps(140.*v+1.7*cold+.84*silk)*(1.-.78*smoothstep(.002,.008,footprint));
     float fine=n2(twist*540.+cold)*(1.-smoothstep(.0008,.003,footprint));
-    float wisp=wisps(vec2(pos.x*12.,y*14.)+.24*silk+.29*shred);
-    float a=az+turn+.41*gas+.161*silk+.08*cold+.106*cloud+.164*wisp+.1*sin(3.*az+5.*r);
+    float wisp=wisps(vec2(hit.x*12.,y*14.)+.24*silk+.29*shred);
+    float a=az+turn+.59*gas+.161*silk+.08*cold+.106*cloud+.164*wisp+.1*sin(3.*az+5.*r);
     float phase=sin(a);
     float sub=sin(2.*a+.8*gas+.52*sin(az+.9*r));
     float arm=gauss((phase+.07)*2.8)+.34*gauss(sub*3.2);
     float structure=.87*gas+.78*silk+.56*cold+.12*fine+.29*shred;
-    float radial=exp(-3.45*r)*(1.-smoothstep(.435,.893,r));
-    float pop=exp(4.0*structure)*(.08+arm*arm);
+    float radial=exp(-4.85*r)*(1.-smoothstep(.29,.80,r));
+    float pop=exp(4.0*structure)*(.05+arm*arm);
     float dust=gauss((phase-.24+.08*cold)*4.2)+.47*gauss((sub-.21)*6.);
-    float tau=(.43+7.7*dust+.36*arm)*exp(2.05*gas+1.72*silk+1.51*cold+.24*fine+.74*shred);
+    float tau=(.053+2.03*dust+.15*arm)*exp(2.05*gas+1.72*silk+1.51*cold+.24*fine+.74*shred);
     tau*=exp(.95*wisp);
-    tau*=smoothstep(.038,.188,r)*(1.-smoothstep(.5,1.21,r));
+    tau*=smoothstep(.038,.188,r)*(1.-smoothstep(.26,.74,r));
     vec3 trans=exp(-vec3(.92,1.,1.21)*tau);
-    vec3 tint=mix(vec3(1.,.59,.31),vec3(.235,.61,1.33),smoothstep(.094,.41,r+.16*gas));
-    vec3 flare=vec3(1.,.42,.2)*pow(sat(1.3*silk+.87*gas+.38*cold),4.);
-    vec3 lit=tint*(.005+.96*pop)+flare*1.83;
+    vec3 tint=mix(vec3(1.,.59,.31),vec3(.275,.593,1.19),smoothstep(.094,.41,r+.16*gas));
+    vec3 flare=vec3(.97,.29,.194)*pow(sat(1.3*silk+.87*gas+.38*cold),4.);
+    vec3 lit=tint*(.005+.96*pop)+flare*1.25;
     if(stage!=2 && stage!=3){
-        vec2 layer=vec2(pos.x,y*.265);
-        vec3 seed=stars(layer+height*2.,673.,.86,.00021,px)*3.+
-                  stars(layer+height,344.,.62,.00036,px)*1.65;
-        lit+=seed*(.118+3.34*pop);
+        vec2 layer=vec2(hit.x,y*.265);
+        vec3 seed=stars(layer+height*2.,673.,.86,.000255,px)*3.+
+                  stars(layer+height,344.,.62,.00041,px)*1.65;
+        lit+=seed*(.155+3.41*pop);
     }
-    float strength=(height==0.?1.:.38);
+    float strength=(height==0.?1.:.3);
     if(stage==2) return col+.57*lit*radial*strength;
     return col*mix(vec3(1.),trans,strength*(.4+.60*side))+
         lit*radial*strength*(.03+.97*trans);
 }
 // Camera at orbital altitude. The ray tangent to the sphere fixes the limb.
 // All cloud detail is anchored to spherical coordinates, never to the screen.
-vec3 orbit(vec3 skyLight, vec2 p, vec2 core, float t, vec2 drag, float px){
+vec3 orbit(vec3 skyLight, vec2 p, float portrait, float t, vec2 drag, float px){
     float f=1.3;
-    float bank=mix(.112,.043,t)+.12*drag.x;
+    float bank=mix(.52,.72,portrait)-.09*t+.12*drag.x;
     vec2 uv=rot(-bank)*p;
-    float eye=1.118+.043*t;
-    float drop=.187+.14*t-.29*drag.y;
+    float eye=1.17+.17*t;
+    float drop=mix(.506,.35,portrait)+.91*t-.34*drag.y;
     float pitch=acos(1./eye)-atan(drop/f);
     vec3 ro=vec3(0.,eye,0.);
     vec3 ray=normalize(vec3(uv,-f));
     ray.yz=rot(-pitch)*ray.yz;
-    vec3 dir=normalize(vec3(rot(-bank)*core,-f));
+    vec3 dir=normalize(vec3(.6-.41*portrait,-.22,-f));
     dir.yz=rot(-pitch)*dir.yz;
     float b=-dot(ray,ro);
     float tangent=length(cross(ro,ray));
     float gap=acos(1./eye)+asin(clamp(ray.y,-1.,1.));
-    float hx=uv.x-(rot(-bank)*core).x;
-    float glaze=exp(-sq(hx*1.85));
-    vec3 day=mix(vec3(.12,.37,.78),vec3(.87,.85,.72),.30*glaze);
+    float hx=uv.x-mix(.59,.037,portrait);
+    float glaze=exp(-sq(hx*4.55));
+    vec3 day=mix(vec3(.12,.37,.78),vec3(.64,.78,.92),.38*glaze);
     float air=exp(-max(0.,gap)*176.);
     vec3 c=skyLight*(1.-.83*air);
     if(gap<px){
@@ -218,7 +247,7 @@ vec3 orbit(vec3 skyLight, vec2 p, vec2 core, float t, vec2 drag, float px){
         vec3 n=normalize(ro+impact*ray);
         float mu=sat(dot(n,-ray));
         vec2 map=vec2(atan(n.x,n.y),asin(clamp(n.z,-1.,1.)));
-        map+=vec2(.032*t,.052*t);
+        map+=vec2(.088*t,.147*t);
         vec2 q=map*vec2(43.,51.);
         vec2 whirl=vec2(wisps(q*.74),wisps(q*.85+16.));
         float shear=wisps(q+whirl);
@@ -230,62 +259,92 @@ vec3 orbit(vec3 skyLight, vec2 p, vec2 core, float t, vec2 drag, float px){
         float tops=smoothstep(.0,.68,field+.16*detail);
         float lit=exp(-mu*10.)*(.27+.73*glaze);
         float spec=pow(sat(dot(reflect(ray,n),dir)),94.)*(1.-layer);
-        vec3 ground=vec3(.014,.037,.074)*(.2+layer)+vec3(.91,.88,.71)*spec;
-        vec3 white=mix(vec3(.045,.19,.38),vec3(1.,.94,.83),glaze);
+        vec3 ground=vec3(.014,.037,.074)*(.2+layer)+vec3(.04,.13,.3)*spec;
+        vec3 white=mix(vec3(.045,.19,.38),vec3(.4,.61,.84),glaze);
         float ridges=exp(1.46*cloud+.88*detail+.55*grain);
         ground+=white*(.59*tops+.16*layer)*ridges;
-        ground*=lit*2.84;
+        ground*=lit*1.07;
         vec3 atmosphere=day*exp(-mu*18.)*(.1+.45*glaze);
         ground+=atmosphere+vec3(.00008,.00013,.00033);
         c=mix(ground,c,smoothstep(-.55*px,.55*px,gap));
     }
     float e=abs(gap);
     float band=exp(-e*610.)+.38*exp(-e*161.)+.078*exp(-e*43.);
-    vec3 rim=mix(vec3(.14,.44,1.),vec3(1.,.87,.70),.38*glaze);
-    c+=rim*band*(.12+1.24*glaze);
+    vec3 rim=mix(vec3(.14,.44,1.),vec3(.62,.83,1.),.7*glaze);
+    c+=rim*band*(.088+1.27*glaze);
     return c;
 }
 
+// Bind the distant sky to a single camera basis and move through
+// successively closer star fields. Distances here are compositional.
 vec3 espira(vec2 p,float t,vec2 drag,float aspect,float px,int stage) {
     float portrait=1.-smoothstep(.54,1.45,aspect);
-    float u=t*t*(3.-2.*t), slide=.52*t+.48*u;
-    // The galaxy and the stars are in one distant reference frame.
-    float scale=mix(3.08,2.21,portrait);
-    float tilt=.093+.015*portrait;
-    float roll=.166+portrait*.231-.022*slide+.034*drag.x;
-    vec2 center=vec2((.29-.079*slide)*min(aspect,1.),.233-.058*slide)+.092*drag;
-    vec2 pos=rot(-roll)*(p-center)/scale;
-    float spin=1.47;
-    float rad=length(pos*vec2(1.,2.21));
-    vec3 light=vec3(1.,.64,.33);
-    vec3 col=sky(rot(-roll)*(p-center),px)*.42;
+    float slide=.74*t+.26*smoothstep(0.,1.,t);
+    float scale=mix(1.53,.932,portrait)*(1.+.192*slide);
+    float tilt=.247+.036*slide-.018*portrait+.053*drag.y;
+    float depth=3.11-.43*slide;
+    float roll=mix(.396,.921,portrait)+.078*slide+.047*drag.x;
+    vec2 center=vec2(mix(-.213,.018,slide)*min(aspect,1.),.141-.13*slide)+.146*drag;
+    float focal=scale*depth;
+    vec3 forward=normalize(vec3(center,focal));
+    vec3 right=normalize(vec3(focal,0.,-center.x));
+    vec3 up=cross(forward,right);
+    vec3 rd=normalize(vec3(p,focal));
+    vec2 skyPos=rot(-roll)*vec2(dot(right,rd),dot(up,rd))*depth;
+    vec2 pos=skyPos/max(.35,dot(rd,forward));
+    float spin=1.41;
+    float rad=length(pos*vec2(1.,1.71));
+    vec3 light=vec3(1.,.67,.39);
+    vec3 col=vec3(.00015,.00019,.00031)+
+        .068*points(skyPos*1.57,106.,.45,.00048,px*1.57/scale)+
+        .245*points(skyPos*1.57,39.,.29,.00074,px*1.57/scale);
     float halo=exp(-10.*rad);
-    col+=vec3(.18,.24,.36)*.024*halo;
-    col+=light*(exp(-19.*rad)*.55+.007*exp(-16.*rad));
-    col+=vec3(1.,.8,.51)*.96*gauss(12.*rad);
-    col+=vec3(1.,.81,.58)*11.*gauss(34.*rad);
+    col+=vec3(.17,.28,.54)*.027*halo;
+    col+=light*(exp(-20.*rad)*1.07+.023*exp(-8.*rad));
+    col+=vec3(1.,.72,.49)*.59*gauss(10.*rad);
+    col+=vec3(1.,.84,.66)*8.2*gauss(43.*rad);
     if(stage!=1){
-        col=mist(pos,-.012,tilt,spin,px/scale,col,stage);
-        col=mist(pos,.0,tilt,spin,px/scale,col,stage);
-        col=mist(pos,.009,tilt,spin,px/scale,col,stage);
+        col=mist(pos,-.018,tilt,depth,spin,px/scale,col,stage);
+        col=mist(pos,.0,tilt,depth,spin,px/scale,col,stage);
+        col=mist(pos,.014,tilt,depth,spin,px/scale,col,stage);
     }
-    // Compact dust knots in the foreground of the galactic bulge.
-    if(stage!=1 && stage!=2){
-        vec2 v=pos*vec2(21.,129.);
-        float curl=wisps(v*vec2(.63,.195)+7.31);
-        float lace=wisps(v*vec2(3.1,.85)+curl*.88);
-        float soot=wisps(v*vec2(10.4,3.6)+lace+.43*curl);
-        float cloud=gauss((v.y+1.77+.062*v.x*v.x+1.33*curl+.38*lace)*1.19);
-        float tau=cloud*exp(2.28*curl+1.95*lace+1.42*soot)*.98;
+    if((stage==0||stage>=3) && rad<.49) {
+        // A thicker near-side dust complex lies in front of the bulge.
+        vec2 arc=crossDisk(pos,.011,tilt+.072,depth).xy;
+        float r=length(arc);
+        vec2 q=rot(2.1*log(r+.19))*arc;
+        float curl=wisps(8.*q+7.31);
+        float lace=wisps(38.*q+curl*.88);
+        float soot=wisps(118.*q+lace+.43*curl);
+        float swath=gauss((r-.132+.043*curl+.016*lace)*19.);
+        float tau=swath*exp(2.94*curl+2.85*lace+1.71*soot)*.82;
+        tau*=(1.-smoothstep(-.04,.01,pos.y))*(1.-smoothstep(.39,.49,rad));
         col*=exp(-vec3(.79,1.,1.32)*tau);
-        col+=vec3(.084,.055,.036)*exp(-8.*rad)*(1.-exp(-tau));
+        col+=vec3(.089,.051,.027)*exp(-7.*rad)*(1.-exp(-tau));
     }
-    col+=vec3(1.,.83,.68)*.105*exp(-19.*rad);
-    col+=vec3(1.,.78,.55)*gauss(pos.y*163.)*.09*exp(-10.*abs(pos.x));
+    col+=vec3(1.,.8,.59)*.11*exp(-17.*rad);
     if(stage==0 || stage==4){
-        col=orbit(col,p,center,slide,drag,px);
+        // Stars in front of the spiral remain visible against the dust.
+        vec2 cluster=skyPos*1.47+vec2(.067,.045)*slide-.043*drag;
+        float w=px*1.47/scale;
+        col+=points(cluster+5.,94.,.35,.00053,w)*.17+
+            points(cluster*1.39+2.,29.,.18,.00085,1.39*w)*.61;
+        // A loose, nearer veil of interstellar dust breaks up parts of the light.
+        vec2 field=skyPos+slide*vec2(.086,.038)-.06*drag;
+        float cloud=wisps(field*4.7-8.1);
+        float lace=wisps(field*17.9+.74*cloud);
+        float knots=wisps(field*66.+.68*lace+cloud);
+        float filaments=wisps(field*261.+.73*knots);
+        float lane=gauss((field.y+.158-.059*sin(7.*field.x)+.09*cloud+.021*lace)*8.8);
+        float mass=exp(3.7*cloud+2.46*lace+1.38*knots+.64*filaments);
+        vec3 dustLight=vec3(.14,.084,.054)*.23*exp(-4.8*rad);
+        col=mix(dustLight,col,exp(-vec3(.7,1.,1.28)*lane*mass*.56));
+        // The sparsest stars are closer than the intervening dust.
+        vec2 front=skyPos*1.08+slide*vec2(.123,.034)-.12*drag;
+        col+=points(front+1.87,24.,.095,.00091,1.08*px/scale)*1.23;
+        col=orbit(col,p,portrait,t,drag,px);
     }
-    return film(col*1.15);
+    return film(col*1.08);
 }
 </script>
 <script id="glsl-roche" type="x-shader/x-fragment">
@@ -575,8 +634,8 @@ vec3 probe(vec3 color,vec2 p,float t,vec2 drag,float aspect,float px,int scene){
     vec2 at;
     float heading, size;
     if(scene==0){
-        at=vec2(mix(-.184,.081,t)*min(aspect,1.),mix(-.124,-.205,t));
-        heading=-.17-.085*t;
+        at=vec2(mix(.196,-.035,t)*min(aspect,1.36),mix(-.306,-.218,t)+.048*por);
+        heading=2.84-.11*t;
         size=mix(.006,.0039,t);
     }else if(scene==1){
         at=vec2(mix(.34,.153,t)*min(aspect,1.14),.23+.032*por);
@@ -632,7 +691,7 @@ const movie=$('movie'), canvas=$('screen'), body=document.body, seek=$('seek'), 
 const params=new URLSearchParams(location.search);
 const slugs=['espira','roche','horizonte'], length=24;
 const layers=[
-    ['Núcleo','Brazos','Polvo','Estrellas y horizonte','Final'],
+    ['Núcleo','Brazos','Polvo','Estrellas y planeta','Final'],
     ['Esfera','Anillos y sombras','Bandas de gas','Atmósfera y luz','Final'],
     ['Captura de luz','Lente gravitacional','Disco de acreción','Resplandor','Final']
 ];
@@ -647,7 +706,7 @@ let look=[0,0], offset=[0,0], zoom=1, focal=1;
 const frameIndex=()=>solo<0 ? Math.min(2,Math.floor(time/length)) : solo;
 const localTime=()=>solo<0 ? time-frameIndex()*length : time;
 const stamp=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
-$('poster').src='../'+slugs[frameIndex()]+'.jpg?v=2';
+$('poster').src='../'+slugs[frameIndex()]+'.jpg?v=3';
 shot.value=solo;
 seek.max=duration();
 let hideTimer;
@@ -917,8 +976,8 @@ function movieSeek(){
     if(i!==movieScene){
         movieScene=i;
         const path='../'+slugs[i];
-        movie.poster=path+'.jpg?v=2';
-        movie.src=path+'.mp4?v=2';
+        movie.poster=path+'.jpg?v=3';
+        movie.src=path+'.mp4?v=3';
         movie.playbackRate=speed;
         movie.loop=solo>=0;
     }
