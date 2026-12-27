@@ -1,6 +1,6 @@
 # Arca
 
-[Abrir](https://franpiaggio.github.io/visualizador/arca/) · [Esfera armilar](https://franpiaggio.github.io/visualizador/arca/?edificio=1#46) · [Pirámides](https://franpiaggio.github.io/visualizador/arca/?edificio=2#46) · [Losas](https://franpiaggio.github.io/visualizador/arca/?edificio=3#46) · [Hormigón](../hormigon/)
+[Abrir](https://franpiaggio.github.io/visualizador/arca/) · [Making of](https://franpiaggio.github.io/visualizador/arca/?making=1) · [Esfera armilar](https://franpiaggio.github.io/visualizador/arca/?edificio=1#46) · [Pirámides](https://franpiaggio.github.io/visualizador/arca/?edificio=2#46) · [Losas](https://franpiaggio.github.io/visualizador/arca/?edificio=3#46) · [Hormigón](../hormigon/)
 
 [<img src="cover.jpg" alt="Una esfera de aros dorados suspendida entre galerías de hormigón, frente a once pórticos circulares" width="100%">](https://franpiaggio.github.io/visualizador/arca/)
 
@@ -12,18 +12,29 @@ A 2,3 kilómetros de la entrada se ve una rendija entre dos torres. La cámara s
 | [II · Triángulo](https://franpiaggio.github.io/visualizador/arca/?edificio=2) | Baja hacia la izquierda junto a dos pirámides que giran en sentidos opuestos. Los pórticos triangulares se alinean y dejan ver el tercer edificio. |
 | [III · Cuadrado](https://franpiaggio.github.io/visualizador/arca/?edificio=3) | Sube por encima de once losas suspendidas. Al atravesar los últimos marcos vuelve a aparecer el círculo del primer edificio. |
 
-Cada tramo dura **46 segundos**. La vuelta completa dura **2 min 18 s**. Todo corre en [un HTML](index.html) con WebGL 2 y Web Audio. Arranca en silencio.
+Cada edificio dura **46 segundos**. A los **2 min 18 s** empieza el making of de **54 segundos**. A los **3 min 12 s** la cámara vuelve al inicio. Todo corre en [un HTML](index.html) con WebGL 2 y Web Audio. Arranca en silencio.
 
 | Gesto o tecla | Acción |
 | --- | --- |
 | Arrastrar | Mirar alrededor. Al soltar, la cámara retoma el encuadre. |
 | Toque o `M` | Activar o apagar el sonido durante la toma. |
 | Mantener apretado y soltar o `Espacio` | Pausar o reanudar. Un toque corto también reanuda. |
-| `←` y `→` | Saltar entre las nueve partes de cada edificio. Al pasar el último marcador se entra en el siguiente edificio. |
+| `←` y `→` | Saltar entre las nueve partes de cada edificio. En el making of, saltar entre las etapas del shader. |
+| `B` | Abrir el making of o volver al inicio del recorrido. |
+| `C` o `</>` | Mostrar u ocultar el código en el making of. |
+| [`?making=0`](https://franpiaggio.github.io/visualizador/arca/?making=0) | Repetir únicamente el recorrido por los tres edificios. |
 | [`#49`](https://franpiaggio.github.io/visualizador/arca/#49) | Ir al marcador 49, en la sala de galerías. |
 | [`?ritmo=1.5`](https://franpiaggio.github.io/visualizador/arca/?ritmo=1.5) | Acelerar la toma. Admite valores entre 0.25 y 3. |
 
 Con movimiento reducido, un toque pone en marcha la cámara.
+
+## Making of
+
+Al salir del tercer edificio, la cámara vuelve a acercarse al primero. El shader muestra las [normales](https://franpiaggio.github.io/visualizador/arca/#making-4.4) y la [cantidad de pasos por rayo](https://franpiaggio.github.io/visualizador/arca/#making-7.8). En la [vista en planta](https://franpiaggio.github.io/visualizador/arca/#making-12.6), cada círculo indica cuánto puede avanzar un rayo antes de volver a consultar la distancia a la estructura. El plano usa la misma función `map` de la escena. Los siete pasos de ese rayo se calcularon de antemano para la posición de la cámara frente a la entrada.
+
+Al cruzar la compuerta se ven la [profundidad](https://franpiaggio.github.io/visualizador/arca/#making-18), la [oclusión ambiental](https://franpiaggio.github.io/visualizador/arca/#making-21.3), el [color del material](https://franpiaggio.github.io/visualizador/arca/#making-25), la [iluminación](https://franpiaggio.github.io/visualizador/arca/#making-28) y el [resplandor](https://franpiaggio.github.io/visualizador/arca/#making-30.8). Las capas vuelven a juntarse frente a la esfera armilar.
+
+Tocá una miniatura para fijar esa capa mientras la cámara avanza. **Auto** retoma la secuencia y **Full** muestra la imagen terminada. El botón de salto vuelve al comienzo del recorrido.
 
 ## Cómo está hecha
 
@@ -36,7 +47,7 @@ Con movimiento reducido, un toque pone en marcha la cámara.
 - Cada edificio ocupa 5.400 metros sobre el eje Z. Los rayos que atraviesan la salida ya ven la siguiente fachada. El antialias temporal compensa el desplazamiento entre edificios y al volver al inicio.
 - El sonido se arma con aire filtrado, resonancias de metal, golpes de la compuerta y reverberación. Se puede apagar sin interrumpir el recorrido.
 
-Para probar la escena en Shadertoy, copiá el contenido de `<script id="scene">` en **Image** y dejá vacíos los canales. La versión web suma antialias temporal, difusión de luces, grano, interacción y sonido.
+Para probar la escena en Shadertoy, copiá el contenido de `<script id="scene">` en **Image** y dejá vacíos los canales. Ese bloque contiene el recorrido. El reproductor web agrega las capas al compilar el shader y se encarga del antialias temporal, la difusión de luces, el grano, la interacción y el sonido.
 
 El reproductor web avanza por las 324 marcas del guion en 138 segundos. Para igualar ese ritmo en Shadertoy, agregá la siguiente función antes de `mainImage`. Dentro de `mainImage`, declará `float tourTime = tour(iTime);` al principio y usá `tourTime` en lugar de `iTime` en las llamadas a `mod`, `visit` y `camera`.
 

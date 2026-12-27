@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0b0d0e">
 <title>Arca</title>
-<meta name="description" content="Tres edificios sobre las nubes. Una esfera armilar, dos pirámides suspendidas y una columna de losas que giran. 138 segundos en bucle, en WebGL 2, con sonido.">
+<meta name="description" content="Tres edificios sobre las nubes. Una esfera armilar, dos pirámides suspendidas y una columna de losas que giran. 138 segundos de recorrido y 54 de making of interactivo. WebGL 2 con sonido.">
 <meta property="og:image" content="https://franpiaggio.github.io/visualizador/arca/cover.jpg">
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
@@ -13,11 +13,79 @@ html,body{height:100%;width:100%;background:#0b0d0e;overflow:hidden;overscroll-b
 canvas{display:block;width:100%;height:100%;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 p{position:fixed;inset:0;display:grid;place-items:center;padding:24px;color:#d9d8d3;font:15px/1.45 system-ui,sans-serif;text-align:center}
 p[hidden]{display:none}
+#making{--gold:#ffce89;--edge:clamp(16px,2.4vw,42px);--bottom:calc(clamp(16px,3.2vh,40px) + env(safe-area-inset-bottom));position:fixed;inset:0;pointer-events:none;color:#fffbf0;font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;text-shadow:0 1px 3px #090a0bf5,0 0 12px #070504a0;user-select:none;-webkit-user-select:none}
+#making::before{content:"";position:absolute;inset:auto 0 0;height:min(44vh,390px);background:linear-gradient(to top,rgba(8,9,10,.29),rgba(8,9,10,.46) 31%,rgba(8,9,10,.14) 61%,transparent)}
+#source{position:absolute;right:calc(var(--edge) + env(safe-area-inset-right));bottom:var(--bottom);font-size:clamp(11px,.97vw,15px);width:41ch;max-width:calc(100vw - 2 * var(--edge))}
+#source header{display:flex;align-items:center;gap:1.5ch;color:var(--gold);letter-spacing:.03em}
+#source header i{height:1px;flex:1;background:currentColor;opacity:.55}
+#meter{color:#fff7e9;font-size:.91em;font-variant-numeric:tabular-nums}
+#window{overflow:hidden;height:12em;mask-image:linear-gradient(transparent,#000 20%,#000 76%,transparent);-webkit-mask-image:linear-gradient(transparent,#000 20%,#000 76%,transparent)}
+#lines{font:inherit;line-height:1.5;will-change:transform;white-space:pre-wrap;overflow-wrap:anywhere;color:#fffaf2}
+#lines .fn{color:#ffd69b}#lines .key{color:#b9d6de}#lines .n{color:#ffc484}
+#layers{position:absolute;left:calc(var(--edge) + env(safe-area-inset-left));bottom:var(--bottom);width:min(53vw,780px);max-width:calc(100vw - 2 * var(--edge) - env(safe-area-inset-left) - env(safe-area-inset-right))}
+#layers button{font:inherit;cursor:pointer;color:inherit;pointer-events:auto;background:transparent;border:0;text-shadow:inherit;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+#layers button:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+#layers .row,.tools{display:flex;align-items:center;justify-content:space-between}
+#active{font-weight:500;color:var(--gold);font-size:1em;text-transform:uppercase;letter-spacing:.08em}
+.tools{gap:1px}
+#layers .tools button{display:grid;place-items:center;height:36px;min-width:36px;padding:0 7px;opacity:.8}
+#layers .tools button[aria-pressed=true],#layers button:hover{opacity:1;color:var(--gold)}
+#proofs{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:clamp(4px,.52vw,10px);margin-top:3px}
+#proofs button{position:relative;min-width:0;box-shadow:0 0 0 1px #ffeec462}
+#proofs button i{display:block;pointer-events:none;aspect-ratio:1.62;box-shadow:inset 0 0 0 1px #fff1;transition:background .15s;background:#06121718}
+#proofs button[data-live=true] i,#proofs button:hover i{background:transparent}
+#proofs button[data-live=true]{box-shadow:0 0 0 2px var(--gold)}
+#proofs span{pointer-events:none;position:absolute;font:10px/1.2 ui-monospace,monospace;left:0;top:calc(100% + 7px);color:#e0dbd3}
+#proofs [data-live=true] span{color:var(--gold)}
+.rule{height:1px;margin-top:31px;background:#fff3}
+#seekLine{height:100%;background:var(--gold);transform-origin:0 50%}
+@media(max-width:1080px) and (min-aspect-ratio:11/10){#proofs span{display:none}.rule{margin-top:12px}#source{width:36ch}#layers{width:min(54vw,calc(100vw - 327px))}}
+@media(max-aspect-ratio:11/10){
+ #making{--edge:clamp(12px,3.8vw,26px);--bottom:calc(15px + env(safe-area-inset-bottom));font-size:11px}
+ #layers{width:100%;max-width:calc(100vw - 2 * var(--edge) - env(safe-area-inset-left) - env(safe-area-inset-right))}
+ #proofs{gap:5px}#proofs span{display:none}#proofs button i{aspect-ratio:auto;height:clamp(34px,9.3vw,58px)}
+ .rule{margin-top:12px}
+ #source{font-size:clamp(10px,2.95vw,14px);bottom:calc(var(--bottom) + 67px + clamp(34px,9.3vw,58px));width:100%}
+ #window{height:10.5em}
+ #making::before{height:46vh;background:linear-gradient(to top,#06080a46,#06080a94 28%,#06080a59 58%,transparent)}
+}
+@media(max-height:520px) and (min-aspect-ratio:11/10){
+ #making{--bottom:calc(12px + env(safe-area-inset-bottom));--edge:18px;font-size:10px}
+ #window{height:8em}#source{font-size:10px;width:39ch}#layers{width:min(48vw,calc(100vw - 314px - env(safe-area-inset-left) - env(safe-area-inset-right)))}
+ #proofs button i{aspect-ratio:1.28}#proofs{gap:4px}#active{font-size:10px;letter-spacing:0}
+}
+@media(max-width:690px) and (min-aspect-ratio:11/10){
+ #layers{width:100%;max-width:calc(100vw - 2 * var(--edge))}#proofs button i{aspect-ratio:2.2}#source{bottom:calc(var(--bottom) + 15vw);font-size:9px}
+}
+@media(max-height:315px){#source,#proofs{visibility:hidden}#layers{width:100%}.rule{margin-top:0}}
+
+#source::before{content:"";position:absolute;inset:-2em -2em -1em;background:radial-gradient(ellipse at center,#070a0c59,transparent 72%);z-index:-1}
+#making[inert] button{pointer-events:none}
+@media(max-aspect-ratio:11/10){#layers .tools button{min-width:40px;height:38px}#active{letter-spacing:.035em}}
 </style>
 </head>
 <body>
-<canvas aria-label="Arca. Corre sola. Arrastrá para mirar alrededor. Un toque activa o apaga el sonido. Mantené pulsado para pausar. Espacio pausa."></canvas>
+<canvas aria-label="Arca. Corre sola. Arrastrá para mirar alrededor. Un toque activa o apaga el sonido. Mantené pulsado para pausar. Espacio pausa. B abre o cierra el making of. C alterna el código."></canvas>
 <p hidden>WebGL 2 no está disponible en este navegador.</p>
+<aside id="making" aria-label="Making of de Arca" hidden>
+ <section id="source" aria-hidden="true">
+  <header>arca.glsl<i></i><span id="meter"></span></header>
+  <div id="window"><pre id="lines"></pre></div>
+ </section>
+ <nav id="layers" aria-label="Capas del shader">
+  <div class="row">
+   <strong id="active"></strong>
+   <div class="tools">
+    <button type="button" data-layer="-1">Auto</button>
+    <button type="button" data-layer="0">Full</button>
+    <button type="button" id="toggleCode" aria-label="Mostrar u ocultar código" title="Código (C)">&lt;/&gt;</button>
+    <button type="button" id="skip" aria-label="Volver al recorrido" title="Volver a Arca (B)"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round"><path d="M4 5 15 12 4 19Z M19 4v16"/></svg></button>
+   </div>
+  </div>
+  <div id="proofs"></div>
+  <div class="rule"><div id="seekLine"></div></div>
+ </nav>
+</aside>
 <script id="scene" type="x-shader/x-fragment">
 // Arca · Francisco Piaggio
 // En el interior de un edificio suspendido hay más espacio que afuera.
@@ -1029,6 +1097,141 @@ void mainImage(out vec4 fragColor,in vec2 fragCoord){
 #endif
 }
 </script>
+<script id="passes" type="x-shader/x-fragment">
+// Planta de la corona en T=15. Una muestra de map por píxel.
+// En el eje de la cámara, ro=(0,0,33.5). shell=true, face=0, gate=1.4.
+// Valores medidos con map sobre el rayo de .1425 rad, sin sobrerrelajación.
+// t[0]=.03, t[i+1]=t[i]+map(ro+t[i]*rd). Residuo al final: 2,3 mm.
+const float rayT[8]=float[8](.03,526.50031,721.83661,857.32263,958.18976,993.10938,1015.5661,1015.7937);
+const float rayKey[8]=float[8](.05,.237,.390,.52,.635,.731,.816,.84);
+float inkLine(float d,float w){return 1.-smoothstep(max(0.,w-.64),w+.64,abs(d));}
+vec3 sectionView(vec2 uv,vec3 ro,float px,float progress){
+ vec2 dir=vec2(sin(.1425),cos(.1425)),crossDir=vec2(dir.y,-dir.x);
+ float portrait=smoothstep(1.,1.45,iResolution.y*px);
+ float zoom=smoothstep(.25,.98,progress);
+ float height=mix(1640.+250.*portrait,510.+110.*portrait,zoom);
+ float unit=height/(iResolution.y*px),m=unit*px;
+ vec2 mid=mix(vec2(0.,512.),dir*932.,zoom);
+ vec2 q=mid+uv*unit, p=ro.xz+q;
+ float d=map(vec3(p.x,ro.y,p.y));
+ float g=max(m*.4,min(m*1.4,fwidth(d)));
+ float shadow=max(d,0.);
+ vec3 white=vec3(1.,.825,.55), gold=vec3(1.,.355,.055);
+ vec3 c=vec3(.004,.016,.023)+vec3(.003,.014,.022)*exp(-shadow*.009);
+ // Retícula de referencia. Las intersecciones cada cien metros tienen cruces.
+ vec2 B=vec2(bar(p.x,100.),bar(p.y,100.))/m;
+ float grid=inkLine(min(B.x,B.y),.41);
+ c+=vec3(.005,.013,.015)*(grid+1.9*inkLine(min(B.x,B.y),.64)*inkLine(max(B.x,B.y),3.4));
+ // Curvas de nivel del mismo campo que consulta la marcha.
+ float stepSize=26.;
+ float fine=inkLine(bar(d,stepSize)/g,.53);
+ float major=inkLine(bar(d,stepSize*5.)/g,.73);
+ c+=vec3(.033,.086,.093)*(.47*fine+.48*major)*exp(-shadow*.0035)*smoothstep(1.5,5.,d/m);
+ // Hormigón cortado con rayado de sección, arista y contraluz.
+ vec3 slab=mix(vec3(.037,.060,.064),vec3(.117,.119,.096),exp(-abs(d)*.092));
+ float hatch=bar((p.y-p.x)*.7071,9.)/m;
+ slab+=vec3(.034,.032,.023)*inkLine(hatch,.52)*smoothstep(3.,7.,9./m);
+ c=mix(c,slab,1.-smoothstep(-g*.56,g*.56,d));
+ c+=white*.31*inkLine(d/m,.82);
+ float X=dot(q,crossDir)/m,Y=dot(q,dir);
+ float head=rayT[0],stroke=0.,dots=0.,aura=0.;
+ for(int i=0;i<7;i++){
+  float age=progress-rayKey[i],phase=sat(age/(rayKey[i+1]-rayKey[i]));
+  if(age<0.)break;
+  float a=smoothstep(.0,.94,phase);
+  float radius=(rayT[i+1]-rayT[i])/m;
+  float R=length(vec2(X,(Y-rayT[i])/m));
+  float k=abs(R-a*radius);
+  float leadLight=exp(-max(0.,age)*6.);
+  stroke=max(stroke,(.30+.70*leadLight)*inkLine(k,.86)*smoothstep(0.,.12,phase));
+  dots=max(dots,inkLine(R,3.1));
+  aura=max(aura,exp(-k*.23)*(.04+.12*leadLight));
+  head=rayT[i]+(rayT[i+1]-rayT[i])*a;
+ }
+ float dist=length(vec2(X,(Y-head)/m));
+ float beam=length(vec2(X,(Y-clamp(Y,0.,head))/m));
+ float source=length(q)/m;
+ float hit=smoothstep(.82,.86,progress);
+ float wave=sat((progress-.82)/.18);
+ float pulse=inkLine(dist-96.*wave,.93)*(1.-wave)*hit;
+ float guide=inkLine(X,.54)*step(0.,Y)*step(Y,rayT[7])*step(4.,bar(Y/m,14.));
+ c+=gold*(stroke*.78+aura+guide*.19);
+ c+=gold*(1.22*inkLine(beam,1.)+.15*exp(-beam*.28)+.48*pulse);
+ c+=white*(.44*stroke+dots*.95+.49*inkLine(source-8.5,.8));
+ c+=gold*(1.85+2.*hit)*exp(-dist*.14)+white*1.8*inkLine(dist,4.25);
+ return c;
+}
+
+// Las lecturas provienen de la misma marcha que se está viendo.
+// cutSurface se escribe una sola vez, en la intersección visible.
+vec3 blueprintSky(vec2 uv,float px){
+ vec2 q=abs(fract(uv*26.+.5)-.5)/26.;
+ float grid=(1.-smoothstep(px*.2,px*1.5,length(q)));
+ return vec3(.0012,.0027,.0043)+vec3(.026,.045,.057)*grid;
+}
+vec3 cutSection=vec3(0.);
+vec3 diagram(int layer,vec2 uv,float px,vec3 rd,float t,vec3 full,vec3 volume){
+ if(layer==0)return full;
+ if(layer==3)return cutSection;
+ bool hit=t<FAR;
+ vec3 dark=blueprintSky(uv,px);
+
+ if(layer==8)return cutGlow*.94+volume*.65+dark*.6;
+ if(!hit)return dark;
+ if(layer==1){
+  vec3 n=vec3(cutNormal.x,cutNormal.y,-cutNormal.z)*.5+.5;
+  return .008+pow(max(n,vec3(.0001)),vec3(3.4))*.52;
+ }
+ if(layer==2){
+  // Número de consultas al campo por píxel. Grafito, cian, ámbar y blanco.
+  float effort=sqrt(min(1.,float(cutSteps)/92.));
+  vec3 f=mix(vec3(.001,.004,.009),vec3(.014,.126,.14),smoothstep(.15,.52,effort));
+  f=mix(f,vec3(.61,.19,.028),smoothstep(.49,.82,effort));
+  return mix(f,vec3(1.45,.98,.44),smoothstep(.8,1.,effort));
+ }
+ if(layer==4){
+  // Curvas de nivel sobre la profundidad real. Una línea cada 32 m.
+  float v=t/32.,l=abs(fract(v+.5)-.5);
+  float a=px*t/(32.*max(.04,abs(dot(rd,cutNormal))));
+  float line=(1.-smoothstep(.005,.013+1.3*a,l))*min(1.,.11/max(.001,a));
+  float major=1.-step(.4,bar(floor(v+.5),5.));
+  float rim=pow(1.-abs(clamp(dot(rd,cutNormal),-1.,1.)),4.);
+  return dark+vec3(.018,.085,.13)*exp2(1.9-.00094*t)*(.65-.32*cutNormal.z)+
+         vec3(.18,.39,.46)*rim+mix(vec3(.35,.68,.8),vec3(1.8,.85,.3),major)*line;
+ }
+ if(layer==5){
+  float facing=.62+.25*cutNormal.y-.13*cutNormal.z;
+  return vec3(.41,.395,.37)*max(.09,facing)*pow(max(.0001,cutOcclusion),1.45);
+ }
+ if(layer==6)return cutAlbedo*.57;
+ return cutLight*.37;
+}
+vec3 develop(vec3 c,vec3 vol,vec2 uv,vec3 rd,float t,float px,int tile){
+ // Una única evaluación del corte, incluso durante el cruce entre capas.
+ bool plan=tile!=0 ? tile==3 : (iCut.y>=0. ? iCut.y==3. : (iPass.x==3.||iPass.y==3.));
+ if(plan){
+  shell=true;tower=0.;face=0.;nextFace=1.;gate=1.4;
+  cutSection=sectionView(uv,vec3(0.,0.,railZ(15.)),px,iCut.z);
+ }
+ if(tile>0)return diagram(tile,uv,px,rd,t,c,vol);
+ if(iCut.y>=0.)return diagram(int(iCut.y),uv,px,rd,t,c,vol);
+ int a=int(iPass.x),b=int(iPass.y);
+ if(a==b)return diagram(b,uv,px,rd,t,c,vol);
+ // El barrido de profundidad sigue la silueta del edificio. Al entrar en el
+ // plano del corte, la transición se pliega desde el centro de la pantalla.
+ vec2 xy=uv*sqrt(iResolution.xy/iResolution.yx).yx;
+ float depth=clamp(log2(max(t,1.)/16.)/8.5,0.,1.);
+ float pos=clamp(.46+xy.x*.76-xy.y*.26+(depth-.53)*.39,0.,1.);
+ if(b==2)pos=clamp(float(cutSteps)/90.+.24*(xy.y+.5),0.,1.);
+ if(a==3||b==3)pos=length(uv)*1.93/length(iResolution.xy*px);
+ float delta=iPass.z*1.10-.05-pos;
+ if(delta<-.045)return diagram(a,uv,px,rd,t,c,vol);
+ if(delta>.045)return diagram(b,uv,px,rd,t,c,vol);
+ vec3 ca=diagram(a,uv,px,rd,t,c,vol),cb=diagram(b,uv,px,rd,t,c,vol);
+ vec3 fade=mix(ca,cb,smoothstep(-.028,.028,delta));
+ return fade+vec3(.82,.46,.18)*exp(-abs(delta)*280.);
+}
+</script>
 <script>
 'use strict';
 (()=>{
@@ -1050,6 +1253,49 @@ precision highp int;
 precision highp sampler2D;
 out vec4 pixelColor;
 `;
+// Cada función deja disponible su resultado intermedio. El texto de #scene
+// permanece independiente para poder pegarlo sin canales en Shadertoy.
+function annotate(src,edits){
+ for(const [key,patch] of edits){
+  if(!src.includes(key))throw Error('Arca · falta '+key);
+  src=src.replace(key,()=>patch);
+ }
+ return src;
+}
+const layersSrc=document.getElementById('passes').textContent;
+const fragment=annotate(scene,[
+ ['float h=map(p);','float h=map(p); cutSteps=i+1;'],
+ ['return k*(bounce*ao+light*sqrt(ao))+em;',`
+  cutNormal=n;cutOcclusion=ao;cutAlbedo=k;
+  cutLight=bounce*ao+light*sqrt(ao);cutGlow=em;
+  return k*cutLight+em;`],
+ ['c=c*W+L;','cutTrans*=W;c=c*W+L;'],
+ ['c=mix(c,fog,a);','cutTrans*=1.-a;c=mix(c,fog,a);'],
+ ['c=mix(c,vec3(.34,.28,.22)+.62*F,air*(1.-exp(-s*.0018)));',
+  'float qAir=air*(1.-exp(-s*.0018));cutTrans*=1.-qAir;c=mix(c,vec3(.34,.28,.22)+.62*F,qAir);'],
+ ['col=mix(col,scatter,fog);','cutTrans*=1.-fog;col=mix(col,scatter,fog);'],
+ ['void mainImage(',layersSrc+'\nvoid mainImage('],
+ ['tower=visit(iTime);','tower=iCut.x>=0.?0.:visit(iTime);'],
+ ['nextFace=mod(tower+1.,3.);','nextFace=iCut.x>=0.?0.:mod(tower+1.,3.);'],
+ ['vec2 uv=(fragCoord-.5*iResolution.xy)*S;',`
+ int tile=0;
+ if(iCut.w>0.){
+  tile=int(fragCoord.x/iResolution.x)+1;
+  fragCoord.x=mod(fragCoord.x,iResolution.x);
+ }
+ vec2 uv=(fragCoord-.5*iResolution.xy)*S;`],
+ ['c=air(c*b.a+b.rgb,ro,rd,t,depth);',`
+ vec3 base=c*b.a+b.rgb;
+ c=air(base,ro,rd,t,depth);
+ vec3 volume=max(vec3(0.),c-base*cutTrans);`],
+ ['#ifdef HOST',`
+ if(iCut.x>=0.){
+  c=develop(c,volume,uv,rd,t,S,tile);
+  if(tile!=0){fragColor=vec4(grade(c*1.45),1.);return;}
+ }
+ #ifdef HOST`]
+]);
+
 // 1. La escena, con un corrimiento de menos de un píxel que cambia en cada cuadro.
 const sceneCode=head+`uniform vec3 iResolution;
 uniform float iTime;
@@ -1057,7 +1303,11 @@ uniform vec2 iLook,iJitter;
 #define LOOK iLook
 ${deep?'#define HOST':''}
 #line 1
-${scene}
+uniform vec4 iCut,iPass;
+int cutSteps=0;
+vec3 cutAlbedo=vec3(0.),cutGlow=vec3(0.),cutLight=vec3(0.),cutNormal=vec3(0.);
+float cutTrans=1.,cutOcclusion=1.;
+${fragment}
 void main(){ mainImage(pixelColor,gl_FragCoord.xy+iJitter); }`;
 // 2. Antialias temporal y aumento: la escena se calcula con menos píxeles que la pantalla, corridos
 // un poco distinto en cada cuadro. Acá cada muestra se suma en su lugar exacto a una historia de tamaño completo.
@@ -1158,7 +1408,7 @@ void main(){
  float l=dot(c,vec3(.3,.6,.1)),k=grain(gl_FragCoord.xy+5.588238*iFrame)+grain(gl_FragCoord.yx*1.37+2.31*iFrame+17.)-1.;
  pixelColor=vec4(c+k*(.0035+.017*sqrt(l)*(1.-l)),1.);
 }`;
-const names=['iResolution','iTime','iLook','iJitter','now','past','glow','iBefore','iLast','iKeep','iFrame'];
+const names=['iCut','iPass','iResolution','iTime','iLook','iJitter','now','past','glow','iBefore','iLast','iKeep','iFrame'];
 function shader(kind,code){ const s=gl.createShader(kind);gl.shaderSource(s,code);gl.compileShader(s);return s }
 const vs=shader(gl.VERTEX_SHADER,vertex);
 function build(code){
@@ -1224,6 +1474,33 @@ let building=Math.min(BUILDINGS,Math.max(1,parseInt(query.get('edificio'),10)||1
 const start=parseFloat(location.hash.slice(1));
 let cue=Number.isFinite(start)?((start%LOOP)+LOOP)%LOOP:0;
 let elapsed=timeAt(cue);
+// El epílogo viaja por el primer edificio. Sale hacia el mismo frente que abre
+// la pieza. Los dos extremos comparten posición, focal y velocidad con el tour.
+const AFTER=54,withMaking=query.get('making')!=='0';
+const cues=[
+ [0,0,4.2],[2.5,9.1,2.4],[6,13.4,.83],[9.6,15,0],[16,15,0],
+ [20,22,3.05],[25,38.7,2.46],[28,44,1.25],[33,49.3,1.05],
+ [36,53.2,1.7],[40,63,3.1],[44,76,3.3],[48.5,91,2.69],[54,108,4.2]
+];
+function epilogue(s){
+ let i=0;
+ while(i<cues.length-2&&cues[i+1][0]<=s)i++;
+ const [a,z,v]=cues[i],[b,Z,V]=cues[i+1],h=b-a,x=(s-a)/h,y=1-x;
+ return z+(Z-z)*x*x*(3-2*x)+h*x*y*(y*v-x*V);
+}
+const sweeps=[
+ [0,0,0],[2.15,1,1.52],[5.72,2,1.85],[8.9,3,1.36],[15.75,4,1.42],
+ [19.7,5,1.34],[23.3,6,1.33],[26.5,7,1.36],[29.15,8,1.45],
+ [31.7,0,1.25],[34.5,1,1.35],[36.75,5,1.15],[39.05,7,1.44],
+ [41.5,8,1.19],[43.72,0,1.88]
+];
+const stops=[0,3.8,7.65,10.4,17.32,21.12,24.7,27.93,30.73,33.1,35.98,38,40.6,42.8,46];
+const cutHash=()=>/^#making(?:-(\d+(?:\.\d+)?))?$/.exec(location.hash);
+const fromHash=()=>Math.min(AFTER-.001,Number(cutHash()?.[1])||0);
+let making=cutHash()||query.get('making')==='1'?fromHash():-1;
+let selected=-1,showCode=query.get('codigo')!=='0';
+if(making>=0){building=0;cue=epilogue(making)}
+
 let paused=matchMedia('(prefers-reduced-motion: reduce)').matches;
 let last=0,before=building*LOOP+cue,count=0,flip=0,fresh=true,still=0;
 let look=[0,0],seen=[0,0],goal=[0,0],drag=null;
@@ -1383,7 +1660,171 @@ function togglePause(){
  if(audio&&!paused&&!muted)audio.ac.resume().catch(()=>{});
  mix(cue);
 }
+// Extractos del mismo programa que se compila arriba. El margen se normaliza
+// y se parten las líneas largas para que entren también en una pantalla angosta.
+const panel=document.getElementById('making'),source=document.getElementById('source');
+const proofs=document.getElementById('proofs'),lines=document.getElementById('lines');
+const active=document.getElementById('active'),meter=document.getElementById('meter');
+const toggleCode=document.getElementById('toggleCode'),seekLine=document.getElementById('seekLine');
+const labels=['full','normals','steps','SDF','depth','occlusion','albedo','light','glow'];
+const strip=target(),tileW=92,tileH=60;
+const passInfo=new Float32Array(4);
+let stripRects=[],lastLabel='',lastLayout='',tick=-1,rayProgress=0,stripDirty=true;
+const sampleLines=(key,n,s=scene)=>{
+ const start=s.indexOf(key);
+ if(start<0)throw Error("Falta un extracto de "+key);
+ return s.slice(start).split('\n').slice(0,n).map(v=>v.trimEnd()).join('\n')
+};
+const excerpts=[
+ sampleLines('vec2 orbit(',7)+'\n'+sampleLines('vec2 mechanism(',11),
+ sampleLines('vec3 normalAt(',8),
+ sampleLines('float march(',16),
+ `vec3 ro = vec3(0., 0., 33.5);
+float angle = .1425;
+vec3 rd = vec3(sin(angle), 0.,
+               cos(angle));
+
+float t = .03;
+for(int i=0; i<7; i++){
+  vec3 p = ro + t*rd;
+  float d = map(p);
+  t += d;
+}`,
+ sampleLines('float v=t/32.',8,layersSrc)+'\n'+sampleLines('float depth=t;',5),
+ sampleLines('float occ(',5)+'\n'+sampleLines('float ao=path?',9),
+ sampleLines('vec3 concrete(',16),
+ sampleLines('float sun=shafts(',8),
+ sampleLines('float stripe=',5)+'\n'+sampleLines('vec3 s=texture',4,glowCode)
+];
+const startClip=sampleLines('float railZ(',7)+'\n'+sampleLines('void camera(',9);
+const endClip=sampleLines('float rotor(',17);
+const gradeClip=sampleLines('vec3 grade(',8)+'\n'+sampleLines('float depth=t;',3);
+const spans=/([_a-zA-Z]+\w*(?=\()|\b(?:float|int|return|for|if|else|vec[234]|mat[23]|out|inout)\b|\b\d+\.?\d*)/g;
+function showLines(raw){
+ const out=document.createDocumentFragment();
+ const wrap=line=>{
+  const buf=[];
+  let s=line;
+  while(s.length>36){
+   let i=35;
+   while(i>10&&!',;+*/= '.includes(s[i]))i--;
+   if(i<=10)break;
+   buf.push(s.slice(0,i+1));s='    '+s.slice(i+1).trimStart();
+  }
+  return [...buf,s].join('\n');
+ };
+ const text=raw.split('\n').filter(s=>s.trim()&&!s.trim().startsWith('//')).map(s=>wrap(s.replace(/^ +/,'  '))).join('\n');
+ for(const token of text.split(spans)){
+  if(!token)continue;
+  if(/^[a-zA-Z_0-9]+\.?\d*$/.test(token)){
+   const s=document.createElement('span');
+   s.className=/^\d/.test(token)?'n':/^(float|int|return|for|if|else|vec[234]|mat[23]|out|inout)$/.test(token)?'key':'fn';
+   s.textContent=token;out.append(s);
+  }else out.append(token)
+ }
+ lines.replaceChildren(out);
+}
+for(let i=1;i<=8;i++){
+ const btn=document.createElement('button'),img=document.createElement('i'),label=document.createElement('span');
+ btn.type='button';btn.dataset.layer=i;label.textContent=labels[i];btn.title=labels[i];
+ btn.append(img,label);btn.setAttribute('aria-label',labels[i]);proofs.append(btn);
+}
+const controls=Array.from(panel.querySelectorAll('[data-layer]'));
+function updatePanel(T){
+ panel.hidden=making<0;
+ if(making<0)return;
+ let k=0;
+ while(k+1<sweeps.length&&sweeps[k+1][0]<=making)k++;
+ const [start,to,duration]=sweeps[k],next=sweeps[k+1]?.[0]||AFTER;
+ const progress=duration?Math.min(1,(making-start)/duration):1;
+ const from=progress<1?sweeps[k-1][1]:to;
+ passInfo[0]=from;passInfo[1]=to;passInfo[2]=progress;
+ const mode=selected>=0?selected:to;
+ rayProgress=Math.max(0,Math.min(1,(making-9.7)/6.1));
+ if(selected===3&&(making<9.7||making>15.8))rayProgress=.88;
+ const part=mode||((making<9)?9:making<40?0:making<47?10:11);
+ const key=part+'-'+selected+'-'+showCode;
+ if(key!==lastLabel){
+  lastLabel=key;
+  active.textContent=(mode?String(mode).padStart(2,'0')+' / '+labels[mode]:'Arca / Full');
+  source.hidden=!showCode||selected===0;
+  toggleCode.setAttribute('aria-pressed',String(showCode));
+  controls.forEach(b=>{
+   const n=Number(b.dataset.layer);
+   b.dataset.live=String(n===mode);
+   b.setAttribute('aria-pressed',String(n===selected));
+  });
+  tick=-1;showLines(part===9?startClip:part===10?endClip:part===11?gradeClip:excerpts[mode]);
+ }
+ panel.style.opacity=selected<0?Math.min(ramp(.3,1.55,making),1-ramp(49,51,making)):1;
+ panel.inert=Number(panel.style.opacity)<.08;
+ const u=selected>=0?(making%10)/10:(making-start)/(next-start);
+ if(showCode&&!source.hidden){
+  source.style.opacity=String(selected>=0||paused?1:.94*ramp(0,.11,u)*(1-ramp(.87,1,u)));
+  lines.style.transform='translateY('+(-u*36).toFixed(2)+'%)';
+  if(Math.floor(making*10)!==tick||selected>=0){
+   tick=Math.floor(making*10);
+   const step=[.237,.39,.52,.635,.731,.816,.84].filter(v=>v<=rayProgress).length;
+   const dist=[.03,526.5,721.84,857.32,958.19,993.11,1015.57,1015.79];
+   meter.textContent=mode===3?'t '+dist[step].toFixed(2)+' m  ·  '+step+'/7':'iTime  '+T.toFixed(1);
+  }
+ }
+ seekLine.style.transform='scaleX('+making/AFTER+')';
+}
+function uniforms(tile){
+ gl.uniform4f(world.iCut,making,selected,rayProgress,tile);
+ gl.uniform4fv(world.iPass,passInfo);
+}
+function proofSheet(T,W,H){
+ if(making<0||panel.inert||innerHeight<=315)return false;
+ const signature=[W,H,innerWidth,innerHeight].join();
+ if(signature!==lastLayout){
+  lastLayout=signature;
+  stripRects=Array.from(proofs.children,btn=>{
+   const b=btn.firstElementChild.getBoundingClientRect();
+   return [b.left*W/innerWidth,H-b.bottom*H/innerHeight,b.right*W/innerWidth,H-b.top*H/innerHeight].map(Math.round);
+  });
+  stripDirty=true;
+ }
+ if(stripDirty||fresh||count%5===0){
+  size(strip,tileW*8,tileH,true);
+  pass(world,strip,tileW*8,tileH,[]);
+  gl.uniform3f(world.iResolution,tileW,tileH,1);
+  gl.uniform1f(world.iTime,T);
+  gl.uniform2f(world.iLook,look[0],look[1]);gl.uniform2f(world.iJitter,0,0);
+  uniforms(1);draw();stripDirty=false;
+ }
+ return true;
+}
+function printProofs(){
+ gl.bindFramebuffer(gl.READ_FRAMEBUFFER,strip.fb);
+ for(let i=0;i<8;i++){
+  const [x,y,u,v]=stripRects[i];
+  gl.blitFramebuffer(i*tileW,0,(i+1)*tileW,tileH,x,y,u,v,gl.COLOR_BUFFER_BIT,gl.LINEAR);
+ }
+ gl.bindFramebuffer(gl.READ_FRAMEBUFFER,null);
+}
+function invalidate(){
+ past0=cue;fresh=true;still=0;last=0;tick=-1;stripDirty=true;lastLabel='';
+}
+function after(s){
+ making=s;building=0;selected=-1;elapsed=0;
+ cue=s<0?0:epilogue(s);
+ invalidate();
+}
+function flipCode(){
+ showCode=!showCode;
+ if(selected===0&&showCode)selected=-1;
+ lastLabel='';still=0;
+}
+controls.forEach(b=>b.addEventListener('click',()=>{
+ selected=Number(b.dataset.layer);invalidate();
+}));
+toggleCode.addEventListener('click',flipCode);
+document.getElementById('skip').addEventListener('click',()=>after(-1));
+
 function paint(T){
+ updatePanel(T);
  const cw=canvas.clientWidth,ch=canvas.clientHeight,r=shrink*Math.min(devicePixelRatio||1,3,Math.sqrt((deep?FULL:1.6e6)/Math.max(1,cw*ch)));
  const W=Math.max(2,Math.round(cw*r)),H=Math.max(2,Math.round(ch*r));
  if(deep&&(canvas.width!==W||canvas.height!==H)){canvas.width=W;canvas.height=H;fresh=true}
@@ -1392,13 +1833,15 @@ function paint(T){
  if(!deep){
   // Sin texturas de 16 bits, una pasada directa a la pantalla.
   if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
-  pass(world,null,w,h,[]);
+  const minis=proofSheet(T,w,h);
+  pass(world,null,w,h,[]);uniforms(0);
   gl.uniform1f(world.iTime,T);gl.uniform2f(world.iLook,look[0],look[1]);gl.uniform2f(world.iJitter,0,0);
-  draw();return;
+  draw();if(minis)printProofs();count++;fresh=false;return;
  }
+ const minis=proofSheet(T,W,H);
  size(raw,w,h);
  const jx=(count*.7548776662)%1-.5,jy=(count*.5698402910)%1-.5;
- pass(world,raw,w,h,[]);
+ pass(world,raw,w,h,[]);uniforms(0);
  gl.uniform1f(world.iTime,T);gl.uniform2f(world.iLook,look[0],look[1]);gl.uniform2f(world.iJitter,jx,jy);
  draw();
  const from=past[flip],to=past[flip^=1];
@@ -1416,6 +1859,7 @@ function paint(T){
  pass(finish,null,W,H,[['now',to.tex],['glow',soft.tex]]);
  gl.uniform1f(finish.iFrame,Math.floor(T*24)%72);
  draw();
+ if(minis)printProofs();
  count++;fresh=false;
 }
 function frame(ms){
@@ -1432,12 +1876,22 @@ function frame(ms){
   if(Math.abs(d)>1e-4){look[i]+=d*(1-Math.exp(-dt/(drag?.10:.55)));moving=true}
  }
  if(!paused&&dt>0){
-  elapsed+=dt*PACE;
-  if(elapsed>=DURATION){
-   elapsed-=DURATION;
-   building=(building+1)%BUILDINGS;
+  if(making>=0){
+   making+=dt*PACE;
+   if(making>=AFTER){
+    elapsed=making-AFTER;making=-1;selected=-1;building=0;
+   }
+  }else{
+   elapsed+=dt*PACE;
+   if(elapsed>=DURATION){
+    elapsed-=DURATION;
+    building=(building+1)%BUILDINGS;
+    if(withMaking&&building===0){
+     making=elapsed;selected=-1;lastLabel='';stripDirty=true;
+    }
+   }
   }
-  cue=cueAt(elapsed);
+  cue=making>=0?epilogue(making):cueAt(elapsed);
  }
  // En pausa la imagen se sigue afinando unos cuadros y después se detiene.
  still=paused&&!moving?still+1:0;
@@ -1449,11 +1903,19 @@ function frame(ms){
  }
 }
 function seek(t){
+ making=-1;selected=-1;
  cue=((t%LOOP)+LOOP)%LOOP;
  elapsed=timeAt(cue);
  past0=cue;fresh=true;still=0;last=0;
 }
 function jump(step){
+ if(making>=0){
+  let k=stops.length-1;
+  while(stops[k]>making+.01)k--;
+  if(k+step<0){building=2;seek(94)}
+  else after(stops[k+step]??-1);
+  return;
+ }
  let i=acts.length-1;
  while(acts[i]>cue+.01)i--;
  const next=i+step;
@@ -1461,6 +1923,7 @@ function jump(step){
  seek(acts[(next+acts.length)%acts.length]);
 }
 addEventListener('hashchange',()=>{
+ if(cutHash()){after(fromHash());return}
  const t=parseFloat(location.hash.slice(1))||0;
  if(Number.isFinite(t))seek(t);
 });
@@ -1490,6 +1953,9 @@ canvas.addEventListener('lostpointercapture',release);
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
 addEventListener('keydown',e=>{
  if(e.ctrlKey||e.metaKey||e.altKey||e.repeat)return;
+ if(e.target instanceof HTMLButtonElement&&[' ','Enter'].includes(e.key))return;
+ if(e.key.toLowerCase()==='b')after(making>=0?-1:0);
+ if(e.key.toLowerCase()==='c'&&making>=0)flipCode();
  if(e.key===' '){e.preventDefault();togglePause()}
  if(e.key==='ArrowRight')jump(1);
  if(e.key==='ArrowLeft')jump(-1);
