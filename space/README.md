@@ -1,0 +1,30 @@
+# [Space](https://franpiaggio.github.io/visualizador/space/)
+
+La luz azul que cruza los tres planos es la de una misma nave. Al lado del borde de una luna se alcanza a distinguir el casco. Frente al agujero negro queda apenas un punto.
+
+[Ver los tres planos seguidos · 1 min 12 s](https://franpiaggio.github.io/visualizador/space/viaje/)
+
+| Plano | Cómo se forma la imagen | Capas |
+| --- | --- | --- |
+| [Espira](https://franpiaggio.github.io/visualizador/space/viaje/?plano=espira) | Tres cortes de un disco inclinado. El polvo del lado más cercano absorbe la luz del núcleo mientras una luna pasa por delante. | [Núcleo, brazos, polvo y estrellas](https://franpiaggio.github.io/visualizador/space/viaje/?plano=espira&making=1) |
+| [Roche](https://franpiaggio.github.io/visualizador/space/viaje/?plano=roche) | Cada rayo se cruza con una esfera y el plano de los anillos. La distancia decide lo que se ve. Ambos proyectan sombras. | [Esfera, anillos, bandas y atmósfera](https://franpiaggio.github.io/visualizador/space/viaje/?plano=roche&making=1) |
+| [Horizonte](https://franpiaggio.github.io/visualizador/space/viaje/?plano=horizonte) | La cámara retrocede hasta mostrar cómo la luz del disco llega por dos caminos. El shader integra los rayos en una geometría de Schwarzschild. El fondo estelar y el resplandor son aproximaciones visuales. | [Captura, lente, disco y resplandor](https://franpiaggio.github.io/visualizador/space/viaje/?plano=horizonte&making=1) |
+
+Cada plano dura 24 segundos. El recorrido usa cortes directos. Las posiciones y las escalas son decisiones de encuadre.
+
+## Controles
+
+Tocá la pantalla o mové el mouse para ver la barra. Arrastrá para cambiar el ángulo y usá dos dedos o la rueda para acercarte. La cámara retoma su encuadre al soltar.
+
+- Doble toque o espacio para pausar y seguir.
+- Flechas para moverte dos segundos y R para volver al principio.
+- 1, 2 y 3 para repetir un plano. 0 para volver al recorrido.
+- M para explorar las capas con las flechas de la barra. F para pantalla completa si el navegador lo permite.
+
+Podés abrir [el cruce de la luna en pausa](https://franpiaggio.github.io/visualizador/space/viaje/?plano=espira&t=14&pausa=1). El parámetro `t` indica segundos desde el comienzo del plano elegido o del recorrido completo.
+
+## Código
+
+Abrí [viaje/index.html](viaje/index.html) con WebGL 2. El visor contiene el código de los tres fragment shaders en los bloques `glsl-espira`, `glsl-roche` y `glsl-horizonte`. Cada cuadro se calcula en un triángulo de pantalla completa sin cargar modelos ni texturas. Las portadas son fotogramas del render y se usan como vista previa mientras inicia WebGL.
+
+La resolución se adapta al tiempo entre cuadros. El visor respeta la preferencia de movimiento reducido e inicia en pausa cuando está activa.

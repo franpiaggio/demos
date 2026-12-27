@@ -2,6 +2,9 @@
 
 <table>
 <tr>
+<td colspan="2" align="center"><a href="https://franpiaggio.github.io/visualizador/space/"><img src="space/espira.jpg" alt="Una luna cruza el núcleo de una galaxia sobre el borde azul de un planeta" width="100%"></a><br>Space</td>
+</tr>
+<tr>
 <td width="50%" align="center"><a href="https://franpiaggio.github.io/visualizador/hormigon/"><img src="corona/cover.jpg" alt="Veinte cuchillas de hormigón unidas por un anillo sobre un mar de nubes" width="100%"></a><br>Hormigón</td>
 <td width="50%" align="center"><a href="https://franpiaggio.github.io/visualizador/tornasol/"><img src="tornasol/orbita/cover.jpg" alt="Esferas oscuras envueltas en cintas de luz y unidas por hilos" width="100%"></a><br>Tornasol</td>
 </tr>
