@@ -1,3 +1,3 @@
 # Arca
 
-[<img src="cover.jpg" alt="Una persona con abrigo rojo y farol en una pasarela frente a dos torres de hormigón unidas por un portal" width="100%">](https://franpiaggio.github.io/visualizador/arca/)
+[<img src="cover.jpg" alt="Una pasarela sobre las nubes conduce a la abertura iluminada de una mole de hormigón entre dos filas de torres" width="100%">](https://franpiaggio.github.io/visualizador/arca/)
