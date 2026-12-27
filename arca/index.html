@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0b0d0e">
 <title>Arca</title>
-<meta name="description" content="Un viaje en línea recta sobre las nubes. A más de dos kilómetros, una rendija en un edificio de ochocientos metros. Detrás hay una sala sin fondo y once pórticos que giran. 90 segundos en bucle, en WebGL 2, con sonido.">
+<meta name="description" content="Un viaje en línea recta sobre las nubes. A más de dos kilómetros, una rendija en un edificio de ochocientos metros. Detrás hay una sala sin fondo y once pórticos que giran. 60 segundos en bucle, en WebGL 2, con sonido.">
 <meta property="og:image" content="https://franpiaggio.github.io/visualizador/arca/cover.jpg">
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
@@ -919,14 +919,32 @@ function pass(o,t,w,h,inputs){
 }
 const draw=()=>gl.drawArrays(gl.TRIANGLES,0,3);
 
-// Guion. Mismos tiempos que el shader.
+// El guion conserva sus 108 marcas. Solo cambia el tiempo de viaje entre ellas.
+// La cámara frena antes del umbral y acelera al salir. Ambas rampas duran 5,6 s.
+const DURATION=60,FAST=4.2,HALL=1.2,RAMP=5.6;
+const BRAKE=12-RAMP,EXIT=DURATION-RAMP,K=(FAST-HALL)/(2*RAMP);
+function cueAt(s){
+ if(s<BRAKE)return FAST*s;
+ const offset=s<12?12-s:s>EXIT?s-EXIT:0;
+ return 42+HALL*(s-12)+(s<12?-1:1)*K*offset*offset;
+}
+// Inversa para que las flechas y los enlaces # sigan apuntando a la misma imagen.
+function timeAt(cue){
+ if(cue<FAST*BRAKE)return cue/FAST;
+ if(cue>=42&&cue<=cueAt(EXIT))return 12+(cue-42)/HALL;
+ const approach=cue<42;
+ const delta=approach?42-cue:cue-cueAt(EXIT);
+ const offset=2*delta/(Math.sqrt(HALL*HALL+4*K*delta)+HALL);
+ return approach?12-offset:EXIT+offset;
+}
 const LOOP=108,acts=[0,18,26,42,52,63,72,86,94];
 const query=new URLSearchParams(location.search);
-const PACE=1.2*Math.min(3,Math.max(.25,parseFloat(query.get('ritmo'))||1));
+const PACE=Math.min(3,Math.max(.25,parseFloat(query.get('ritmo'))||1));
 const start=parseFloat(location.hash.slice(1));
-let seconds=Number.isFinite(start)?((start%LOOP)+LOOP)%LOOP:0;
+let cue=Number.isFinite(start)?((start%LOOP)+LOOP)%LOOP:0;
+let elapsed=timeAt(cue);
 let paused=matchMedia('(prefers-reduced-motion: reduce)').matches;
-let last=0,before=seconds,count=0,flip=0,fresh=true,still=0;
+let last=0,before=cue,count=0,flip=0,fresh=true,still=0;
 let look=[0,0],seen=[0,0],goal=[0,0],drag=null;
 
 // Resolución. La imagen final va al tamaño de la pantalla; lo que se ajusta es cuántas muestras
@@ -965,7 +983,7 @@ function probe(){
 }
 // Sonido de Arca. Aire contra las aristas, vibración de la piedra y tensores de acero.
 // Se calcula en el navegador y sigue al guion.
-let audio=null,muted=false,past0=seconds;
+let audio=null,muted=false,past0=cue;
 const ramp=(a,b,x)=>{x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*(3-2*x)};
 const bump=(a,b,c,d,x)=>ramp(a,b,x)*(1-ramp(c,d,x));
 function startSound(){
@@ -1014,7 +1032,7 @@ function startSound(){
  const stone=cavity(src,49,5),shaft=cavity(src,107,9);
  const steel=cavity(two,408,34),wire=cavity(two,1190,52);
  audio={ac,out,send,dry,wet,stone,shaft,steel,wire,wind,windG,grind,grindG,gust,gustG};
- past0=seconds;
+ past0=cue;
 }
 // El golpe de la compuerta se asienta lentamente en el grave.
 function thud(level,hz=52,delay=0){
@@ -1065,7 +1083,7 @@ function mix(T){
  set(audio.steel.freq,388+24*Math.sin(phase*9)+187*gate,.3);
  set(audio.wire.level,.02+.08*gate+.12*frames*pressure+.034*hall);
  set(audio.wire.freq,1320+280*Math.sin(phase*6)+140*frames*pressure,.45);
- const cross=t=>past0<t&&T>=t&&T-past0<1;
+ const cross=t=>past0<t&&T>=t;
  if(cross(17.8))strain(.072);
  if(cross(26)){thud(.49,53);strain(.125,.21)}
  if(cross(32.8))strain(.105);
@@ -1077,12 +1095,12 @@ function mix(T){
 }
 function toggleSound(){
  if(!audio){startSound();muted=false}else muted=!muted;
- if(audio){audio.ac.resume().catch(()=>{});mix(seconds)}
+ if(audio){audio.ac.resume().catch(()=>{});mix(cue)}
 }
 function togglePause(){
  paused=!paused;last=0;cost=frames=idle=0;still=0;
  if(audio&&!paused&&!muted)audio.ac.resume().catch(()=>{});
- mix(seconds);
+ mix(cue);
 }
 function paint(T){
  const cw=canvas.clientWidth,ch=canvas.clientHeight,r=shrink*Math.min(devicePixelRatio||1,3,Math.sqrt((deep?FULL:1.6e6)/Math.max(1,cw*ch)));
@@ -1132,26 +1150,31 @@ function frame(ms){
   const d=goal[i]-look[i];
   if(Math.abs(d)>1e-4){look[i]+=d*(1-Math.exp(-dt/(drag?.10:.55)));moving=true}
  }
- if(!paused)seconds=(seconds+dt*PACE)%LOOP;
+ if(!paused&&dt>0){
+  elapsed=(elapsed+dt*PACE)%DURATION;
+  cue=cueAt(elapsed);
+ }
  // En pausa la imagen se sigue afinando unos cuadros y después se detiene.
  still=paused&&!moving?still+1:0;
- mix(seconds);
+ mix(cue);
  if(still<(deep?64:2)){
-  paint(seconds);before=seconds;seen=[...look];
+  paint(cue);before=cue;seen=[...look];
   if(!paused)probe();
  }
 }
+function seek(t){
+ cue=((t%LOOP)+LOOP)%LOOP;
+ elapsed=timeAt(cue);
+ past0=cue;fresh=true;still=0;last=0;
+}
 function jump(step){
  let i=acts.length-1;
- while(acts[i]>seconds+.01)i--;
- seconds=acts[(i+step+acts.length)%acts.length];
- past0=seconds;fresh=true;still=0;last=0;
+ while(acts[i]>cue+.01)i--;
+ seek(acts[(i+step+acts.length)%acts.length]);
 }
 addEventListener('hashchange',()=>{
  const t=parseFloat(location.hash.slice(1))||0;
- if(!Number.isFinite(t))return;
- seconds=((t%LOOP)+LOOP)%LOOP;
- past0=seconds;fresh=true;still=0;last=0;
+ if(Number.isFinite(t))seek(t);
 });
 canvas.addEventListener('pointerdown',e=>{
  if(!e.isPrimary||e.button!==0)return;
@@ -1185,7 +1208,7 @@ addEventListener('keydown',e=>{
  if(e.key==='m'||e.key==='M')toggleSound();
 });
 addEventListener('resize',()=>{fresh=true;still=0;cost=frames=idle=0});
-document.addEventListener('visibilitychange',()=>{last=0;still=0;mix(seconds)});
+document.addEventListener('visibilitychange',()=>{last=0;still=0;mix(cue)});
 canvas.addEventListener('webglcontextlost',e=>e.preventDefault());
 canvas.addEventListener('webglcontextrestored',()=>location.reload());
 // El shader grande se compila aparte, sin trabar la página, si el navegador lo permite.
