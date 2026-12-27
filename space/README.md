@@ -1,13 +1,13 @@
 # [Space](https://franpiaggio.github.io/visualizador/space/)
 
-La luz azul que cruza los tres planos es la de una misma nave. Al lado del borde de una luna se alcanza a distinguir el casco. Frente al agujero negro queda apenas un punto.
+Una nave cruza los tres planos. Buscá el punto de luz azul entre las nubes y la galaxia. Vuelve a aparecer por encima de los anillos y frente al agujero negro.
 
 [Ver los tres planos seguidos · 1 min 12 s](https://franpiaggio.github.io/visualizador/space/viaje/)
 
 | Plano | Cómo se forma la imagen | Capas |
 | --- | --- | --- |
-| [Espira](https://franpiaggio.github.io/visualizador/space/viaje/?plano=espira) | Tres cortes de un disco inclinado. El polvo del lado más cercano absorbe la luz del núcleo mientras una luna pasa por delante. | [Núcleo, brazos, polvo y estrellas](https://franpiaggio.github.io/visualizador/space/viaje/?plano=espira&making=1) |
-| [Roche](https://franpiaggio.github.io/visualizador/space/viaje/?plano=roche) | Cada rayo se cruza con una esfera y el plano de los anillos. La distancia decide lo que se ve. Ambos proyectan sombras. | [Esfera, anillos, bandas y atmósfera](https://franpiaggio.github.io/visualizador/space/viaje/?plano=roche&making=1) |
+| [Espira](https://franpiaggio.github.io/visualizador/space/viaje/?plano=espira) | El polvo de tres capas del disco galáctico absorbe la luz del núcleo. Abajo, la cámara avanza sobre las nubes de un planeta. La galaxia apenas se mueve. | [Núcleo, brazos, polvo y horizonte](https://franpiaggio.github.io/visualizador/space/viaje/?plano=espira&making=1) |
+| [Roche](https://franpiaggio.github.io/visualizador/space/viaje/?plano=roche) | Los anillos pasan por delante del planeta y desaparecen detrás de él. Las intersecciones de cada rayo con la esfera y los anillos determinan qué queda en sombra. | [Esfera, anillos, bandas y atmósfera](https://franpiaggio.github.io/visualizador/space/viaje/?plano=roche&making=1) |
 | [Horizonte](https://franpiaggio.github.io/visualizador/space/viaje/?plano=horizonte) | La cámara retrocede hasta mostrar cómo la luz del disco llega por dos caminos. El shader integra los rayos en una geometría de Schwarzschild. El fondo estelar y el resplandor son aproximaciones visuales. | [Captura, lente, disco y resplandor](https://franpiaggio.github.io/visualizador/space/viaje/?plano=horizonte&making=1) |
 
 Cada plano dura 24 segundos. El recorrido usa cortes directos. Las posiciones y las escalas son decisiones de encuadre.
@@ -21,7 +21,7 @@ Tocá la pantalla o mové el mouse para ver la barra. Arrastrá para cambiar el 
 - 1, 2 y 3 para repetir un plano. 0 para volver al recorrido.
 - M para explorar las capas con las flechas de la barra. F para pantalla completa si el navegador lo permite.
 
-Podés abrir [el cruce de la luna en pausa](https://franpiaggio.github.io/visualizador/space/viaje/?plano=espira&t=14&pausa=1). El parámetro `t` indica segundos desde el comienzo del plano elegido o del recorrido completo.
+Podés abrir [una vista en pausa sobre las nubes](https://franpiaggio.github.io/visualizador/space/viaje/?plano=espira&t=14&pausa=1). El parámetro `t` indica segundos desde el comienzo del plano elegido o del recorrido completo.
 
 ## Código
 
