@@ -22,6 +22,6 @@
 <td width="50%" align="center"><a href="https://franpiaggio.github.io/visualizador/efigie/"><img src="../efigie/cover.jpg" alt="Una estatua de piedra sentada en un trono de hormigón, con una esfera y un águila en la mano, sobre una ciudad de arena, y un edificio escalonado detrás entre la bruma" width="100%"></a><br>Efigie</td>
 </tr>
 <tr>
-<td width="50%" align="center"><a href="https://franpiaggio.github.io/visualizador/arca/"><img src="../arca/cover.jpg" alt="Una pasarela sobre las nubes conduce a la abertura iluminada de una mole de hormigón entre dos filas de torres" width="100%"></a><br>Arca</td>
+<td width="50%" align="center"><a href="https://franpiaggio.github.io/visualizador/arca/"><img src="../arca/cover.jpg" alt="Una esfera de aros dorados suspendida entre galerías de hormigón, frente a once pórticos circulares" width="100%"></a><br>Arca</td>
 </tr>
 </table>

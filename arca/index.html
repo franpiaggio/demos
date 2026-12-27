@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0b0d0e">
 <title>Arca</title>
-<meta name="description" content="Un viaje en línea recta sobre las nubes. A más de dos kilómetros, una rendija en un edificio de ochocientos metros. Detrás hay una sala sin fondo y once pórticos que giran. 60 segundos en bucle, en WebGL 2, con sonido.">
+<meta name="description" content="Tres edificios sobre las nubes. Una esfera armilar, dos pirámides suspendidas y una columna de losas que giran. 138 segundos en bucle, en WebGL 2, con sonido.">
 <meta property="og:image" content="https://franpiaggio.github.io/visualizador/arca/cover.jpg">
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
@@ -29,7 +29,7 @@ p[hidden]{display:none}
 const float PI=3.141592654, TAU=6.283185307;
 const vec3 SUN=vec3(1.,.711,.405), ICE=vec3(.48,.68,.83), FIRE=vec3(1.,.241,.048);
 // <camara>
-// Un solo riel, sin balanceo ni cambio de focal. Cada clave guarda el tiempo,
+// Cada clave longitudinal guarda el tiempo,
 // la posición longitudinal y su velocidad. El primer y el último tramo empalman.
 const float WORLD=5400.,CYCLE=108.;
 const int KEYS=16;
@@ -48,11 +48,31 @@ float railZ(float t){
  float h=b.x-a.x,u=(t-a.x)/h,v=1.-u;
  return mix(a.y,b.y,u*u*(3.-2.*u))+h*u*v*(v*a.z-u*b.z);
 }
-void camera(float t,out vec3 ro,out mat3 M,out float f){
+// Los tramos rectos comparten el eje de las compuertas. Dentro de la nave,
+// el desplazamiento y la mirada se adelantan o retrasan independientemente.
+float visit(float t){return floor(mod(t,3.*CYCLE)/CYCLE);}
+void camera(float time,out vec3 ro,out mat3 M,out float f){
+ float kind=visit(time),t=mod(time,CYCLE);
  ro=vec3(0.,0.,railZ(t));
  f=.66;
- // Arrastrar sólo orienta la mirada. La trayectoria nunca sale del eje Z.
  vec2 a=LOOK;
+ if(t>40.&&t<74.){
+  // Tres arcos alrededor de los mecanismos, con el punto de giro en la segunda lucarna.
+  float in1=smoothstep(40.,46.,t),in2=smoothstep(45.,54.,t);
+  float out1=smoothstep(54.,65.,t),out2=smoothstep(65.,74.,t);
+  vec2 nearPt=vec2(-15.,-10.),side=vec2(59.,32.),farPt=vec2(-41.,-19.);
+  if(kind==1.){
+   nearPt=vec2(19.,18.);side=vec2(-62.,-19.);farPt=vec2(38.,43.);
+  }else if(kind==2.){
+   nearPt=vec2(14.,-14.);side=vec2(36.,86.);farPt=vec2(-36.,13.);
+  }
+  ro.xy=nearPt*(in1-in2)+side*(in2-out1)+farPt*(out1-out2);
+  float lead=smoothstep(41.,46.,t)-smoothstep(46.,51.,t);
+  float turn=smoothstep(46.,55.,t)-smoothstep(55.,63.,t);
+  float returnArc=smoothstep(59.,65.,t)-smoothstep(65.,73.,t);
+  a+=.0018*side*lead-.0105*side*turn-.0055*farPt*returnArc;
+ }
+ a.y=clamp(a.y,-1.42,1.42);
  vec3 r=vec3(cos(a.x),0.,-sin(a.x));
  vec3 w=vec3(sin(a.x)*cos(a.y),sin(a.y),cos(a.x)*cos(a.y));
  M=mat3(r,cross(w,r),w);
@@ -77,7 +97,7 @@ float vn(vec2 p){
 }
 
 
-float T,gate,theta;
+float T,gate,theta,tower,face,nextFace;
 vec2 wind;
 bool shell;
 float bar(float x,float s){return abs(x-s*floor(x/s+.5));}
@@ -124,16 +144,104 @@ float crown(vec3 p){
  return d;
 }
 
-// Cuatro macizos con las juntas abiertas a todo lo largo del edificio.
-// Los relieves del frente vuelven sobre los laterales.
-float hull(vec3 p){
+// Plegado de una octava de círculo en nervios radiales.
+vec2 radialBay(vec2 a){
+ vec2 q=vec2(max(a.x,a.y),min(a.x,a.y));
+ q=abs(mat2(.92387953,-.38268343,.38268343,.92387953)*q);
+ q=abs(mat2(.98078528,-.19509032,.19509032,.98078528)*q);
+ return q;
+}
+float facadeMass(vec3 p,bool roundHall){
+ float x=abs(p.x),y=p.y,z=p.z-960.;
+ float d;
+ if(roundHall){
+  // Corona calada. Por los vanos entre el tambor y el aro entra el sol.
+  float r=length(p.xy);
+  vec2 bay=radialBay(abs(p.xy));
+  float spoke=abs(.99518473*bay.y-.09801714*bay.x);
+  d=rect(vec2(r-277.,z-134.),vec2(42.,168.));
+  d=min(d,rect(vec2(r-406.,z-32.),vec2(38.,128.)));
+  d=min(d,rect(vec2(r-424.,z+99.),vec2(8.,27.)));
+  d=min(d,rect(vec2(r-377.,z+87.),vec2(6.,26.)));
+  d=min(d,rect(vec2(r-293.,z+42.),vec2(15.,50.)));
+  d=min(d,bx(vec3(r-365.,bay.y,z-11.),vec3(99.,15.,98.)));
+  d=min(d,bx(vec3(r-355.,spoke,z+24.),vec3(92.,6.,69.)));
+  d=min(d,bx(vec3(r-416.,bay.y,z+116.),vec3(46.,10.,16.)));
+  d=min(d,bx(vec3(r-264.,spoke,z+12.),vec3(26.,8.,67.)));
+  // Estribos de la corona y dos núcleos verticales separados del cuerpo.
+  float u=x-552.,cap=336.+sign(p.x)*48.;
+  d=min(d,bx(vec3(u,y+.5*(510.-cap),z+75.),vec3(44.,.5*(510.+cap),88.)));
+  d=min(d,bx(vec3(u+17.,y+.5*(434.-cap),z+130.),vec3(11.,.5*(610.+cap),67.)));
+  d=min(d,bx(vec3(u-25.,y-243.,z+71.),vec3(8.,cap-181.,65.)));
+  d=min(d,bx(vec3(u+17.,y-cap-106.,z+153.),vec3(1.7,37.,1.7)));
+  d=min(d,max(bar(y,62.)-4.,bx(vec3(u,y+61.,z+94.),vec3(60.,342.,93.))));
+  d=min(d,max(abs(abs(y)-149.)-9.,rect(vec2(x-469.,z+39.),vec2(87.,43.))));
+  d=min(d,bx(vec3(x-257.,y+384.,z-34.),vec3(35.,134.,56.)));
+ }else{
+  // Pirámide hueca. Cada terraza se apoya en el par de costillas oblicuas.
+  float slope=.8*x+.6*y;
+  float r=max(slope,-y);
+  d=max(max(r-288.,221.-r),abs(z-154.)-149.);
+  float flank=max(max(slope-314.,-y-378.),abs(z-93.)-154.);
+  d=min(d,max(flank,max(bar(y,53.)-8.,253.-r)));
+  d=min(d,max(flank,max(bar(x,49.)-11.,277.-r)));
+  d=min(d,rect(vec2(r-244.,z+24.),vec2(21.,72.)));
+  d=min(d,rect(vec2(r-215.,z+7.),vec2(9.,55.)));
+  d=min(d,rect(vec2(r-271.,z+70.),vec2(5.,51.)));
+  float along=.8*y-.6*x;
+  float rail=max(-371.-y,max(slope-345.,221.-slope));
+  d=min(d,max(rail,max(bar(along,77.)-8.,abs(z+63.)-28.)));
+  d=min(d,max(rail,max(abs(slope-318.)-11.,abs(z+87.)-53.)));
+  d=min(d,bx(vec3(x-333.,y+319.,z+10.),vec3(314.,38.,86.)));
+  d=min(d,max(bar(x,67.)-16.,bx(vec3(x-373.,y+338.,z+92.),vec3(294.,115.,51.))));
+  d=min(d,bx(vec3(x-19.,y-446.,z+35.),vec3(13.,91.,50.)));
+  d=min(d,bx(vec3(x-19.,y-520.,z+36.),vec3(2.,56.,2.)));
+  // Dos torres laterales enmarcan el frontón.
+  float u=x-572.;
+  d=min(d,bx(vec3(u,y+172.,z+3.),vec3(36.,282.,60.)));
+  d=min(d,bx(vec3(u+23.,y+154.,z+25.),vec3(11.,320.,68.)));
+  d=min(d,max(bar(y+22.,58.)-3.,bx(vec3(u,y+133.,z+23.),vec3(52.,223.,73.))));
+  d=min(d,bx(vec3(x-466.,y+56.,z+39.),vec3(90.,6.,21.)));
+ }
+ return d;
+}
+
+void facadeLight(vec3 p,vec3 n,float w,float kind,inout vec3 k,inout vec3 em){
+ if(kind>1.5||p.z>1129.)return;
+ float x=abs(p.x),y=p.y,z=p.z-960.;
+ float r=kind<.5?length(p.xy):max(.8*x+.6*y,-y);
+ vec3 ink=kind<.5?vec3(1.,.49,.15):vec3(1.,.255,.07);
+ float ring=kind<.5?min(abs(r-380.),abs(r-287.)):min(abs(r-269.),abs(r-222.));
+ float glow=exp(-ring*.13)*.13;
+ glow+=1.65*(1.-smoothstep(1.,2.2+w,ring))*min(1.,2./(w+.05));
+ if(z<-25.)em+=ink*glow*(.25+.75*abs(n.z));
+ if(x>495.&&x<610.&&abs(n.y)<.2){
+  float l=bar(y+2.,7.);
+  float u=abs(n.x)>.6?z:p.x;
+  float gap=bar(u+5.,6.);
+  float strips=(1.-smoothstep(.7,1.5+w,l))*(1.-smoothstep(1.6,2.8+w,gap));
+  strips*=min(1.,1.7/(.1+w));
+  k*=1.-.76*strips;
+  em+=ink*strips*step(.71,h1(floor(vec2(u,y)/vec2(13.,7.))))*.51;
+ }
+}
+
+float hull(vec3 p,float kind){
  vec3 a=abs(p-vec3(0.,0.,1350.));
  float r=max(a.x,a.y),s=min(a.x,a.y),z=p.z-960.;
+ float d,addon=1e5;
+ if(kind<1.5){
+  float bound=bx(vec3(p.x,p.y-30.,z-60.),vec3(715.,558.,270.));
+  if(bound>24.)return bound;
+  d=facadeMass(p,kind<.5);
+  r=kind<.5?length(a.xy):max(.8*a.x+.6*p.y,-p.y);
+  s=kind<.5?radialBay(a.xy).y:abs(.8*p.y-.6*a.x);
+ }else{
  float mass=max(r,a.z);
  float bound=bx(vec3(p.x,p.y,z-100.),vec3(444.,547.,201.));
- float addon=bound>18.?bound:crown(p);
+ addon=bound>18.?bound:crown(p);
  if(mass>421.)return min(mass-407.,addon);
- float d=max(mass-390.,243.-r);
+ d=max(mass-390.,243.-r);
  // Costura en cruz, doble pared y cuatro bloques flotantes.
  float joint=min(s,a.z);
  d=max(d,min(7.-joint,mass-342.));
@@ -152,6 +260,7 @@ float hull(vec3 p){
  d=max(d,min(min(3.-abs(r-358.),9.-z),294.-s));
  float rim=max(abs(r-266.)-22.,abs(z-1.)-14.);
  d=min(d,max(rim,max(5.-s,bar(s,28.)-10.)));
+ }
  // El hueco se achica en seis retranqueos. El canto de cada escalón lleva dientes.
  float k=clamp(floor((z+243.-r+28.)/56.),0.,6.);
  float edge=243.-28.*k, fz=z-k*28.;
@@ -161,6 +270,10 @@ float hull(vec3 p){
  float flutes=max(max(edge-r-16.,-fz-5.),bar(s,14.)-4.);
  flutes=max(flutes,max(5.-s,r-edge-15.));
  d=min(d,max(max(min(flutes,recess),z-325.),r-250.));
+ if(kind<1.5){
+  r=max(a.x,a.y);
+  d=min(d,max(max(60.-r,r-146.),abs(z-245.)-77.));
+ }
  d=max(d,60.-r);
  // Cada hoja se guarda dentro del muro.
  float leaf=abs(p.x)-gate;
@@ -169,7 +282,6 @@ float hull(vec3 p){
  return min(addon,min(d,door));
 }
 
-// Torres exentas. Los fustes pisan las nubes a distintas alturas.
 float pylons(vec3 p){
  float x=abs(p.x);
  float k=clamp(floor((p.z+340.)/340.),0.,5.);
@@ -223,27 +335,147 @@ float archive(vec3 p){
  return d;
 }
 
-// Once pórticos sobre el mismo eje. Cada giro se transmite al siguiente.
+// Los tres mecanismos se repiten por encima y por debajo de las pasarelas.
+// x mide hasta la superficie e y hasta la incrustación de luz sobre esa superficie.
+vec3 corePoint(vec3 p){
+ p-=vec3(0.,12.,1642.);
+ p.y-=264.*floor(p.y/264.+.5);
+ return p;
+}
+vec2 orbit(vec3 q,float radius,float width){
+ vec2 l=vec2(length(q.xy)-radius,abs(q.z));
+ float d=bevel(vec2(abs(l.x)-width,l.y-1.9),.55);
+ float seam=min(abs(l.x+.9*width),l.y+.16);
+ return vec2(d,seam);
+}
+vec2 mechanism(vec3 q){
+ float t=T-52.;
+ if(tower<.5){
+  // Esfera armilar. Los tres aros giran en planos independientes.
+  q.xy=rot(.36+.074*t)*q.xy;
+  vec3 p=q;
+  p.xz=rot(.47+.11*t)*p.xz;
+  vec2 a=orbit(p,46.,2.9);
+  p=q;
+  p.yz=rot(1.12-.14*t)*p.yz;
+  vec2 b=orbit(p,37.,2.6);
+  if(b.x<a.x)a=b;
+  p=q;
+  p.xy=rot(-1.)*p.xy;
+  p.xz=rot(-.83+.18*t)*p.xz;
+  b=orbit(p,29.,2.4);
+  if(b.x<a.x)a=b;
+  float r=length(q);
+  float seam=bar(p.y,5.4);
+  float skin=max(r-19.,.52-seam);
+  b=vec2(min(skin,r-17.9),max(0.,seam-.33));
+  if(b.x<a.x)a=b;
+  return a;
+ }
+ if(tower<1.5){
+  // Dos pirámides huecas que giran en sentidos opuestos.
+  float h=abs(q.y);
+  q.xz=rot(.56+sign(q.y)*(.19*t+.27))*q.xz;
+  vec2 f=abs(q.xz);
+  float side=max(f.x,f.y),rib=abs(f.x-f.y)*.7071;
+  float opening=8.+3.8*sin(.56*t);
+  float slope=(side+.82*(h-opening)-30.)*.77327;
+  float d=max(max(abs(slope)-2.7,h-46.),opening-h);
+  d=max(d,min(min(rib-5.,h-opening-5.),36.-h));
+  float inset=max(abs(slope+6.)-1.1,opening+3.-h);
+  d=min(d,inset);
+  float seed=(f.x+f.y+h-10.)*.57735;
+  float ray=min(rib,abs(h-opening-1.));
+  return vec2(min(seed,d),seed<d?0.:min(ray,abs(slope+6.)));
+ }
+ // Once losas levitan alrededor de una espina vertical de bronce.
+ float id=clamp(floor(q.y/8.+.5),-5.,5.);
+ q.xz=rot(.19*t+id*(.18+.16*cos(t*.4)))*q.xz;
+ float h=abs(q.y-id*8.),w=31.-1.9*abs(id);
+ float rim=sqr(q.xz)-w;
+ float slab=bevel(vec2(rim,h-2.6),.85);
+ float stem=max(length(q.xz)-6.,abs(q.y)-41.);
+ float boss=max(abs(sqr(q.xz)-10.)-1.4,abs(abs(q.y)-42.)-1.6);
+ slab=min(slab,boss);
+ float strip=max(abs(h-1.1),abs(rim)-.6);
+ float fillet=min(abs(rim+1.35),abs(sqr(q.xz)-9.));
+ // La envolvente cónica evita pasos diminutos por encima de las losas.
+ float bound=max(abs(q.y)-43.6,(length(q.xz)+.335*abs(q.y)-45.)*.94);
+ float nearest=min(stem,min(slab,max(1.35,5.4-h)));
+ return vec2(max(nearest,bound),min(strip,fillet));
+}
+vec3 accent(){
+ return tower<.5?vec3(1.,.51,.16):tower<1.5?vec3(1.,.202,.066):vec3(.54,.82,1.);
+}
+// Cada nave repite su sección en las costillas que cruzan la galería.
+vec2 ribs(vec3 p){
+ float y=p.y-12.;
+ y-=264.*floor(y/264.+.5);
+ float r=tower<.5?length(vec2(p.x,y)):max(.8660254*abs(p.x)+.5*y,-y);
+ return vec2(r-106.,bar(p.z-1530.,224.));
+}
+float chamber(vec3 p){
+ float d=archive(p);
+ if(tower<1.5){
+  vec2 v=ribs(p);
+  d=min(d,bevel(vec2(abs(v.x)-10.,v.y-9.),2.));
+  d=min(d,rect(vec2(v.x+8.,v.y-8.),vec2(4.,3.)));
+ }
+ vec3 q=corePoint(p);
+ float bound=max(abs(q.z)-52.,max(abs(q.x)-52.,abs(q.y)-52.));
+ if(bound>d)return d;
+ return min(d,bound>12.?bound:mechanism(q).x);
+}
+// El último tramo hereda la forma del edificio. Cada portal tiene cuerpo,
+// encastres, juntas y un canto iluminado que proyecta luz al interior.
 float angle(float i){
  float open=smoothstep(64.,77.,T),shut=smoothstep(77.,89.,T);
  float twist=.237-.237*open-.194*shut;
+ if(tower<.5)return .095*(T-73.)+twist*(i-5.)*.73+.11*sin(.32*T-1.21*i);
  return twist*(i-5.)+.13*(1.-open+shut)*sin(i*.92+theta*4.)+.42*sin(theta*2.-.50);
 }
+vec2 profile(vec2 q){
+ if(tower<.5){
+  vec2 bay=radialBay(abs(q));
+  return vec2(length(q),bay.y);
+ }
+ if(tower<1.5){
+  q.x=abs(q.x);
+  float slant=dot(q,vec2(.8660254,.5));
+  return vec2(max(slant,-q.y),slant>-q.y?abs(.8660254*q.y-.5*q.x):q.x);
+ }
+ return vec2(sqr(q),min(abs(q.x),abs(q.y)));
+}
+// Ocho mordazas negras interrumpen el canto interior de cada corona.
+float sector(vec2 q){
+ vec2 a=abs(q);
+ return min(min(a.x,a.y),abs(a.x-a.y)*.707107);
+}
 float rotor(vec3 p){
- // Por encima y por debajo del eje se repite todo el mecanismo.
  p.y-=528.*floor(p.y/528.+.5);
  float id=clamp(floor((p.z-2100.)/56.+.5),0.,10.);
- vec2 q=abs(rot(angle(id))*p.xy);
- float r=max(q.x,q.y),s=min(q.x,q.y);
+ vec2 q=rot(angle(id))*p.xy;
+ vec2 v=profile(q);
  float z=abs(p.z-2100.-56.*id);
  float h=128.-8.4*id;
- float d=bevel(vec2(abs(r-h)-15.,z-16.),4.);
- d=max(d,min(4.-abs(r-h),13.-z));
- d=min(d,max(max(abs(r-h)-20.,z-10.),bar(s,16.)-4.));
- d=min(d,max(abs(r-h+19.)-1.5,z-13.));
- // La distancia al plano vecino acota los saltos cuando las esquinas giran.
+ float r=v.x-h;
+ float d=bevel(vec2(abs(r)-15.,z-16.),4.);
+ d=max(d,min(4.-abs(r),13.-z));
+ float tooth=tower<.5?v.y:bar(v.y,16.);
+ d=min(d,max(max(abs(r)-20.,z-10.),tooth-3.8));
+ d=min(d,max(abs(r+19.)-1.5,z-13.));
+ if(tower<.5){
+  float blade=sector(q);
+  d=max(d,min(.7-blade,-r+7.));
+  d=min(d,max(bevel(vec2(abs(r+9.)-17.,z-13.5),2.),blade-4.5-.065*v.x));
+  d=min(d,max(bevel(vec2(abs(r+3.)-16.,z-17.),1.3),blade-3.));
+  d=min(d,rect(vec2(r-18.,z),vec2(2.,14.)));
+  d=min(d,max(max(abs(r-6.)-23.,z-7.),tooth-2.));
+ }
  float radial=length(p.xy);
- return max(max(min(d,max(11.,39.-z)),radial-211.),(101.-.15*(p.z-2100.)-radial)*.98);
+ // Cota exterior conservadora para las tres siluetas.
+ float cap=tower<.5?162.:tower<1.5?299.:211.;
+ return max(max(min(d,max(10.,38.-z)),radial-cap),(98.-.15*(p.z-2100.)-radial)*.98);
 }
 float map(vec3 p){
  float z=p.z;
@@ -251,14 +483,14 @@ float map(vec3 p){
  if(next)z-=WORLD;
  p.z=z;
  if(z<1080.||shell||next){
-  float d=min(hull(p),pylons(p));
+  float d=min(hull(p,next?nextFace:face),pylons(p));
   if(z<0.)d=min(d,max(z-START,34.-sqr(p.xy)));
   return d;
  }
  float d=1e4;
- if(z<1306.)d=hull(p);
+ if(z<1306.)d=hull(p,face);
  if(z>1220.&&z<2070.){
-  d=min(d,max(archive(p),max(1270.-z,z-2060.)));
+  d=min(d,max(chamber(p),max(1270.-z,z-2060.)));
  }
  if(z<1270.)d=min(d,max(1270.-z,65.-sqr(p.xy)));
  if(z>=1270.)d=min(d,max(z-1270.,65.-sqr(p.xy)));
@@ -364,7 +596,7 @@ float shafts(vec3 p){
 vec3 shade(vec3 p,vec3 rd,float t,float px,bool path,vec3 norm){
  float w0=px*t;
  vec3 n=path?norm:normalAt(p,.017+min(w0*.78,1.25));
- if(!shell&&p.z>=EXIT){p.z-=WORLD;shell=true;}
+ if(!shell&&p.z>=EXIT){p.z-=WORLD;shell=true;face=nextFace;}
  float w=w0/max(.17,abs(dot(rd,n)));
  float ao=path?1.:occ(p+n*(.05+w0*.15),n);
  vec3 a=abs(n);
@@ -425,6 +657,7 @@ vec3 shade(vec3 p,vec3 rd,float t,float px,bool path,vec3 norm){
    em+=FIRE*3.*exp(-edging*1.18)*(.05+.95*abs(n.z));
    k*=.64;
   }
+  if(!path)facadeLight(p,n,w,face,k,em);
  }else if(z<2062.){
   float sun=shafts(p);
   vec3 l=normalize(vec3(-.49,1.,.29));
@@ -447,19 +680,48 @@ vec3 shade(vec3 p,vec3 rd,float t,float px,bool path,vec3 norm){
   lamps*=step(.44,h1(floor(uv/vec2(45.,11.))));
   if(abs(n.y)<.2&&x>90.)em+=SUN*lamps*1.35;
   bounce+=FIRE*(.021+.19*exp(-.1*f))*(.5-.48*n.y);
+  if(tower<1.5&&!path){
+   vec2 v=ribs(p);
+   if(abs(v.x)<12.5&&v.y<11.5){
+    em=accent()*.59*exp(-2.*abs(v.x+9.6));
+    k*=.58;
+    bounce+=accent()*.09;
+   }
+  }
+  vec3 q=corePoint(p);
+  if(max(sqr(q.xy),abs(q.z))<53.&&!path){
+   vec2 m=mechanism(q);
+   float join=m.y;
+   vec3 metal=accent();
+   float fres=pow(1.-sat(dot(n,-rd)),3.);
+   vec3 h=normalize(l-rd);
+   float polish=pow(sat(dot(n,h)),36.);
+   k*=vec3(.76,.68,.59)*.93;
+   light=SUN*(.23+rim*2.8)+metal*.23;
+   bounce=ICE*(.12+.17*sky)+metal*.32*exp(-.6*join);
+   float stripe=1.-smoothstep(.08,.44+w*.52,join);
+   float reveal=.43+.57*abs(n.z);
+   em=metal*reveal*(stripe*3.8*min(1.,1.25/(.1+w))+.6*exp(-2.3*join))
+       +SUN*polish*1.4+mix(ICE,metal,sky)*.14*fres;
+   if(tower>1.5){
+    em*=.49;light*=.56;bounce*=.69;
+    if(abs(n.y)>.8)em+=metal*.15*exp(-1.1*abs(sqr(q.xz)-3.));
+   }
+  }
  }else{
   float id=clamp(floor((p.z-2100.)/56.+.5),0.,10.);
   vec2 local=p.xy;
   float tier=floor(local.y/528.+.5);
   local.y-=528.*tier;
   vec2 q=rot(angle(id))*local;
-  float rim=sqr(q)-(128.-8.4*id);
+  vec2 v=profile(q);
+  float rim=v.x-(128.-8.4*id);
   float edge=abs(rim+19.);
   if(z<2676.){
    vec2 st=abs(n.z)>.55?q:vec2(abs(q.x)>abs(q.y)?q.y:q.x,z);
    k=concrete(st,st,w,id+5.,1.)*.84;
    k*=.68+.24*smoothstep(-15.,8.,rim)+.08*vn(st*.18);
-   float groove=bar(abs(q.x)>abs(q.y)?q.y:q.x,16.);
+   float groove=tower<.5?v.y:bar(v.y,16.);
    k*=1.-.6*(1.-smoothstep(.14,.4+w,groove))*min(1.,.7/(w+.01));
   }
   float level=smoothstep(2030.,2660.,z);
@@ -467,7 +729,17 @@ vec3 shade(vec3 p,vec3 rd,float t,float px,bool path,vec3 norm){
   light=SUN*sat(dot(n,normalize(vec3(-.35,.65,.55))))*(.35+.61*level);
   if(z<2676.){
    bounce+=FIRE*.29*exp(-.08*edge);
-   em+=vec3(1.,.46,.143)*4.4*exp(-edge*.82)*(.25+.75*smoothstep(.0,1.,sin(id*4.+theta*3.)));
+   em+=accent()*(tower>1.5?2.6:4.4)*exp(-edge*.82)*(.25+.75*smoothstep(.0,1.,sin(id*4.+theta*3.)));
+   if(tower<.5){
+    float blade=sector(q);
+    float tab=1.-smoothstep(3.5,5.+w,blade-.065*v.x);
+    float tick=exp(-1.6*abs(v.y))*step(2.,rim);
+    float rib=exp(-1.25*abs(blade-1.5))*step(-13.,rim)*step(rim,6.);
+    k*=1.-.74*tab;bounce*=1.-.77*tab;
+    em*=1.-.995*tab;
+    em+=accent()*(.56*exp(-abs(rim-16.))+.99*tick+rib);
+    em+=vec3(1.,.125,.022)*exp(-1.3*abs(rim+23.))*tab;
+   }
    float power=1./(1.+6.*abs(tier));
    em*=power;bounce*=power;light*=power;
   }else bounce+=SUN*1.3*smoothstep(2680.,2800.,z);
@@ -633,7 +905,8 @@ vec3 air(vec3 col,vec3 ro,vec3 rd,float t,inout float depth){
   }
   vec3 a=ro+rd*start;
   float fog=1.-exp(-d*.00237);
-  vec3 scatter=mix(vec3(.017,.042,.065),vec3(.115,.072,.037),smoothstep(1870.,2300.,a.z));
+  vec3 base=tower<.5?vec3(.016,.04,.06):tower<1.5?vec3(.046,.025,.033):vec3(.021,.04,.052);
+  vec3 scatter=mix(base,accent()*.108,smoothstep(1870.,2300.,a.z));
   col=mix(col,scatter,fog);
   if(a.z<2080.||rd.z<0.){
    float v=0.;
@@ -719,15 +992,18 @@ vec3 grade(vec3 c){
 
 void mainImage(out vec4 fragColor,in vec2 fragCoord){
  T=mod(iTime,CYCLE);
+ tower=visit(iTime);
+ face=tower;
+ nextFace=mod(tower+1.,3.);
  theta=TAU*(T-73.)/CYCLE;
  wind=.7*vec2(cos(theta),sin(theta));
  gate=1.4+59.*smoothstep(26.,41.,T)*(1.-smoothstep(56.,78.,T));
  vec3 ro;mat3 M;float f;
- camera(T,ro,M,f);
+ camera(iTime,ro,M,f);
  float S=1./sqrt(iResolution.x*iResolution.y);
  vec2 uv=(fragCoord-.5*iResolution.xy)*S;
  vec3 rd=normalize(M*vec3(uv,f));
- if(ro.z>=EXIT)ro.z-=WORLD;
+ if(ro.z>=EXIT){ro.z-=WORLD;face=nextFace;}
  shell=ro.z<1100.&&sqr(ro.xy+rd.xy*((1190.-ro.z)/max(.00001,rd.z)))>77.;
  float px=S/f;
  vec3 bn;
@@ -829,8 +1105,9 @@ void main(){
  // En un borde manda lo que está adelante; en una pared rasante, el propio píxel.
  float depth=near<c.a*.90?near:c.a;
  vec3 w=ro+normalize(M*vec3((gl_FragCoord.xy-.5*iResolution.xy)*S,f))*depth;
- if(iBefore>iTime+CYCLE*.5)w.z+=WORLD;
- if(iTime>iBefore+CYCLE*.5)w.z-=WORLD;
+ float delta=mod(iBefore,CYCLE)-mod(iTime,CYCLE);
+ if(delta>CYCLE*.5)w.z+=WORLD;
+ if(delta<-CYCLE*.5)w.z-=WORLD;
  vec3 v=transpose(N)*(w-r1);
  vec2 uv=v.xy/max(v.z,1e-3)*g/S/iResolution.xy+.5;
  float keep=iKeep*step(.01,v.z)*step(0.,uv.x)*step(uv.x,1.)*step(0.,uv.y)*step(uv.y,1.);
@@ -919,32 +1196,36 @@ function pass(o,t,w,h,inputs){
 }
 const draw=()=>gl.drawArrays(gl.TRIANGLES,0,3);
 
-// El guion conserva sus 108 marcas. Solo cambia el tiempo de viaje entre ellas.
-// La cámara frena antes del umbral y acelera al salir. Ambas rampas duran 5,6 s.
-const DURATION=60,FAST=4.2,HALL=1.2,RAMP=5.6;
-const BRAKE=12-RAMP,EXIT=DURATION-RAMP,K=(FAST-HALL)/(2*RAMP);
+// Un edificio cada 46 segundos. La llegada mantiene su ritmo y la curva central
+// sube de 1,2 a 2,04 marcas por segundo, sin saltos de velocidad en las uniones.
+const DURATION=46,LOOP=108,BUILDINGS=3;
+const acts=[0,18,26,42,52,63,72,86,94];
 function cueAt(s){
- if(s<BRAKE)return FAST*s;
- const offset=s<12?12-s:s>EXIT?s-EXIT:0;
- return 42+HALL*(s-12)+(s<12?-1:1)*K*offset*offset;
+ if(s<6.4)return 4.2*s;
+ if(s<12)return 42-1.2*(12-s)-(1.5/5.6)*(12-s)**2;
+ if(s<18)return 42+1.2*(s-12)+.07*(s-12)**2;
+ if(s<32)return 51.72+2.04*(s-18);
+ if(s<38)return 90-1.2*(38-s)-.07*(38-s)**2;
+ return 90+1.2*(s-38)+(1.5/5.6)*Math.max(0,s-40.4)**2;
 }
-// Inversa para que las flechas y los enlaces # sigan apuntando a la misma imagen.
+// Los marcadores siguen refiriéndose al guion, independientemente del ritmo.
+// Solo se invierte la curva al abrir un enlace o al saltar entre escenas.
 function timeAt(cue){
- if(cue<FAST*BRAKE)return cue/FAST;
- if(cue>=42&&cue<=cueAt(EXIT))return 12+(cue-42)/HALL;
- const approach=cue<42;
- const delta=approach?42-cue:cue-cueAt(EXIT);
- const offset=2*delta/(Math.sqrt(HALL*HALL+4*K*delta)+HALL);
- return approach?12-offset:EXIT+offset;
+ let lo=0,hi=DURATION;
+ for(let i=0;i<36;i++){
+  const mid=(lo+hi)/2;
+  if(cueAt(mid)<cue)lo=mid;else hi=mid;
+ }
+ return lo;
 }
-const LOOP=108,acts=[0,18,26,42,52,63,72,86,94];
 const query=new URLSearchParams(location.search);
 const PACE=Math.min(3,Math.max(.25,parseFloat(query.get('ritmo'))||1));
+let building=Math.min(BUILDINGS,Math.max(1,parseInt(query.get('edificio'),10)||1))-1;
 const start=parseFloat(location.hash.slice(1));
 let cue=Number.isFinite(start)?((start%LOOP)+LOOP)%LOOP:0;
 let elapsed=timeAt(cue);
 let paused=matchMedia('(prefers-reduced-motion: reduce)').matches;
-let last=0,before=cue,count=0,flip=0,fresh=true,still=0;
+let last=0,before=building*LOOP+cue,count=0,flip=0,fresh=true,still=0;
 let look=[0,0],seen=[0,0],goal=[0,0],drag=null;
 
 // Resolución. La imagen final va al tamaño de la pantalla; lo que se ajusta es cuántas muestras
@@ -1151,14 +1432,19 @@ function frame(ms){
   if(Math.abs(d)>1e-4){look[i]+=d*(1-Math.exp(-dt/(drag?.10:.55)));moving=true}
  }
  if(!paused&&dt>0){
-  elapsed=(elapsed+dt*PACE)%DURATION;
+  elapsed+=dt*PACE;
+  if(elapsed>=DURATION){
+   elapsed-=DURATION;
+   building=(building+1)%BUILDINGS;
+  }
   cue=cueAt(elapsed);
  }
  // En pausa la imagen se sigue afinando unos cuadros y después se detiene.
  still=paused&&!moving?still+1:0;
  mix(cue);
  if(still<(deep?64:2)){
-  paint(cue);before=cue;seen=[...look];
+  const sceneTime=building*LOOP+cue;
+  paint(sceneTime);before=sceneTime;seen=[...look];
   if(!paused)probe();
  }
 }
@@ -1170,7 +1456,9 @@ function seek(t){
 function jump(step){
  let i=acts.length-1;
  while(acts[i]>cue+.01)i--;
- seek(acts[(i+step+acts.length)%acts.length]);
+ const next=i+step;
+ if(next<0||next>=acts.length)building=(building+step+BUILDINGS)%BUILDINGS;
+ seek(acts[(next+acts.length)%acts.length]);
 }
 addEventListener('hashchange',()=>{
  const t=parseFloat(location.hash.slice(1))||0;
