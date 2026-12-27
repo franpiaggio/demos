@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0b0d0e">
 <title>Arca</title>
-<meta name="description" content="Un bloque de hormigón flota sobre las nubes. Adentro, una sala sin fondo y once pórticos que giran. 108 segundos en bucle, en WebGL 2, con sonido.">
+<meta name="description" content="Una persona con un farol espera en una pasarela a la altura de las nubes. Del otro lado, un edificio de ochocientos metros, una sala sin fondo y once pórticos que giran. 90 segundos en bucle, en WebGL 2, con sonido.">
 <meta property="og:image" content="https://franpiaggio.github.io/visualizador/arca/cover.jpg">
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
@@ -29,12 +29,12 @@ p[hidden]{display:none}
 const float PI=3.141592654, TAU=6.283185307, LOOP=108., P=3360.;
 const vec3 SUN=vec3(1.,.711,.405), ICE=vec3(.48,.68,.83), FIRE=vec3(1.,.241,.048);
 // <camara>
-const int KN=22;
-const float KT[23]=float[23](0.,6.0,12.0,18.0,21.0,24.0,28.0,33.0,38.0,42.0,47.0,53.0,58.0,64.0,69.0,74.0,80.0,86.0,90.0,94.0,99.0,104.0,108.0);
-const vec4 KA[23]=vec4[23](vec4(-842.0,-250.0,0.,0.77),vec4(-590.0,-159.0,156.0,0.76),vec4(-250.0,-55.0,348.0,0.69),vec4(-34.0,-38.0,659.0,0.64),vec4(-4.0,-42.0,770.0,0.66),vec4(-0.15,-42.9,804.0,0.66),vec4(0.,-42.5,918.0,0.61),vec4(0.,-42.0,1059.0,0.59),vec4(0.,-37.0,1170.0,0.56),vec4(2.0,-30.0,1284.0,0.58),vec4(19.0,-12.0,1460.0,0.55),vec4(22.0,32.0,1618.0,0.52),vec4(-10.0,64.0,1730.0,0.55),vec4(-23.0,17.0,1878.0,0.52),vec4(-5.0,-13.0,2012.0,0.59),vec4(0.,0.,2156.0,0.62),vec4(0.,0.,2308.0,0.54),vec4(0.,0.,2528.0,0.59),vec4(-1.0,0.,2692.0,0.64),vec4(-21.0,-23.0,2870.0,0.68),vec4(-345.0,-129.0,3100.0,0.75),vec4(-742.0,-226.0,3272.0,0.76),vec4(-842.0,-250.0,3360.0,0.77));
-const vec4 MA[23]=vec4[23](vec4(0.,0.,23.833333,0.),vec4(48.243243,16.177778,28.689655,-0.002917),vec4(44.028777,4.870523,39.570577,-0.009722),vec4(15.652174,0.,43.178236,0.),vec4(2.274742,-0.489796,17.351724,0.),vec4(0.072871,0.,16.217573,0.),vec4(0.,0.1,28.349206,-0.006061),vec4(0.,0.181818,24.842857,-0.0048),vec4(0.,1.272727,24.95858,0.),vec4(0.871795,2.35514,31.497645,0.),vec4(0.871795,4.829268,30.127844,-0.005455),vec4(0.,6.834951,24.207934,0.),vec4(-3.237354,0.,23.478754,0.),vec4(0.,-6.795181,25.689119,0.),vec4(1.565217,0.,27.764029,0.0084),vec4(0.,0.,26.955665,0.),vec4(0.,0.,29.964158,0.),vec4(0.,0.,38.712446,0.01),vec4(-0.47619,0.,42.678363,0.011111),vec4(-9.283668,-9.046382,45.237569,0.011667),vec4(-71.360888,-20.260099,39.363184,0.0035),vec4(-38.02682,-9.165354,26.836879,0.002222),vec4(0.,0.,23.833333,0.));
-const vec4 KB[23]=vec4[23](vec4(0.593412,0.174533,0.,0.),vec4(0.506145,0.15708,0.017453,0.),vec4(0.314159,0.10472,0.034907,0.),vec4(0.069813,0.10472,0.,0.),vec4(0.017453,0.087266,0.,0.),vec4(0.,0.05236,0.,0.),vec4(0.,0.20944,0.,0.),vec4(0.,0.244346,0.,0.),vec4(0.,0.122173,0.,0.),vec4(-0.034907,0.087266,0.,0.),vec4(-0.453786,0.314159,-0.10472,0.),vec4(-0.733038,1.343904,-0.261799,0.),vec4(-0.349066,0.401426,-0.087266,0.),vec4(0.279253,-0.942478,0.15708,0.),vec4(0.069813,-0.139626,0.034907,0.),vec4(0.,0.,0.,0.),vec4(0.,0.,-0.226893,0.),vec4(0.,0.,-0.034907,0.),vec4(0.017453,0.,0.,0.),vec4(0.069813,0.017453,0.05236,0.),vec4(0.279253,0.10472,0.05236,0.),vec4(0.541052,0.15708,-0.017453,0.),vec4(0.593412,0.174533,0.,0.));
-const vec4 MB[23]=vec4[23](vec4(0.,0.,0.003491,0.),vec4(-0.019999,-0.004363,0.002909,0.),vec4(-0.035837,0.,0.,0.),vec4(-0.024435,0.,0.,0.),vec4(-0.008727,-0.007757,0.,0.),vec4(0.,0.,0.,0.),vec4(0.,0.011855,0.,0.),vec4(0.,0.,0.,0.),vec4(0.,-0.01286,0.,0.),vec4(-0.015807,0.,0.,0.),vec4(-0.05984,0.071778,-0.023271,0.),vec4(0.,0.,0.,0.),vec4(0.088609,-0.204713,0.037592,0.),vec4(0.,0.,0.,0.),vec4(-0.020944,0.047576,-0.01086,0.),vec4(0.,0.,-0.011787,0.),vec4(0.,0.,0.,0.),vec4(0.,0.,0.013713,0.),vec4(0.006545,0.,0.010472,0.),vec4(0.019947,0.006981,0.,0.),vec4(0.046542,0.01309,0.,0.),vec4(0.020944,0.00616,0.,0.),vec4(0.,0.,0.003491,0.));
+const int KN=28;
+const float KT[29]=float[29](0.,2.0,4.0,6.0,9.0,12.0,15.0,18.0,21.0,24.0,28.0,33.0,38.0,42.0,47.0,53.0,58.0,64.0,69.0,74.0,80.0,86.0,90.0,94.0,98.0,102.0,105.0,107.0,108.0);
+const vec4 KA[29]=vec4[29](vec4(0.12,-43.38,0.,0.752),vec4(0.15,-43.28,3.22,0.76),vec4(0.53,-42.34,12.0,0.765),vec4(-6.0,-33.0,42.0,0.715),vec4(-221.0,11.0,154.0,0.644),vec4(-603.0,67.0,313.0,0.574),vec4(-348.0,-2.0,489.0,0.585),vec4(-57.0,-38.0,659.0,0.64),vec4(-4.0,-42.0,770.0,0.66),vec4(-0.15,-42.9,804.0,0.66),vec4(0.,-42.5,918.0,0.61),vec4(0.,-42.0,1059.0,0.59),vec4(0.,-37.0,1170.0,0.56),vec4(2.0,-30.0,1284.0,0.58),vec4(19.0,-12.0,1460.0,0.55),vec4(22.0,32.0,1618.0,0.52),vec4(-10.0,64.0,1730.0,0.55),vec4(-23.0,17.0,1878.0,0.52),vec4(-5.0,-13.0,2012.0,0.59),vec4(0.,0.,2156.0,0.62),vec4(0.,0.,2308.0,0.54),vec4(0.,0.,2528.0,0.59),vec4(-1.0,0.,2692.0,0.64),vec4(36.0,-17.0,2870.0,0.7),vec4(123.0,-46.0,3070.0,0.73),vec4(48.0,-30.0,3282.0,0.78),vec4(2.3,-41.2,3346.0,0.78),vec4(0.21,-43.26,3357.5,0.756),vec4(0.12,-43.38,3360.0,0.752));
+const vec4 MA[29]=vec4[29](vec4(0.,0.,1.958637,0.),vec4(0.027805,0.090385,2.355967,0.003077),vec4(0.,0.854047,6.792161,0.),vec4(-6.245468,7.084296,21.401274,-0.024315),vec4(-91.714126,16.426667,43.808118,-0.023499),vec4(0.,0.,55.689552,0.),vec4(90.604396,-15.771429,57.649326,0.006111),vec4(29.889535,-2.4,44.768683,0.009778),vec4(2.392847,-0.489796,17.351724,0.),vec4(0.072871,0.,16.217573,0.),vec4(0.,0.1,28.349206,-0.006061),vec4(0.,0.181818,24.842857,-0.0048),vec4(0.,1.272727,24.95858,0.),vec4(0.871795,2.35514,31.497645,0.),vec4(0.871795,4.829268,30.127844,-0.005455),vec4(0.,6.834951,24.207934,0.),vec4(-3.237354,0.,23.478754,0.),vec4(0.,-6.795181,25.689119,0.),vec4(1.565217,0.,27.764029,0.0084),vec4(0.,0.,26.955665,0.),vec4(0.,0.,29.964158,0.),vec4(0.,0.,38.712446,0.01),vec4(0.,0.,42.678363,0.013636),vec4(12.979839,-5.358696,47.089947,0.01),vec4(0.,0.,51.456311,0.009375),vec4(-16.809711,0.,30.421525,0.),vec4(-1.955831,-1.614556,9.058462,0.),vec4(-0.165727,-0.214957,3.484848,-0.006),vec4(0.,0.,1.958637,0.));
+const vec4 KB[29]=vec4[29](vec4(-0.01309,0.110828,0.,0.),vec4(-0.027925,0.122173,0.,0.),vec4(-0.004363,0.139626,0.006981,0.),vec4(0.017453,0.15708,0.017453,0.),vec4(0.20944,0.034907,0.05236,0.),vec4(0.558505,-0.069813,0.043633,0.),vec4(0.436332,0.05236,-0.017453,0.),vec4(0.10472,0.10472,0.,0.),vec4(0.017453,0.087266,0.,0.),vec4(0.,0.05236,0.,0.),vec4(0.,0.20944,0.,0.),vec4(0.,0.244346,0.,0.),vec4(0.,0.122173,0.,0.),vec4(-0.034907,0.087266,0.,0.),vec4(-0.453786,0.314159,-0.10472,0.),vec4(-0.733038,1.343904,-0.261799,0.),vec4(-0.349066,0.401426,-0.087266,0.),vec4(0.279253,-0.942478,0.15708,0.),vec4(0.069813,-0.139626,0.034907,0.),vec4(0.,0.,0.,0.),vec4(0.,0.,-0.226893,0.),vec4(0.,0.,-0.034907,0.),vec4(0.017453,0.,0.,0.),vec4(-0.017453,0.034907,-0.034907,0.),vec4(-0.10472,0.069813,-0.034907,0.),vec4(-0.05236,0.034907,0.,0.),vec4(-0.005236,0.069813,0.,0.),vec4(-0.009076,0.095993,0.,0.),vec4(-0.01309,0.110828,0.,0.));
+const vec4 MB[29]=vec4[29](vec4(-0.005209,0.008207,0.,0.),vec4(0.,0.006876,0.,0.),vec4(0.011328,0.008727,0.004189,0.),vec4(0.018639,0.,0.007222,0.),vec4(0.082575,-0.037592,0.,0.),vec4(0.,0.,-0.005091,0.),vec4(-0.05952,0.024435,0.,0.),vec4(-0.046057,0.,0.,0.),vec4(-0.009696,-0.007757,0.,0.),vec4(0.,0.,0.,0.),vec4(0.,0.011855,0.,0.),vec4(0.,0.,0.,0.),vec4(0.,-0.01286,0.,0.),vec4(-0.015807,0.,0.,0.),vec4(-0.05984,0.071778,-0.023271,0.),vec4(0.,0.,0.,0.),vec4(0.088609,-0.204713,0.037592,0.),vec4(0.,0.,0.,0.),vec4(-0.020944,0.047576,-0.01086,0.),vec4(0.,0.,-0.011787,0.),vec4(0.,0.,0.,0.),vec4(0.,0.,0.013713,0.),vec4(0.,0.,0.,0.),vec4(-0.012467,0.008727,0.,0.),vec4(0.,0.,0.,0.),vec4(0.01428,0.,0.,0.),vec4(0.,0.01232,0.,0.),vec4(-0.002597,0.013908,0.,0.),vec4(-0.005209,0.008207,0.,0.));
 // </camara>
 
 float sat(float x){ return clamp(x,0.,1.); }
@@ -64,13 +64,52 @@ float sqr(vec2 p){return max(abs(p.x),abs(p.y));}
 float bevel(vec2 p,float h){return max(max(p.x,p.y),.7071068*(p.x+p.y+h));}
 
 
+// Núcleos de escaleras y terrazas técnicas. Cada contrafuerte sale de la pared
+// con una altura distinta y baja hasta perderse entre las nubes.
+float crown(vec3 p){
+ float x=abs(p.x), y=p.y, z=p.z-960.;
+ float u=x-318.;
+ float level=sign(p.x)*27.;
+ float cap=407.+level;
+ float d=bx(vec3(u,y+.5*(465.-cap),z+13.),vec3(42.,.5*(465.+cap),67.));
+ d=min(d,bx(vec3(u+9.,y-.5*(cap-474.),z+35.),vec3(13.,.5*(cap+474.)+14.,64.)));
+ d=min(d,bx(vec3(u-11.,y-.5*(cap-496.),z+52.),vec3(5.,.5*(cap+496.)+31.,39.)));
+ d=min(d,bx(vec3(u-42.,y+27.,z+9.),vec3(12.,380.,45.)));
+ // Fustes acanalados y pasarelas de mantenimiento.
+ d=max(d,min(4.-abs(u+30.),-64.-z));
+ d=max(d,min(2.-abs(u-22.),-65.-z));
+ float levelY=bar(y+15.,68.);
+ float landing=max(levelY-3.8,max(abs(y)-355.,abs(u)-61.));
+ d=min(d,max(landing,abs(z+63.)-35.));
+ float slab=max(abs(y-302.)-13.,abs(z+30.)-29.);
+ d=min(d,max(slab,abs(x-211.)-222.));
+ d=min(d,max(max(abs(y-327.)-4.,abs(z+32.)-16.),x-410.));
+ // Losas en voladizo a cada lado. Los niveles se leen a contraluz.
+ vec3 side=vec3(x-390.,y,z-162.);
+ float wing=max(abs(side.z)-163.,abs(side.y+36.)-312.);
+ float k=abs(bar(y-12.,48.)-3.);
+ d=min(d,max(wing,max(k-1.6,abs(side.x)-48.)));
+ d=min(d,max(wing,max(abs(side.x)-29.,bar(z-27.,74.)-19.)));
+ d=min(d,bx(vec3(x-396.,y+94.,z-34.),vec3(13.,306.,21.)));
+ // Las cajas de ascensores y los mástiles rompen el perfil del techo.
+ float roof=385.+.5*level;
+ d=min(d,bx(vec3(x-221.,y-roof,z-187.),vec3(60.,26.,99.)));
+ d=min(d,bx(vec3(x-184.,y-roof-32.,z-142.),vec3(11.,17.,40.)));
+ d=min(d,bx(vec3(u-11.,y-cap-27.,z+52.),vec3(1.2,52.,1.2)));
+ d=min(d,bx(vec3(u+12.,y-cap-9.,z+65.),vec3(1.35,34.,1.35)));
+ d=min(d,bx(vec3(x-180.,y-roof-56.,z-147.),vec3(1.05,42.,1.05)));
+ return d;
+}
+
 // Cuatro macizos con las juntas abiertas a todo lo largo del edificio.
 // Los relieves del frente vuelven sobre los laterales.
 float hull(vec3 p){
  vec3 a=abs(p-vec3(0.,0.,1350.));
  float r=max(a.x,a.y),s=min(a.x,a.y),z=p.z-960.;
  float mass=max(r,a.z);
- if(mass>421.)return mass-407.;
+ float bound=bx(vec3(p.x,p.y,z-100.),vec3(444.,547.,201.));
+ float addon=bound>18.?bound:crown(p);
+ if(mass>421.)return min(mass-407.,addon);
  float d=max(mass-390.,243.-r);
  // Costura en cruz, doble pared y cuatro bloques flotantes.
  float joint=min(s,a.z);
@@ -104,7 +143,7 @@ float hull(vec3 p){
  float leaf=abs(p.x)-gate;
  float door=max(max(-leaf,abs(z-243.)-22.),r-95.);
  door=max(door,min(4.-abs(leaf-8.),225.-z));
- return min(d,door);
+ return min(addon,min(d,door));
 }
 
 // Torres exentas. Los cuatro fustes pisan las nubes a distintas alturas.
@@ -325,14 +364,27 @@ vec3 shade(vec3 p,vec3 rd,float t,float px,bool path,vec3 norm){
   // El fondo del vano es más oscuro que la cara al sol.
   if(!path)k*=1.-.52*smoothstep(939.,1135.,z)*(1.-smoothstep(210.,282.,r));
   // Ranuras continuas y pequeñas luces de servicio.
-  if(!path&&a.y<.2&&abs(p.y)<370.&&z<1160.){
-   float belt=bar(p.y+2.,27.);
+  if(!path&&a.y<.2&&abs(p.y)<370.&&z<1160.&&x<260.){
+   float belt=bar(p.y+2.,13.5);
    float windows=1.-smoothstep(.0,1.25+w,abs(belt-2.));
-   float seed=h1(floor(uv/vec2(12.,27.)));
+   float seed=h1(floor((uv+vec2(3.,5.))/vec2(12.,13.5)));
    float run=1.-smoothstep(2.2,3.5+w,bar(uv.x,12.));
    windows*=run*step(.905,seed)*min(1.,2./(.05+w));
    k*=1.-.80*windows;
    em+=FIRE*step(.976,seed)*windows*(.11+.34*seed);
+  }
+  if(!path&&a.y<.18&&x>262.&&x<440.&&z<1240.&&z>850.){
+   float gap=bar(p.y,6.);
+   float strip=(1.-smoothstep(.46,1.04+w,gap))*min(1.,1.35/(w+.06));
+   strip*=1.-smoothstep(1.05,1.32+w,bar(uv.x,4.));
+   float v=h1(floor((uv+vec2(2.,3.))/vec2(4.,6.)));
+   float sideLight=step(.44,h1(floor((uv+vec2(2.,3.))/vec2(24.,6.))));
+   float reveal=step(.23,v)*sideLight;
+   k*=1.-.74*strip*reveal;
+   float band=step(.49,h1(vec2(floor(uv.x/27.),11.)));
+   em+=vec3(1.,.48,.19)*strip*reveal*(.18+v*.31)*step(.785,v)*(.14+.86*band);
+   k*=.69+.21*smoothstep(2.,9.,bar(p.y+15.,68.));
+   if(p.z<890.&&abs(x-306.)<8.)k*=vec3(.7,.36,.23);
   }
   float glow=1./(1.+sq((z-1200.)/70.)+sq((x-gate)/25.));
   bounce+=vec3(1.,.32,.092)*glow*(.22+.78*abs(n.x))*.71;
@@ -409,6 +461,36 @@ vec3 shade(vec3 p,vec3 rd,float t,float px,bool path,vec3 norm){
          exp(-abs(z-1050.)*.0027)*(.22+.78*shadow)*smoothstep(324.,766.,z);
    em*=.23+.77*smoothstep(0.,.15,bar(z,6.));
    k*=.6+.40*shadow;
+   if(z<425.){
+    float edge=abs(x-3.76),end=1.-smoothstep(260.,425.,z);
+    float crack=1.-smoothstep(.018,.04+w,bar(z,4.2));
+    k*=1.-end*(.56*crack*min(1.,.06/(w+.001))+.61*exp(-edge*3.1));
+    // Reflejos fragmentados de la entrada y el cielo en la losa mojada.
+    float glint=smoothstep(.26,.74,wet);
+    float wetness=.235*end*(.20+.8*glint)*(.50+.5*glint);
+    float streak=exp(-.70*abs(p.x-.35))*sat(1.2+rd.y*1.8);
+    vec3 reflection=vec3(.038,.055,.066)+SUN*pow(sat(dot(reflect(rd,vec3(0.,1.,0.)),sunDir())),27.)*.33;
+    em+=wetness*(reflection+FIRE*.162*streak);
+    vec2 q=p.xz-vec2(-1.14,7.8);
+    float drop=q.y;
+    q.x+=drop*.34;
+    float umbra=(1.-smoothstep(.02,.24,drop))*(1.-smoothstep(3.7,7.,-drop))*
+                 (1.-smoothstep(.16,.32+.04*abs(drop),abs(q.x)));
+    vec2 a=p.xz-vec2(-1.14,7.8);
+    float foot=exp(-22.*dot(a,a));
+    vec2 b=vec2(abs(a.x)-.11,a.y-.121*sign(a.x));
+    float contact=exp(-sq(b.x/.104)-sq(b.y/.204));
+    foot=max(foot,contact);
+    float legs=1.-smoothstep(.01,.068+.04*abs(drop),abs(abs(q.x)-.106));
+    umbra*=mix(.18+.82*legs,1.,smoothstep(0.,1.9,-drop));
+    float occlusion=1.-.86*max(umbra,foot);
+    k*=occlusion;em*=occlusion;
+    // Sombras cortas de los montantes en primer término.
+    float along=bar(z-(p.x-4.04)*.91/.31,3.5);
+    float rail=smoothstep(2.96,3.04,p.x)*(1.-smoothstep(.08,.18,along));
+    em*=1.-.50*rail;
+    em+=FIRE*.14*exp(-6.*abs(p.x+.80))*exp(-.78*abs(drop))*(.13+.87*glint);
+   }
   }
   k*=1.-.8*exp(-abs(x-3.72)*20.);
   bounce+=FIRE*.65/(1.+sq(x-3.65)+sq(bar(z,28.)));
@@ -439,6 +521,152 @@ float figure(vec2 p,float w){
  d=min(d,max(x-(.25-.05*smoothstep(.42,1.05,y)+.035*smoothstep(1.05,1.33,y)-.175*smoothstep(1.33,1.48,y)),abs(y-.95)-.54));
  d=min(d,max(abs(x-.095)-.062,abs(y-.24)-.24));
  return 1.-smoothstep(-w,w,d);
+}
+
+// Una persona quieta mirando la rendija. Volumen en metros. El viento mueve
+// el borde del abrigo, mientras que la capucha y las botas quedan fijas.
+float capsule(vec3 p,vec3 a,vec3 b,float r){
+ vec3 v=b-a;
+ return length((p-a)-v*sat(dot(p-a,v)/dot(v,v)))-r;
+}
+float clothed(vec3 p){
+ float y=p.y;
+ float wave=sin(T*TAU/5.4);
+ float hem=1.-smoothstep(.40,1.15,y);
+ vec3 q=p;
+ q.x+=hem*(.04+.027*wave);
+ q.z+=hem*(.066+.024*sin(p.x*16.+T*TAU/3.6));
+ float fall=1.-smoothstep(1.32,1.50,y);
+ float width=.182+.045*smoothstep(1.,1.23,y)+.110*hem;
+ width-=.017*exp(-sq((y-1.04)*16.));
+ float pleat=.012*sin(64.*q.x+y*1.9+wave*.5)+.006*sin(102.*q.x-y*4.);
+ float body=length(q.xz*vec2(1.,1.26))-width*fall+pleat*(.20+hem);
+ body=max(body,max(.409+.025*sin(q.x*29.+wave*.4)-y,y-1.46));
+ // Capucha, cuello y pliegue bajo la nuca.
+ float hood=length((p-vec3(-.012,1.607,.022))*vec3(.99,.81,.94))-.124;
+ hood=min(hood,length((p-vec3(0.,1.485,-.024))*vec3(.88,1.72,1.))-.156);
+ float d=min(hood,body);
+ // La pieza que cubre los hombros se abre por encima del abrigo.
+ vec3 c=p-vec3(-.008,1.33,-.029);
+ c.x+=.028*c.y;
+ float shawl=length(c.xz*vec2(.9,1.23))-.189+.45*c.y+.006*sin(36.*c.x+13.*c.y);
+ shawl=max(shawl,max(c.y-.135,-.082-c.y-.11*(p.z+.12)+.046*sin(p.x*14.)));
+ d=min(d,shawl);
+ vec3 a=vec3(abs(p.x),p.y,p.z);
+ float u=sign(p.x);
+ // La mano derecha sujeta el asa del farol.
+ vec3 elbow=vec3(.254,1.065,-.018);
+ vec3 hand=vec3(.27+.051*u,.824+.018*u,.056);
+ d=min(d,capsule(a,vec3(.159,1.318,.008),elbow,.077));
+ d=min(d,capsule(a,elbow,hand,.064));
+ d=min(d,capsule(a,hand,hand-vec3(0.,.084,0.),.041));
+ vec3 b=a-vec3(.110,0.,u*.121);
+ d=min(d,capsule(b,vec3(0.,.08,0.),vec3(-.019,.56,.036),.069));
+ d=min(d,capsule(b,vec3(0.,.058,-.055),vec3(.018,.047,.145),.059));
+ d=min(d,bx(b-vec3(.01,.021,.041),vec3(.067,.020,.144)));
+ vec3 m=p-vec3(.322,.605,.061);
+ float lamp=max(length(m.xz)-.057,abs(m.y)-.080);
+ lamp=min(lamp,max(length(m.xz)-.072,abs(abs(m.y)-.075)-.009));
+ lamp=min(lamp,max(length(m.xz)-.048,abs(m.y-.086)-.017));
+ d=min(d,lamp);
+ d=min(d,max(abs(length(m.xy-vec2(0.,.097))-.058)-.007,max(abs(m.z)-.006,.084-m.y)));
+ return d;
+}
+vec3 keeper(vec3 col,vec3 ro,vec3 rd,float px,inout float depth){
+ vec3 o=ro-vec3(-1.14,-45.,7.8);
+ vec2 h=slab(o.x,rd.x,.47);
+ clip(h,slab(o.y-.9,rd.y,.93));
+ clip(h,slab(o.z,rd.z,.42));
+ float t=max(h.x,.02),far=min(depth,h.y);
+ if(t>far)return col;
+ vec3 lamp=vec3(.322,.605,.061);
+ for(int i=0;i<52;i++){
+  vec3 p=o+rd*t;
+  float d=clothed(p),eps=max(.0009,px*t*.38);
+  if(d<eps){
+   float e=max(.0018,eps*1.1);
+   vec3 n=vec3(0.);
+   for(int j=0;j<4;j++){
+    vec3 v=2.*vec3((((j+3)>>1)&1),((j>>1)&1),(j&1))-1.;
+    n+=v*clothed(p+e*v);
+   }
+   n*=inversesqrt(max(1e-9,dot(n,n)));
+   float rim=pow(1.-sat(-dot(n,rd)),3.);
+   float sun=pow(sat(dot(n,sunDir())),.85);
+   float coat=smoothstep(.36,.425,p.y);
+   vec3 cloth=mix(vec3(.021,.018,.017),vec3(.291,.039,.012),coat);
+   float upper=smoothstep(1.28,1.31,p.y);
+   cloth*=mix(vec3(1.),vec3(.60,.61,.68),upper);
+   float band=abs(p.y-1.03+.07*p.x);
+   if(abs(p.x)<.192&&band<.024)cloth*=.26;
+   if(abs(p.x)>.273&&p.y<.86)cloth=vec3(.016,.014,.011);
+   cloth*=.73+.46*vn(p.xy*93.)+.12*vn(p.xy*176.);
+   float r=length(p-lamp);
+   vec3 room=vec3(.074,.086,.12)*(.62+.48*n.y);
+   col=cloth*(room+SUN*(sun*2.2+.38*rim)+FIRE*(.011/(.001+r*r))*(.5+.5*n.x));
+   col+=SUN*rim*.058;
+   if(p.y<.75&&length(p.xz-lamp.xz)<.080){
+    float cage=1.-smoothstep(.033,.049,abs(p.x-.322));
+    col=vec3(.005)+vec3(5.5,2.64,.69)*cage*(1.-smoothstep(.054,.061,abs(p.y-.605)));
+   }
+   depth=t;
+   break;
+  }
+  t+=d*.73;
+  if(t>=far)break;
+ }
+ float s=dot(lamp-o,rd);
+ if(s>0.&&s<depth+.15){
+  float r=length(o+s*rd-lamp);
+  col+=FIRE*(.00056/(.0013+r*r))*(1.-smoothstep(.086,.128,r));
+ }
+ return col;
+}
+vec3 pedestrians(vec3 col,vec3 ro,vec3 rd,float px,inout float depth){
+ if(rd.z<.012||ro.z>205.)return col;
+ if(ro.z<8.3)col=keeper(col,ro,rd,px,depth);
+ // Grupos a distintas distancias, hasta perderse contra la entrada.
+ for(int i=0;i<11;i++){
+  float id=float(i);
+  float z=29.+id*(5.+1.15*id),x=1.24+1.4*sin(3.*id)-2.8*step(2.,id)*step(.5,h1(vec2(id,11.)));
+  float s=(z-ro.z)/rd.z;
+  if(s>depth+.03||s<.3)continue;
+  vec2 q=(ro+rd*s).xy-vec2(x,-45.);
+  float w=max(.008,px*s*.56);
+  if(abs(q.x)>.52+w||abs(q.y-.83)>1.+w)continue;
+  q.y*=.93+.14*h1(vec2(id,9.));
+  q.x*=.87+.22*h1(vec2(id,36.));
+  q.x+=.018*sin(q.y*4.+id*3.);
+  float k=figure(q,w);
+  vec3 color=vec3(.003,.004,.006)+vec3(.04,.017,.006)*smoothstep(.12,.25,-q.x);
+  col=mix(col,color,k);
+  if(k>.45)depth=s;
+ }
+ return col;
+}
+// Baranda de acero. Los travesaños y los postes se proyectan en los dos
+// planos laterales, conservando el ancho aparente por debajo de un píxel.
+vec3 guard(vec3 col,vec3 ro,vec3 rd,float px,inout float depth){
+ if(abs(rd.x)<.0001)return col;
+ for(int i=0;i<2;i++){
+  float x=(i==0?1.:-1.)*sign(rd.x)*4.04;
+  float t=(x-ro.x)/rd.x;
+  if(t<.01||t>depth+.06||t>490.)continue;
+  vec3 p=ro+t*rd;
+  float y=p.y+45.,z=p.z;
+  if(z>329.||z< -360.||y<-.07||y>1.1+px*t)continue;
+  float w=max(.005,px*t*.63);
+  float post=bar(z,3.5),ws=w/max(.03,abs(rd.x));
+  float top=(1.-smoothstep(.038-w,.038+w,abs(y-1.055)));
+  float mid=(1.-smoothstep(.016-w,.016+w,abs(y-.57)));
+  float rail=top*min(1.,.08/w)+mid*min(1.,.036/w);
+  rail=max(rail,(1.-smoothstep(.051-ws,.051+ws,post))*min(1.,.105/ws)*step(0.,y)*step(y,1.074));
+  float k=sat(rail)*(1.-smoothstep(190.,470.,t));
+  vec3 metal=vec3(.006,.008,.012)+SUN*(.20*smoothstep(1.067,1.098,y)+.036*step(.03,post));
+  col=mix(col,metal,k);
+  if(k>.52)depth=t;
+ }
+ return col;
 }
 
 vec4 stand(vec3 ro,vec3 rd,float t,float px,inout float depth){
@@ -483,7 +711,7 @@ vec3 outside(vec3 c,vec3 ro,vec3 rd,float t,inout float depth){
  float mu=sat(dot(rd,sunDir()));
  float a=sat(1.-exp(-.000123*s));
  vec3 F=SUN*pow(mu,24.);
- fog+=F*.62;
+ fog+=F*.34;
  if(rd.y<-.04&&ro.y+s*rd.y<-286.){
   float j=max(0.,(-286.-ro.y)/rd.y),W=1.,dist=0.;
   vec3 L=vec3(0.);
@@ -517,7 +745,11 @@ vec3 outside(vec3 c,vec3 ro,vec3 rd,float t,inout float depth){
   float g=abs(abs(q.x)-gate);
   float dist=length(vec2(g,q.z-1187.));
   float lit=(.15*exp(-.059*dist)+.41/(1.+sq(dist*.28)))*(1.-smoothstep(49.,85.,abs(q.y)));
-  c+=FIRE*lit*exp(-.00068*dt);
+  c+=FIRE*lit*exp(-.00055*dt);
+  vec3 ray=ro+rd*clamp((1050.-ro.z)/rd.z,0.,t);
+  float height=smoothstep(-70.,-26.,ray.y)*(1.-smoothstep(10.,71.,ray.y));
+  float leak=exp(-abs(ray.x)*.015-abs(ray.z-1050.)*.011);
+  c+=FIRE*height*leak*.034*(1.-smoothstep(820.,1180.,ro.z));
  }
  return c;
 }
@@ -568,7 +800,7 @@ vec3 air(vec3 col,vec3 ro,vec3 rd,float t,inout float depth){
 float flock(vec3 ro,vec3 rd,float limit,float px,inout float depth){
  float clock=T>54.?T-108.:T;
  if(abs(clock)>22.||rd.z<.06)return 0.;
- vec3 center=vec3(-748.+clock*13.,-125.+4.*clock,317.+clock*3.8);
+ vec3 center=vec3(-161.+clock*12.,42.+4.*clock,280.+clock*2.);
  vec3 v=center-ro;
  float near=dot(v,rd);
  if(near<.01||length(v-rd*near)>89.)return 0.;
@@ -670,6 +902,10 @@ void mainImage(out vec4 fragColor,in vec2 fragCoord){
  vec3 c=t<3400.?shade(p,rd,t,px,path,bn):skyColor(rd);
  vec4 b=stand(ro,rd,t,px,depth);
  c=air(c*b.a+b.rgb,ro,rd,t,depth);
+ if(ro.z<480.&&ro.y>-99.&&ro.y<135.){
+  c=pedestrians(c,ro,rd,px,depth);
+  c=guard(c,ro,rd,px,depth);
+ }
  if(ro.z<700.&&rd.z>.0)c*=1.-.91*flock(ro,rd,t,px,depth);
  float amount=smoothstep(26.,35.,T)*(1.-smoothstep(77.,90.,T));
  if(amount>.0&&rd.z>.08)c+=SUN*amount*motes(ro,rd,t,px)*(.06+.32*shafts(ro));
@@ -850,7 +1086,7 @@ const draw=()=>gl.drawArrays(gl.TRIANGLES,0,3);
 // Guion. Mismos tiempos que el shader.
 const LOOP=108,acts=[0,18,26,42,52,63,72,86,94];
 const query=new URLSearchParams(location.search);
-const PACE=Math.min(3,Math.max(.25,parseFloat(query.get('ritmo'))||1));
+const PACE=1.2*Math.min(3,Math.max(.25,parseFloat(query.get('ritmo'))||1));
 const start=parseFloat(location.hash.slice(1));
 let seconds=Number.isFinite(start)?((start%LOOP)+LOOP)%LOOP:0;
 let paused=matchMedia('(prefers-reduced-motion: reduce)').matches;
