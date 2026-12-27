@@ -13,15 +13,15 @@ html,body{height:100%;width:100%;background:#0b0d0e;overflow:hidden;overscroll-b
 canvas{display:block;width:100%;height:100%;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 p{position:fixed;inset:0;display:grid;place-items:center;padding:24px;color:#d9d8d3;font:15px/1.45 system-ui,sans-serif;text-align:center}
 p[hidden]{display:none}
-#making{--gold:#ffce89;--edge:clamp(16px,2.4vw,42px);--bottom:calc(clamp(16px,3.2vh,40px) + env(safe-area-inset-bottom));position:fixed;inset:0;pointer-events:none;color:#fffbf0;font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;text-shadow:0 1px 3px #090a0bf5,0 0 12px #070504a0;user-select:none;-webkit-user-select:none}
+#making{--gold:#ffd292;--edge:clamp(16px,2.4vw,42px);--bottom:calc(clamp(16px,3.2vh,40px) + env(safe-area-inset-bottom));position:fixed;inset:0;pointer-events:none;color:#fffbf0;font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;text-shadow:0 1px 3px #090a0bf5,0 0 12px #070504a0;user-select:none;-webkit-user-select:none}
 #making::before{content:"";position:absolute;inset:auto 0 0;height:min(44vh,390px);background:linear-gradient(to top,rgba(8,9,10,.29),rgba(8,9,10,.46) 31%,rgba(8,9,10,.14) 61%,transparent)}
-#source{position:absolute;right:calc(var(--edge) + env(safe-area-inset-right));bottom:var(--bottom);font-size:clamp(11px,.97vw,15px);width:41ch;max-width:calc(100vw - 2 * var(--edge))}
+#source{position:absolute;right:calc(var(--edge) + env(safe-area-inset-right));bottom:var(--bottom);font-size:clamp(11px,1.04vw,19px);width:37ch;max-width:calc(100vw - 2 * var(--edge) - env(safe-area-inset-left) - env(safe-area-inset-right))}
 #source header{display:flex;align-items:center;gap:1.5ch;color:var(--gold);letter-spacing:.03em}
 #source header i{height:1px;flex:1;background:currentColor;opacity:.55}
 #meter{color:#fff7e9;font-size:.91em;font-variant-numeric:tabular-nums}
-#window{overflow:hidden;height:12em;mask-image:linear-gradient(transparent,#000 20%,#000 76%,transparent);-webkit-mask-image:linear-gradient(transparent,#000 20%,#000 76%,transparent)}
-#lines{font:inherit;line-height:1.5;will-change:transform;white-space:pre-wrap;overflow-wrap:anywhere;color:#fffaf2}
-#lines .fn{color:#ffd69b}#lines .key{color:#b9d6de}#lines .n{color:#ffc484}
+#window{padding-top:.55em}
+#lines{font:inherit;line-height:1.4;white-space:pre-wrap;overflow-wrap:anywhere;color:#fffaf2}
+#lines .fn{color:#f9bb6f}#lines .key{color:#becfdc}#lines .n{color:#ffd695}
 #layers{position:absolute;left:calc(var(--edge) + env(safe-area-inset-left));bottom:var(--bottom);width:min(53vw,780px);max-width:calc(100vw - 2 * var(--edge) - env(safe-area-inset-left) - env(safe-area-inset-right))}
 #layers button{font:inherit;cursor:pointer;color:inherit;pointer-events:auto;background:transparent;border:0;text-shadow:inherit;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 #layers button:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
@@ -39,27 +39,29 @@ p[hidden]{display:none}
 #proofs [data-live=true] span{color:var(--gold)}
 .rule{height:1px;margin-top:31px;background:#fff3}
 #seekLine{height:100%;background:var(--gold);transform-origin:0 50%}
-@media(max-width:1080px) and (min-aspect-ratio:11/10){#proofs span{display:none}.rule{margin-top:12px}#source{width:36ch}#layers{width:min(54vw,calc(100vw - 327px))}}
+@media(max-width:1080px) and (min-aspect-ratio:11/10){#proofs span{display:none}.rule{margin-top:12px}#source{width:36ch}#layers{width:min(54vw,calc(100vw - 327px - env(safe-area-inset-left) - env(safe-area-inset-right)))}}
 @media(max-aspect-ratio:11/10){
  #making{--edge:clamp(12px,3.8vw,26px);--bottom:calc(15px + env(safe-area-inset-bottom));font-size:11px}
  #layers{width:100%;max-width:calc(100vw - 2 * var(--edge) - env(safe-area-inset-left) - env(safe-area-inset-right))}
  #proofs{gap:5px}#proofs span{display:none}#proofs button i{aspect-ratio:auto;height:clamp(34px,9.3vw,58px)}
  .rule{margin-top:12px}
- #source{font-size:clamp(10px,2.95vw,14px);bottom:calc(var(--bottom) + 67px + clamp(34px,9.3vw,58px));width:100%}
- #window{height:10.5em}
+ #source{font-size:clamp(10px,3.32vw,15px);bottom:calc(var(--bottom) + 67px + clamp(34px,9.3vw,58px));width:100%}
  #making::before{height:46vh;background:linear-gradient(to top,#06080a46,#06080a94 28%,#06080a59 58%,transparent)}
 }
 @media(max-height:520px) and (min-aspect-ratio:11/10){
  #making{--bottom:calc(12px + env(safe-area-inset-bottom));--edge:18px;font-size:10px}
- #window{height:8em}#source{font-size:10px;width:39ch}#layers{width:min(48vw,calc(100vw - 314px - env(safe-area-inset-left) - env(safe-area-inset-right)))}
+ #source{font-size:11px;width:36ch}#layers{width:min(48vw,calc(100vw - 314px - env(safe-area-inset-left) - env(safe-area-inset-right)))}
  #proofs button i{aspect-ratio:1.28}#proofs{gap:4px}#active{font-size:10px;letter-spacing:0}
 }
 @media(max-width:690px) and (min-aspect-ratio:11/10){
- #layers{width:100%;max-width:calc(100vw - 2 * var(--edge))}#proofs button i{aspect-ratio:2.2}#source{bottom:calc(var(--bottom) + 15vw);font-size:9px}
+ #layers{width:100%;max-width:calc(100vw - 2 * var(--edge))}#proofs button i{aspect-ratio:2.2}#source{bottom:calc(var(--bottom) + 72px + 5vw);font-size:10px;left:var(--edge);width:calc(100vw - 2 * var(--edge))}
 }
-@media(max-height:315px){#source,#proofs{visibility:hidden}#layers{width:100%}.rule{margin-top:0}}
+@media(max-height:315px){
+ #proofs,.rule{display:none}#layers{width:100%}
+ #source{bottom:calc(var(--bottom) + 42px);font-size:min(10px,6vh)}
+}
 
-#source::before{content:"";position:absolute;inset:-2em -2em -1em;background:radial-gradient(ellipse at center,#070a0c59,transparent 72%);z-index:-1}
+#source::before{content:"";position:absolute;inset:-4em -5em -4em;background:radial-gradient(ellipse at center,#070b10bf 18%,#070b1085 54%,transparent 73%);z-index:-1}
 #making[inert] button{pointer-events:none}
 @media(max-aspect-ratio:11/10){#layers .tools button{min-width:40px;height:38px}#active{letter-spacing:.035em}}
 </style>
@@ -1170,7 +1172,7 @@ vec3 blueprintSky(vec2 uv,float px){
  return vec3(.0012,.0027,.0043)+vec3(.026,.045,.057)*grid;
 }
 vec3 cutSection=vec3(0.);
-vec3 diagram(int layer,vec2 uv,float px,vec3 rd,float t,vec3 full,vec3 volume){
+vec3 channel(int layer,vec2 uv,float px,vec3 rd,float t,vec3 full,vec3 volume){
  if(layer==0)return full;
  if(layer==3)return cutSection;
  bool hit=t<FAR;
@@ -1205,6 +1207,25 @@ vec3 diagram(int layer,vec2 uv,float px,vec3 rd,float t,vec3 full,vec3 volume){
  }
  if(layer==6)return cutAlbedo*.57;
  return cutLight*.37;
+}
+// Tinta de carbón, luz de cielo y latón. Al frente de una cara le toca
+// el gris del hormigón. Los planos laterales toman los dos colores de la nave.
+vec3 diagram(int layer,vec2 uv,float px,vec3 rd,float t,vec3 full,vec3 volume){
+ vec3 c=channel(layer,uv,px,rd,t,full,volume);
+ if(layer==1&&t<FAR){
+  vec3 iron=vec3(.24,.52,.74);
+  vec3 brass=vec3(1.06,.61,.20);
+  vec3 stone=vec3(.64,.60,.55);
+  vec3 ink=brass*c.r+iron*c.g+stone*c.b*.43;
+  return ink*ink*1.33+.008;
+ }
+ if(layer>=2&&layer<=4){
+  float l=dot(c,vec3(.2126,.7152,.0722));
+  vec3 mineral=mix(vec3(.62,.82,1.06),vec3(1.08,.94,.76),smoothstep(.013,.50,l));
+  float gold=smoothstep(.0,.08,c.r-c.b);
+  return mix(l*mineral,c,.19+gold*.66);
+ }
+ return c;
 }
 vec3 develop(vec3 c,vec3 vol,vec2 uv,vec3 rd,float t,float px,int tile){
  // Una única evaluación del corte, incluso durante el cruce entre capas.
@@ -1660,8 +1681,8 @@ function togglePause(){
  if(audio&&!paused&&!muted)audio.ac.resume().catch(()=>{});
  mix(cue);
 }
-// Extractos del mismo programa que se compila arriba. El margen se normaliza
-// y se parten las líneas largas para que entren también en una pantalla angosta.
+// Extractos del mismo GLSL, con los saltos de línea de la película.
+// Cada barrido muestra sentencias completas y conserva la sangría.
 const panel=document.getElementById('making'),source=document.getElementById('source');
 const proofs=document.getElementById('proofs'),lines=document.getElementById('lines');
 const active=document.getElementById('active'),meter=document.getElementById('meter');
@@ -1670,58 +1691,102 @@ const labels=['full','normals','steps','SDF','depth','occlusion','albedo','light
 const strip=target(),tileW=92,tileH=60;
 const passInfo=new Float32Array(4);
 let stripRects=[],lastLabel='',lastLayout='',tick=-1,rayProgress=0,stripDirty=true;
-const sampleLines=(key,n,s=scene)=>{
- const start=s.indexOf(key);
- if(start<0)throw Error("Falta un extracto de "+key);
- return s.slice(start).split('\n').slice(0,n).map(v=>v.trimEnd()).join('\n')
-};
+// Un bloque por barrido. Del 1 al 8 coinciden con el orden de las miniaturas.
 const excerpts=[
- sampleLines('vec2 orbit(',7)+'\n'+sampleLines('vec2 mechanism(',11),
- sampleLines('vec3 normalAt(',8),
- sampleLines('float march(',16),
- `vec3 ro = vec3(0., 0., 33.5);
-float angle = .1425;
-vec3 rd = vec3(sin(angle), 0.,
-               cos(angle));
-
-float t = .03;
-for(int i=0; i<7; i++){
-  vec3 p = ro + t*rd;
-  float d = map(p);
-  t += d;
+// camera
+`vec3 ro;
+mat3 M;
+float f;
+camera(iTime, ro, M, f);`,
+// normals
+`for(int i=0; i<4; i++){
+  vec3 e = .57735 * (2.*vec3(
+    (((i+3)>>1)&1),
+    ((i>>1)&1), (i&1)) - 1.);
+  n += e * map(p+e*h);
 }`,
- sampleLines('float v=t/32.',8,layersSrc)+'\n'+sampleLines('float depth=t;',5),
- sampleLines('float occ(',5)+'\n'+sampleLines('float ao=path?',9),
- sampleLines('vec3 concrete(',16),
- sampleLines('float sun=shafts(',8),
- sampleLines('float stripe=',5)+'\n'+sampleLines('vec3 s=texture',4,glowCode)
+// steps
+`float effort = sqrt(min(1.,
+  float(cutSteps) / 92.));
+vec3 f = mix(vec3(.001,.004,.009),
+  vec3(.014,.126,.14),
+  smoothstep(.15,.52,effort));`,
+// SDF
+`vec2 mid = mix(vec2(0.,512.),
+  dir*932., zoom);
+vec2 q = mid + uv*unit,
+     p = ro.xz + q;
+float d = map(vec3(p.x,ro.y,p.y));`,
+// depth
+`float v = t / 32.,
+      l = abs(fract(v+.5) - .5);
+float a = px*t / (32.*max(.04,
+  abs(dot(rd, cutNormal))));`,
+// occlusion
+`float a=0., h=1.6, s=1.;
+for(int i=0; i<5; i++){
+  a += s*sat(1.-map(p+n*h)/h);
+  h *= 2.6;
+  s *= .88;
+}
+return exp(-.72*a);`,
+// albedo
+`float b1 = vn(uv*.043+seed),
+      b2 = vn(uv*.19+9.),
+      b3 = vn(uv*.83+3.);
+tone *= .70 + .34*b1 + .22*b2
+  + .13*(b3-.5)
+  * (1.-smoothstep(.4,1.4,w));`,
+// light
+`float sun = shafts(p);
+vec3 l = normalize(
+  vec3(-.49, 1., .29));
+float rim = pow(sat(dot(n,l)),.75);`,
+// glow
+`float stripe = 1. - smoothstep(
+  .08, .44+w*.52, join);
+float reveal = .43 + .57*abs(n.z);`,
+// orbit
+`q.xy = rot(.36+.074*t) * q.xy;
+vec3 p = q;
+p.xz = rot(.47+.11*t) * p.xz;
+vec2 a = orbit(p, 46., 2.9);`,
+// normals
+`vec3 ink = brass*c.r + iron*c.g
+  + stone*c.b*.43;
+return ink*ink*1.33 + .008;`,
+// occlusion
+`float facing = .62
+  + .25*cutNormal.y
+  - .13*cutNormal.z;
+return vec3(.41,.395,.37)
+  * max(.09,facing) * pow(
+    max(.0001,cutOcclusion),1.45);`,
+// light
+`light = SUN*sat(dot(n,
+  normalize(vec3(-.35,.65,.55))))
+  * (.35+.61*level);`,
+// glow
+`bounce += FIRE*.29*exp(-.08*edge);
+em += accent()*(tower>1.5?2.6:4.4)
+  * exp(-edge*.82)*(.25+.75*
+    smoothstep(.0,1.,
+      sin(id*4.+theta*3.)));`,
+// grade
+`c = max(agx(c*2.65), 0.);
+c = pow(c,vec3(1.61))*1.10;
+float l = dot(c,
+  vec3(.2126,.7152,.0722));`
 ];
-const startClip=sampleLines('float railZ(',7)+'\n'+sampleLines('void camera(',9);
-const endClip=sampleLines('float rotor(',17);
-const gradeClip=sampleLines('vec3 grade(',8)+'\n'+sampleLines('float depth=t;',3);
-const spans=/([_a-zA-Z]+\w*(?=\()|\b(?:float|int|return|for|if|else|vec[234]|mat[23]|out|inout)\b|\b\d+\.?\d*)/g;
+const spans=/([a-zA-Z_]\w*(?=\()|\b(?:float|int|return|for|if|else|vec[234]|mat[23]|out|inout)\b|\b\d+\.?\d*|\.\d+)/g;
 function showLines(raw){
  const out=document.createDocumentFragment();
- const wrap=line=>{
-  const buf=[];
-  let s=line;
-  while(s.length>36){
-   let i=35;
-   while(i>10&&!',;+*/= '.includes(s[i]))i--;
-   if(i<=10)break;
-   buf.push(s.slice(0,i+1));s='    '+s.slice(i+1).trimStart();
-  }
-  return [...buf,s].join('\n');
- };
- const text=raw.split('\n').filter(s=>s.trim()&&!s.trim().startsWith('//')).map(s=>wrap(s.replace(/^ +/,'  '))).join('\n');
- for(const token of text.split(spans)){
-  if(!token)continue;
-  if(/^[a-zA-Z_0-9]+\.?\d*$/.test(token)){
-   const s=document.createElement('span');
-   s.className=/^\d/.test(token)?'n':/^(float|int|return|for|if|else|vec[234]|mat[23]|out|inout)$/.test(token)?'key':'fn';
-   s.textContent=token;out.append(s);
-  }else out.append(token)
- }
+ raw.split(spans).forEach((token,i)=>{
+  if(!(i%2)){out.append(token);return}
+  const s=document.createElement('span');
+  s.className=/^[.0-9]/.test(token)?'n':/^(float|int|return|for|if|else|vec[234]|mat[23]|out|inout)$/.test(token)?'key':'fn';
+  s.textContent=token;out.append(s)
+ });
  lines.replaceChildren(out);
 }
 for(let i=1;i<=8;i++){
@@ -1742,7 +1807,7 @@ function updatePanel(T){
  const mode=selected>=0?selected:to;
  rayProgress=Math.max(0,Math.min(1,(making-9.7)/6.1));
  if(selected===3&&(making<9.7||making>15.8))rayProgress=.88;
- const part=mode||((making<9)?9:making<40?0:making<47?10:11);
+ const part=selected>=0?selected:k;
  const key=part+'-'+selected+'-'+showCode;
  if(key!==lastLabel){
   lastLabel=key;
@@ -1754,14 +1819,14 @@ function updatePanel(T){
    b.dataset.live=String(n===mode);
    b.setAttribute('aria-pressed',String(n===selected));
   });
-  tick=-1;showLines(part===9?startClip:part===10?endClip:part===11?gradeClip:excerpts[mode]);
+  tick=-1;showLines(excerpts[part]);
  }
- panel.style.opacity=selected<0?Math.min(ramp(.3,1.55,making),1-ramp(49,51,making)):1;
+ panel.style.opacity=selected<0?Math.min(ramp(.3,1.55,making),1-ramp(47,48.3,making)):1;
  panel.inert=Number(panel.style.opacity)<.08;
- const u=selected>=0?(making%10)/10:(making-start)/(next-start);
+
  if(showCode&&!source.hidden){
-  source.style.opacity=String(selected>=0||paused?1:.94*ramp(0,.11,u)*(1-ramp(.87,1,u)));
-  lines.style.transform='translateY('+(-u*36).toFixed(2)+'%)';
+  const fade=ramp(0,.22,making-start)*(1-ramp(next-.20,next,making));
+  source.style.opacity=String(selected>=0||paused?1:fade);
   if(Math.floor(making*10)!==tick||selected>=0){
    tick=Math.floor(making*10);
    const step=[.237,.39,.52,.635,.731,.816,.84].filter(v=>v<=rayProgress).length;
