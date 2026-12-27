@@ -14,6 +14,8 @@ html,body,canvas,#poster{margin:0;width:100%;height:100%;overflow:hidden;overscr
 canvas,#poster{position:fixed;inset:0;display:block;touch-action:none}
 canvas{cursor:none;opacity:0;transition:opacity .42s}
 .live canvas{opacity:1}
+#movie{display:none;position:fixed;inset:0;width:100%;height:100%;object-fit:contain;background:black;pointer-events:none}
+.movie #movie{display:block}
 #poster{object-fit:cover;pointer-events:none}
 .live #poster{display:none}
 .shown canvas{cursor:grab}
@@ -53,6 +55,7 @@ option{background:#13161e}
 </head>
 <body>
 <img id="poster" alt="">
+<video id="movie" preload="none" playsinline muted aria-hidden="true"></video>
 <canvas id="screen" aria-label="Space. Tocá para ver los controles. Arrastrá para mover la cámara."></canvas>
 <div id="hud">
   <a id="exit" href="../"><svg viewBox="0 0 24 24"><path d="m14 6-6 6 6 6"/></svg>Space</a>
@@ -588,7 +591,7 @@ void main(){
 (()=>{
 'use strict';
 const $=id=>document.getElementById(id);
-const canvas=$('screen'), body=document.body, seek=$('seek'), shot=$('shot');
+const movie=$('movie'), canvas=$('screen'), body=document.body, seek=$('seek'), shot=$('shot');
 const params=new URLSearchParams(location.search);
 const slugs=['espira','roche','horizonte'], length=24;
 const layers=[
@@ -617,7 +620,7 @@ function show(){
     if(!paused && !study && !editing) hideTimer=setTimeout(()=>body.classList.remove('shown'),2300);
 }
 function play(stop){
-    paused=stop;
+    paused=stop; moviePlay();
     $('playIcon').setAttribute('d',stop?'M6 3L21 12 6 21Z':'M5 4H10V20H5ZM14 4H19V20H14Z');
     $('play').setAttribute('aria-label',stop?'Reproducir':'Pausar');
     previous=0;
@@ -632,6 +635,7 @@ function setStage(value){
     dirty=true;
 }
 function toggleStudy(){
+    if(lost) return;
     study=!study;
     setStage(study?1:0);
     show();
@@ -649,7 +653,7 @@ function choose(index){
     solo=index; shot.value=solo;
     time=0; seek.max=duration(); previous=0;
     look=[0,0];offset=[0,0];focal=zoom=1;
-    setStage(study?1:0);controls();show();
+    setStage(study?1:0);movieSeek();controls();show();
     const url=new URL(location.href);
     if(solo<0) url.searchParams.delete('plano');
     else url.searchParams.set('plano',slugs[solo]);
@@ -663,6 +667,7 @@ $('prev').onclick=()=>setStage(stage-1);
 $('next').onclick=()=>setStage(stage+1);
 $('rate').onclick=()=>{
     speed=speed===1?2:speed===2?.5:1;
+    if(lost) movie.playbackRate=speed;
     $('rate').textContent=speed+'×'; show();
 };
 const root=document.documentElement;
@@ -675,13 +680,13 @@ $('full').onclick=async()=>{
         else await fullscreen.call(root);
     }catch{ $('full').hidden=true; }
 };
-seek.onpointerdown=()=>{editing=true;show()};
+seek.onpointerdown=()=>{editing=true;moviePlay();show()};
 seek.oninput=()=>{
     time=clamp(+seek.value,0,duration()-.001);
-    dirty=true; controls(); show();
+    dirty=true; movieSeek(); controls(); show();
 };
 function release(){
-    if(editing){editing=false;previous=0;show()}
+    if(editing){editing=false;previous=0;moviePlay();show()}
 }
 addEventListener('pointerup',release);
 addEventListener('pointercancel',release);
@@ -697,6 +702,7 @@ addEventListener('keydown',e=>{
     else if(k==='arrowright'||k==='arrowleft') time=clamp(time+(k==='arrowright'?2:-2),0,duration()-.001);
     else if(/^[0-3]$/.test(k)) choose(+k-1);
     else return;
+    if(lost && ['r','arrowright','arrowleft'].includes(k)){movieSeek();controls()}
     e.preventDefault(); dirty=true; show();
 });
 const pointers=new Map();
@@ -859,18 +865,66 @@ function animate(now){
         requestAnimationFrame(animate);
     }catch(error){fail(error)}
 }
-function fail(error){
-    lost=true;
-    console.error(error);
-    body.classList.remove('live');
+// Only browsers without the live renderer request the video files.
+let movieScene=-1;
+function moviePlay(){
+    if(!lost) return;
+    if(paused || editing) {movie.pause();return}
+    movie.play().catch(error=>{
+        if(lost && error.name==='NotAllowedError') play(true);
+    });
+}
+function movieSeek(){
+    if(!lost) return;
+    const i=frameIndex();
+    if(i!==movieScene){
+        movieScene=i;
+        const path='../'+slugs[i];
+        movie.poster=path+'.jpg';
+        movie.src=path+'.mp4';
+        movie.playbackRate=speed;
+        movie.loop=solo>=0;
+    }
+    movie.currentTime=localTime();
+    movie.loop=solo>=0;
+    moviePlay();
+}
+movie.ontimeupdate=()=>{
+    if(!lost || editing || movie.seeking || movie.readyState<2) return;
+    time=(solo<0?movieScene*length:0)+Math.min(length-.001,movie.currentTime);
+    controls();
+};
+movie.onended=()=>{
+    if(!lost || editing) return;
+    time=solo<0?((movieScene+1)%3)*length:0;
+    movieSeek();
+};
+movie.onerror=()=>{
+    if(!lost) return;
     body.classList.add('lost');
     $('fault').hidden=false;
-    $('fault').textContent='Para ver el recorrido necesitás un navegador con WebGL 2 activo.';
+    $('fault').textContent='No se pudo cargar el video. Volvé a Space para elegir otro plano.';
+};
+function fail(error){
+    if(lost) return;
+    lost=true;
+    if(error) console.warn(error);
+    study=false;
+    setStage(0);
+    $('study').hidden=true;
+    body.classList.remove('live');
+    body.classList.add('movie');
+    canvas.setAttribute('aria-label','Space en video. Tocá para ver los controles.');
+    movieScene=-1;
+    movie.muted=true;
+    movieSeek();
 }
 function boot(){
-    if(!gl) return fail('WebGL 2');
+    if(!gl) return fail();
     lost=false; scene=-1; passes.length=0; previous=0; dirty=needsSize=true;
-    $('fault').hidden=true;body.classList.remove('lost');
+    movie.pause();
+    $('study').hidden=false;
+    $('fault').hidden=true;body.classList.remove('lost','movie');
     requestAnimationFrame(animate);
 }
 canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();fail('Context lost')});

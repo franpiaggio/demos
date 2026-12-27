@@ -28,3 +28,5 @@ Podés abrir [el cruce de la luna en pausa](https://franpiaggio.github.io/visual
 Abrí [viaje/index.html](viaje/index.html) con WebGL 2. El visor contiene el código de los tres fragment shaders en los bloques `glsl-espira`, `glsl-roche` y `glsl-horizonte`. Cada cuadro se calcula en un triángulo de pantalla completa sin cargar modelos ni texturas. Las portadas son fotogramas del render y se usan como vista previa mientras inicia WebGL.
 
 La resolución se adapta al tiempo entre cuadros. El visor respeta la preferencia de movimiento reducido e inicia en pausa cuando está activa.
+
+Si WebGL 2 está desactivado, el visor reproduce una versión horizontal en video de cada plano. La pausa, la velocidad y la barra de tiempo siguen disponibles. La cámara libre y las capas requieren el render en tiempo real.
