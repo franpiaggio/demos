@@ -1,12 +1,12 @@
 # Eco
 
-[<img src="cover.jpg" alt="Una figura de campera naranja sobre una pasarela frente a la rueda de acero" width="100%">](https://franpiaggio.github.io/visualizador/eco/)
+[<img src="cover.jpg" alt="Di-Octo vista de costado sobre una pasarela entre torres de hormigón y nubes" width="100%">](https://franpiaggio.github.io/visualizador/eco/)
 
-[Recorrido](https://franpiaggio.github.io/visualizador/eco/) · [Ir al cruce](https://franpiaggio.github.io/visualizador/eco/?t=6) · [Frente](https://franpiaggio.github.io/visualizador/eco/?vista=frente) · [Oblicua](https://franpiaggio.github.io/visualizador/eco/?vista=oblicua) · [Capas y GLSL](https://franpiaggio.github.io/visualizador/eco/?making=1)
+[Recorrido](https://franpiaggio.github.io/visualizador/eco/) · [Aproximación lateral](https://franpiaggio.github.io/visualizador/eco/?t=4) · [Plano frontal](https://franpiaggio.github.io/visualizador/eco/?t=9.5) · [Ir al cruce](https://franpiaggio.github.io/visualizador/eco/?t=13.1) · [Frente](https://franpiaggio.github.io/visualizador/eco/?vista=frente) · [Oblicua](https://franpiaggio.github.io/visualizador/eco/?vista=oblicua) · [Capas y GLSL](https://franpiaggio.github.io/visualizador/eco/?making=1)
 
-Desde la pasarela apenas se ve a la persona de naranja. Al levantar la mirada, las puntas de acero se juntan y vuelven a separarse. La cámara atraviesa el hueco. Doce aros se encienden uno tras otro y abren una salida sobre las nubes. Del otro lado, otra torre despliega sus costillas. La toma dura 30 segundos y vuelve a empezar en la pasarela.
+Desde lejos se ve el perfil de la rueda, a la altura de las torres. La cámara se acerca por un costado, se alinea con el centro y se detiene. Durante 4,6 segundos, la única referencia que cambia es la silueta de acero. Cuando las puntas se separan, la cámara atraviesa el hueco. La galería desemboca en otra vista lateral sobre las nubes.
 
-La rueda conserva los 18 pivotes, los 36 brazos y las 576 copas del [estudio de Di-Octo de Anthony Howe](../di-octo/#reconstrucción). Ahí están [las referencias del mecanismo](../di-octo/#referencias). Las torres, la escala monumental y la respuesta al cruce son parte de esta ficción.
+La pieza conserva los 18 pivotes, los 36 brazos y las 576 copas del [estudio de Di-Octo de Anthony Howe](../di-octo/#reconstrucción). Ahí están [las referencias del mecanismo](../di-octo/#referencias). La escala monumental y el lugar son imaginarios.
 
 ## Controles
 
@@ -22,12 +22,14 @@ Tocá la escena para escuchar el recorrido. El parlante activa o silencia el son
 
 ## Cómo se hizo
 
-La cámara asciende hasta el eje de la rueda durante los primeros dos segundos y cruza su plano a los 8,6 segundos. Los brazos completan tres vueltas por ciclo. La apertura surge de la trayectoria de las copas al girar sobre los pivotes. La cámara y el giro comparten un reloj con las luces del túnel y el sonido de los impactos.
+La toma dura 30 segundos. Arranca a 64° del eje y a una distancia de 22,8 radios del aro. La cámara mantiene el horizonte nivelado, la misma altura y la misma focal. Se detiene a 5,7 radios del centro entre los segundos 9,5 y 14,1. Después avanza en línea recta y cruza el plano de la rueda a los 18,6 segundos. La velocidad de salida de la galería coincide con la de la siguiente aproximación.
 
-Todo el visor está en `index.html`. WebGL 2 dibuja el metal con instancias de superficies paramétricas. Un fragment shader intersecta cada rayo con la arquitectura de hormigón, integra las nubes y escribe la profundidad que se usa para situar el acero. La última pasada compone el resplandor. El navegador sintetiza el aire, las resonancias de metal y los ecos en estéreo. La escena no descarga modelos, imágenes ni pistas de audio.
+Los brazos completan dos vueltas por ciclo. Las copas, los flejes y sus sombras se mueven con ellos. Las torres, las luces, los doce aros de la galería y las nubes permanecen fijos. Los programas GLSL reciben la posición de la cámara y la fase del mecanismo. El entorno se calcula sin reloj de animación.
+
+Todo el visor está en `index.html`. WebGL 2 dibuja el metal con instancias de superficies paramétricas. Un fragment shader intersecta cada rayo con la arquitectura de hormigón, integra las nubes y escribe la profundidad que se usa para situar el acero. La última pasada compone el resplandor. El navegador sintetiza el viento y la resonancia del acero en estéreo. La escena no descarga modelos, imágenes ni pistas de audio.
 
 ## Comprobaciones
 
 Desde esta carpeta, `python3 ../di-octo/comprobar.py index.html` calcula las separaciones entre las piezas del mecanismo durante el giro. El [estudio original](../di-octo/#implementación) detalla el alcance de esa prueba.
 
-Con Node.js y NumPy instalados, `python3 cruce.py --margen .45` evalúa la trayectoria del visor a 120 muestras por segundo entre los segundos 6,5 y 10. Mide la distancia del ojo a los triángulos de las copas y los flejes. El mínimo de las 421 muestras es 0,5024 radios del aro. La cota adicional que imprime el programa supone interpolación lineal entre muestras.
+Con Node.js y NumPy instalados, `python3 cruce.py --margen .45` evalúa la trayectoria del visor a 120 muestras por segundo entre los segundos 15 y 22. Mide la distancia del ojo a los triángulos de las copas y los flejes. El mínimo de las 841 muestras es 0,5529 radios del aro. La cota adicional que imprime el programa supone interpolación lineal entre muestras.

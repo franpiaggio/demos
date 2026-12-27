@@ -4,6 +4,7 @@ Ejecutar con python3 cruce.py. Lee la malla y la trayectoria de index.html.
 Requiere Node.js y NumPy. Para ensayar otras trayectorias se puede pasar un
 JSON con una lista de fotogramas como argumento o utilizar - para leer stdin.
 cam[:3] contiene la posición del ojo y lens[3] la fase angular en radianes.
+El recorrido de 15 a 22 segundos incluye el cruce en 18,6 s a 120 muestras por segundo.
 """
 import argparse
 import json
@@ -17,6 +18,7 @@ import numpy as np
 
 RAIZ = Path(__file__).resolve().parent
 TAU = 2 * np.pi
+INICIO, FIN, FPS = 15, 22, 120
 
 
 def producto(a, b):
@@ -162,8 +164,9 @@ def recorrido():
     html = (RAIZ / 'index.html').read_text(encoding='utf-8')
     inicio = html.index('const TAU=2*Math.PI')
     fin = html.index('const $=', inicio)
-    programa = html[inicio:fin] + """
-const frames = Array.from({length:421}, (_,i)=>frameAt(6.5+i/120, 9/16));
+    cantidad = (FIN - INICIO) * FPS + 1
+    programa = html[inicio:fin] + f"""
+const frames = Array.from({{length:{cantidad}}}, (_,i)=>frameAt({INICIO}+i/{FPS}, 9/16));
 console.log(JSON.stringify(frames));
 """
     salida = subprocess.run(['node'], input=programa, text=True, capture_output=True)
@@ -193,9 +196,9 @@ def ejecutar():
         q = np.arange(args.pasos)[None, :, None] / args.pasos
         extra = datos[:-1, None] * (1-q) + datos[1:, None] * q
         datos = np.vstack((extra.reshape(-1, 5), datos[-1]))
-    datos = datos[(datos[:, 0] >= 6.5 - 1e-9) & (datos[:, 0] <= 10 + 1e-9)]
+    datos = datos[(datos[:, 0] >= INICIO - 1e-9) & (datos[:, 0] <= FIN + 1e-9)]
     if not len(datos):
-        raise ValueError('No hay muestras entre 6,5 y 10 segundos')
+        raise ValueError(f'No hay muestras entre {INICIO} y {FIN} segundos')
 
     mallas = superficies()
     series = list(zip(*(hacer_medicion(f[0], f[1:4], f[4], mallas) for f in datos)))
