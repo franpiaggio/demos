@@ -27,5 +27,6 @@
 </tr>
 <tr>
 <td width="50%" align="center"><a href="https://franpiaggio.github.io/visualizador/di-octo/"><img src="../di-octo/cover.jpg" alt="Una corona de brazos de acero se pliega sobre una pasarela en un patio circular de hormigón" width="100%"></a><br>Di-Octo</td>
+<td width="50%" align="center"><a href="https://franpiaggio.github.io/visualizador/eco/"><img src="../eco/cover.jpg" alt="Una figura de campera naranja frente a una rueda de acero en el extremo de una pasarela iluminada, rodeada de enormes costillas de hormigón" width="100%"></a><br>Eco</td>
 </tr>
 </table>
