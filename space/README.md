@@ -35,4 +35,4 @@ Si WebGL 2 está desactivado, el visor reproduce una versión horizontal en vide
 
 [<img src="cromlech/cover.jpg" alt="Veinte losas negras paradas en círculo alrededor de un agujero negro, con la luz que sale entre ellas y sombras largas sobre el polvo" width="100%">](https://franpiaggio.github.io/visualizador/space/cromlech/)
 
-[Crómlech](https://franpiaggio.github.io/visualizador/space/cromlech/) es una pieza aparte, de 80 segundos y con sonido. Una sola toma que siempre se aleja: el núcleo de un generador, un planeta al lado de una pared con ciudades, y la pared es una de veinte losas alrededor de un agujero negro. El recorrido, los gestos y cómo está hecha están en [sus notas](cromlech/NOTAS.md).
+[Crómlech](https://franpiaggio.github.io/visualizador/space/cromlech/) es una pieza aparte, de 80 segundos y con sonido. Una sola toma que siempre se aleja: el núcleo de un generador, la pared con ciudades que lo tiene adentro, y esa pared es una de veinte losas alrededor de un agujero negro. El recorrido, los gestos y cómo está hecha están en [sus notas](cromlech/NOTAS.md).
