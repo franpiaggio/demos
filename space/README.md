@@ -30,3 +30,9 @@ Abrí [viaje/index.html](viaje/index.html) con WebGL 2. El visor contiene el có
 La resolución se adapta al tiempo entre cuadros. El visor respeta la preferencia de movimiento reducido e inicia en pausa cuando está activa.
 
 Si WebGL 2 está desactivado, el visor reproduce una versión horizontal en video de cada plano. La pausa, la velocidad y la barra de tiempo siguen disponibles. La cámara libre y las capas requieren el render en tiempo real.
+
+## Crómlech
+
+[<img src="cromlech/cover.jpg" alt="Veinte losas negras paradas en círculo alrededor de un agujero negro, con la luz que sale entre ellas y sombras largas sobre el polvo" width="100%">](https://franpiaggio.github.io/visualizador/space/cromlech/)
+
+[Crómlech](https://franpiaggio.github.io/visualizador/space/cromlech/) es una pieza aparte, de 80 segundos y con sonido. Una sola toma que siempre se aleja: el núcleo de un generador, un planeta al lado de una pared con ciudades, y la pared es una de veinte losas alrededor de un agujero negro. El recorrido, los gestos y cómo está hecha están en [sus notas](cromlech/NOTAS.md).
