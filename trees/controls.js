@@ -71,9 +71,9 @@ export function controls({names, initial, playing, onSelect, onPlay, onCamera, o
     if (key === 'arrowleft') select(index - 1);
     else if (key === 'arrowright') select(index + 1);
     else if (/^[1-9]$/.test(key) && +key <= names.length) select(+key - 1);
-    else if (key === ' ' && !nav.querySelector('button:focus-visible')) play.click();
+    else if (key === ' ' && !document.body.classList.contains('fallback') && !nav.querySelector('button:focus-visible')) play.click();
     else if (key === 'r') { reset(); show(); }
-    else if (key === 'm') layers.click();
+    else if (key === 'm' && !document.body.classList.contains('fallback')) layers.click();
     else if (key === 'f' && !full.hidden) full.click();
     else if (key === 'h') hidden() ? show() : hide();
     else return;
@@ -87,7 +87,7 @@ export function controls({names, initial, playing, onSelect, onPlay, onCamera, o
   const distance = (a, b) => Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
   let tap, lastTap;
   function scale(factor) {
-    zoom = clamp(zoom * factor, .8, 2);
+    zoom = clamp(zoom * factor, document.body.classList.contains('fallback') ? 1 : .8, 2);
     onCamera(x, y, zoom);
   }
   canvas.addEventListener('wheel', e => {

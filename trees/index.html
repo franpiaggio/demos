@@ -13,10 +13,12 @@
       --right:max(var(--edge),env(safe-area-inset-right)) }
     body { margin:0; overflow:hidden; overscroll-behavior:none }
     canvas { position:fixed; inset:0; width:100%; height:100%; display:block; touch-action:none; cursor:grab }
-    body.fallback { background:#103968 url(cover.jpg) center / cover no-repeat fixed }
-    body.fallback canvas, body.fallback footer { display:none }
-    body.fallback nav { opacity:1 }
-    body.fallback a { pointer-events:auto }
+    #still { position:fixed; inset:0; width:100%; height:100%; object-fit:cover; pointer-events:none }
+    body.fallback canvas { opacity:0 }
+    body.fallback #play,body.fallback #layers { display:none }
+    #notice { position:absolute; right:calc(var(--right) + 10px); top:calc(27px + env(safe-area-inset-top));
+      color:#fff; font-size:12px; text-shadow:0 1px 4px #000; display:none }
+    body.fallback #notice { display:block }
     canvas:active { cursor:grabbing }
     nav { position:fixed; inset:0; pointer-events:none; user-select:none; -webkit-user-select:none;
       text-shadow:0 1px 6px #0009; transition:opacity .25s;
@@ -51,9 +53,11 @@
   </style>
 </head>
 <body>
+  <img id="still" alt="" hidden>
   <canvas id="scene" aria-label="Árbol en flor visto desde el pie del tronco"></canvas>
   <nav aria-label="Trees">
     <a href="../"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>Visualizador</a>
+    <span id="notice" title="Activá WebGL 2 para ver la animación y las capas">Vista fija · sin WebGL 2</span>
     <footer>
       <div class="picker">
         <button id="prev" aria-label="Vista anterior" title="Anterior (←)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button>
@@ -69,6 +73,6 @@
   </nav>
   <p id="error" hidden role="alert"></p>
   <noscript>Activá JavaScript para ver Trees.</noscript>
-  <script type="module" src="./main.js"></script>
+  <script type="module" src="./main.js?v=2"></script>
 </body>
 </html>

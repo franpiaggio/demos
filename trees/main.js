@@ -1,6 +1,6 @@
 import {views, grow, uniforms} from './tree.js';
 import {passes} from './shaders.js';
-import {controls} from './controls.js';
+import {controls} from './controls.js?v=2';
 
 const canvas=document.querySelector('#scene');
 const error=document.querySelector('#error');
@@ -136,27 +136,45 @@ function frame(now){
       sample=frames=0;
     }
   } else if(!moving) quality=1;
-  try{renderer();}catch(e){fail(e);return;}
+  try{renderer();}catch(e){fallback(e);return;}
   if(playing||moving)request();
   else last=0;
 }
 
-function fail(e){
-  console.error(e);
+// Low bandwidth fallback. Only fetch a render if WebGL 2 is unavailable.
+const still=document.querySelector('#still');
+function showFrame(){
+  const aspect=innerWidth/Math.max(1,innerHeight);
+  const wide=aspect>=.97;
+  const src='./stills/'+views[index].id+(wide?'-wide':'-tall')+'.webp';
+  if(still.getAttribute('src')!==src) {
+    error.hidden=true;
+    still.src=src;
+  }
+  const [x,y,zoom]=target;
+  const scale=Math.max(1,zoom);
+  const sourceAspect=wide?5/3:9/16;
+  const dx=(Math.max(1,sourceAspect/aspect)*scale-1)*.5;
+  const dy=(Math.max(1,aspect/sourceAspect)*scale-1)*.5;
+  still.style.transform='translate('+(100*x*dx)+'%,'+(-100*y*dy)+'%) scale('+scale+')';
+}
+still.onerror=()=>{error.hidden=false;error.textContent='No se pudo cargar esta vista.';};
+function fallback(e){
+  if(e)console.error(e);
   renderer=null;
   document.body.classList.add('fallback');
-  error.hidden=false;
-  error.textContent='No se pudo iniciar el render. Verificá que WebGL 2 y la aceleración gráfica estén activos.';
+  still.hidden=false;
+  showFrame();
 }
 function init(){
   try{
-    if(!gl)throw new Error('WebGL 2');
+    if(!gl)return fallback();
     renderer=createRenderer();
     geometry=grow(index);
     document.body.classList.remove('fallback');
-    error.hidden=true;
+    error.hidden=still.hidden=true;
     request();
-  }catch(e){fail(e);}
+  }catch(e){fallback(e);}
 }
 
 controls({
@@ -164,14 +182,15 @@ controls({
   onSelect(i){
     index=i;
     camera=target=[0,0,1]; sample=frames=last=time=0;
-    geometry=grow(i);
+    if(renderer) geometry=grow(i);
+    else showFrame();
     const url=new URL(location.href);
     url.searchParams.set('vista',views[i].id);
     url.searchParams.delete('t');
     history.replaceState(null,'',url);
     request();
   },
-  onCamera(x,y,zoom){target=[x,y,zoom];request();},
+  onCamera(x,y,zoom){target=[x,y,zoom];if(renderer)request();else showFrame();},
   onPlay(value){playing=value;last=sample=frames=0;request();},
   onLayer(i){layer=i;request();}
 });
@@ -183,5 +202,5 @@ document.addEventListener('visibilitychange',()=>{
   cancelAnimationFrame(tick); tick=last=0;
   request();
 });
-addEventListener('resize',request);
+addEventListener('resize',()=>renderer?request():showFrame());
 init();
