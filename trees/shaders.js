@@ -1,3 +1,5 @@
+import {atlasWidth,period} from './wind.js?v=4';
+
 // WebGL 2. Materials use a shared camera, depth range and wind field.
 const common = `#version 300 es
 precision highp float;
@@ -18,24 +20,6 @@ mat2 rot(float t){
 vec2 frame(){return vec2(uView.w,uCam.z);}
 vec2 project(vec3 p){
     return frame()+rot(uCam.w)*(p.xy-uCam.xy)*uView.z/(p.z-uRay.z);
-}
-// A moving gust front with slow changes in strength. All endpoints
-// refer to their *rest* position, including shared forks and petioles.
-float windPhase(vec3 p){
-    return 1.51*uTime-.82*p.x-.37*p.y-.31*p.z;
-}
-float gust(vec3 p){
-    float t=windPhase(p);
-    float envelope=.51+.30*sin(.37*t+.21*p.y)+.19*sin(.83*t+1.7);
-    return envelope*(.64+.34*sin(t)+.17*sin(1.81*t+.59*p.y));
-}
-vec3 breeze(vec3 p){
-    float t=windPhase(p);
-    float w=smoothstep(6.,11.8,p.z)*(.74+.26*smoothstep(.1,3.1,length(p.xy)));
-    float g=gust(p);
-    return p+w*vec3(.172*(g-.26)+.024*sin(.69*t),
-                    .048*g*sin(.88*t+p.y*.4)+.012*cos(1.31*t),
-                    -.043*g+.017*sin(.64*t+p.x*.4));
 }
 float hash(vec2 id){
     uvec2 p=uvec2(ivec2(id));
@@ -64,6 +48,18 @@ const instances=common+`
 layout(location=0) in vec4 a;
 layout(location=1) in vec4 b;
 layout(location=2) in float vertexID;
+uniform highp sampler2D uJoints;
+vec4 joint(float id){
+    int j=2*int(id);
+    return texelFetch(uJoints,ivec2(j%${atlasWidth},j/${atlasWidth}),0);
+}
+vec4 orientation(float id){
+    int j=2*int(id)+1;
+    return texelFetch(uJoints,ivec2(j%${atlasWidth},j/${atlasWidth}),0);
+}
+vec3 rotateBy(vec4 q,vec3 v){
+    return v+2.*cross(q.xyz,cross(q.xyz,v)+q.w*v);
+}
 vec2 corner(){
     int i=int(vertexID)%6;
     return vec2((i==1||i==2||i==4)?1.:-1.,(i==2||i==4||i==5)?1.:-1.);
@@ -86,9 +82,11 @@ void main(){
 
 const stemVertex=instances+`
 flat out vec4 line;
+flat out vec4 rest;
 flat out vec4 widths;
 void main(){
-    vec3 p0=breeze(a.xyz),p1=breeze(b.xyz);
+    vec3 p0=joint(a.x).xyz,p1=joint(b.x).xyz;
+    rest=vec4(a.yz,b.yz);
     vec2 x=project(p0),y=project(p1);
     line=vec4(x,y);
     vec2 depth=vec2(p0.z,p1.z)-uRay.z;
@@ -102,6 +100,7 @@ void main(){
 }`;
 const stem=fragment+`
 flat in vec4 line;
+flat in vec4 rest;
 flat in vec4 widths;
 void main(){
     vec2 q=uv()-line.xy, d=line.zw-line.xy;
@@ -110,10 +109,12 @@ void main(){
     float r=mix(widths.x,widths.y,h);
     float dist=length(v)*uView.y, rad=r*uView.y;
     float alpha=smoothstep(-.65,.65,rad-dist)*min(1.,rad*2.2);
-    if(rad>1.25) {
+    // A translucent cap on a deep branch would occlude the adjoining
+    // segment in the depth buffer. Keep the wood solid across those joints.
+    if(rad>1.25){
         if(dist>rad)discard;
         alpha=1.;
-    } else if(alpha<.09)discard;
+    }else if(alpha<.018)discard;
     float z=mix(widths.z,widths.w,h);
     vec2 n=v/max(r,1.e-7);
     float nz=sqrt(max(0.,1.-dot(n,n)));
@@ -124,7 +125,7 @@ void main(){
     float edges=.12+pow(light,2.)*(.31+uSun.z);
     float grit=1.;
     if(rad>1.8){
-        vec2 f=rot(-uCam.w)*(uv()-frame())*z/uView.z+uCam.xy;
+        vec2 f=mix(rest.xy,rest.zw,h)+rot(-uCam.w)*v*z/uView.z;
         grit=.32+noise(f*66.)*.80+noise(f*174.)*.53;
         edges*=.71+.55*noise(f*7.);
     }
@@ -137,16 +138,19 @@ const flowerVertex=instances+`
 out vec2 st;
 flat out vec4 params;
 void main(){
-    vec3 p=breeze(a.xyz);
+    vec4 pivot=joint(b.w), q=orientation(b.w);
+    vec3 p=pivot.xyz+rotateBy(q,a.xyz);
     vec2 k=corner(),c=project(p);
     float z=p.z-uRay.z;
     float r=a.w*uView.z/z;
     // Corollas keep the orientation of the raceme in world space. Wind
     // bends the shoot and gently tips the open face toward the sky.
-    float tilt=.72+.26*b.z+.045*gust(a.xyz);
-    vec2 pos=c+rot(uCam.w+b.y*6.283)*k*r*vec2(1.,tilt);
+    float tilt=.72+.26*b.z+.066*q.y;
+    // Reserve a pixel beyond the lobe to filter subpixel details.
+    vec2 support=vec2(1.)+.83/max(r*uView.y,.25)/vec2(1.,tilt);
+    vec2 pos=c+rot(uCam.w+b.y*6.283+2.*q.z)*k*support*r*vec2(1.,tilt);
     gl_Position=clip(pos,z);
-    st=k;
+    st=k*support;
     float glow=exp(-4.*distance(c,uSun.xy))*uSun.z;
     params=vec4(b.x+.13*glow,b.y,r*uView.y,glow);
 }`;
@@ -155,16 +159,19 @@ in vec2 st;
 flat in vec4 params;
 void main(){
     float r=length(st);
-    if(r>1.)discard;
+    if(r>1.+.78/max(params.z,.25))discard;
     float a=atan(st.y,st.x+1.e-8);
     float fold=cos(5.*a+.67*sin(a*3.)+.4*r);
     float rad=.819+.114*fold+.042*cos(a*13.+params.y*6.)+.024*sin(a*25.);
-    float aa=min(.42,.65/max(params.z,.25));
+    float detail=smoothstep(1.55,4.8,params.z);
+    rad=mix(.82,rad,detail);
+    float aa=min(1.4,.78/max(params.z,.25));
     float alpha=smoothstep(-aa,aa,rad-r);
-    if(alpha<.17)discard;
+    if(alpha<.008)discard;
     // Curled lobes filter the blue from the skylight. The throat stays warm.
     float k=params.x+.084*fold+.196*(r-.45)+.034*cos(16.*a+r*3.);
     k-=.19*(1.-smoothstep(.01,.36,r));
+    k=mix(params.x+.024,k,detail);
     vec3 c=mix(uDark,uBody,smoothstep(-.24,.54,k));
     c=mix(c,uLit,smoothstep(.47,.99,k));
     c=mix(c,uTip,smoothstep(.89,1.33,k)*(.59+.4*params.w));
@@ -176,28 +183,51 @@ out vec2 st;
 out float sunlight;
 flat out float id;
 void main(){
-    vec2 k=corner();
-    float h=(floor(vertexID/6.)+.5+.5*k.y)/4.;
-    vec3 root=breeze(a.xyz);
-    vec3 axis=normalize(b.xyz-a.xyz);
-    float len=length(b.xyz-a.xyz);
-    vec3 lateral=normalize(vec3(-axis.y,axis.x,.0));
-    vec3 up=cross(axis,lateral);
-    // Torsion about the midrib and delayed flex increase from base to tip.
-    float energy=gust(a.xyz),phase=windPhase(a.xyz);
-    float flutter=sin(phase*(1.85+.81*a.w)+a.w*18.-h*.83);
-    float twist=(a.w-.5)*2.05+.32*(h-.34)+(.092+.38*energy)*flutter*h;
-    vec3 side=cos(twist)*lateral+sin(twist)*up;
-    vec3 normal=cross(axis,side);
-    float sag=(.19+.08*a.w)*h*(1.-h)-.085*h*h;
-    vec3 wind=vec3(1.,.28,-.16)*(.22*energy+.047*flutter)*h*h;
-    wind-=axis*dot(axis,wind);
-    vec3 p=root+len*(axis*h+up*sag+wind)+side*k.x*b.w;
-    gl_Position=clip(project(p),p.z-uRay.z);
+    vec4 pivot=joint(a.x);
+    vec4 q=orientation(a.x);
+    float h=(floor(vertexID/12.)+.5+.5*corner().y)*.25;
+    float halfBlade=mod(floor(vertexID/6.),2.);
+    float edge=.5*(corner().x-1.)+halfBlade;
+    float len=length(b.xyz);
+    vec3 axis=b.xyz/len;
+    vec3 across=normalize(vec3(-axis.y,axis.x,0.));
+    vec3 up=cross(axis,across);
+
+    // The stem carries the leaf. A little of the wind bends the blade
+    // itself. Small, damped ripples only arrive when a gust loads the stem.
+    float load=pivot.w;
+    float rush=smoothstep(.17,.82,abs(load));
+    float t=6.2831853*mod(uTime,${period}.)/${period}.;
+    float phase=10.*a.w+1.4*a.y;
+    float ripple=rush*(.66*sin(53.*t+phase)+.34*sin(71.*t-2.*phase));
+    vec3 flow=vec3(1.,.22,-.21);
+    float turn=dot(across,flow)*load*(.033+.021*a.w);
+    float pitch=(.10+.10*a.w)*dot(up,flow)*load+.022*ripple;
+    float curve=.39+.34*a.w;
+    vec3 p=vec3(0.);
+    // Sum four unit tangents, so even the most bent rib keeps its length.
+    for(int i=0;i<4;i++){
+        float u=(float(i)+.5)*.25;
+        float bend=.37*curve-curve*u+pitch*u;
+        vec3 tangent=normalize(axis+across*(turn*u)+up*bend);
+        p+=min(1.,max(0.,h*4.-float(i)))*.25*tangent;
+    }
+    vec3 tangent=normalize(axis+across*(turn*h)+up*(.37*curve-curve*h+pitch*h));
+    vec3 side=normalize(cross(up,tangent));
+    float twist=1.16*(a.w-.5)+.62*a.y+.23*(h-.5);
+    twist+=.083*load*sin(a.z+1.73*a.y)+h*(.054*ripple+.103*load*dot(flow,across));
+    side=cos(twist)*side+sin(twist)*cross(tangent,side);
+    vec3 normal=cross(tangent,side);
+    // A shallow V, an asymmetric tip and a slightly cupped margin.
+    float cup=(.12+.19*a.w)*sin(3.14159*h);
+    vec3 wing=normalize(side+normal*cup*(2.*halfBlade-1.));
+    vec3 pos=pivot.xyz+rotateBy(q,p*len+wing*edge*b.w);
+    gl_Position=clip(project(pos),pos.z-uRay.z);
     vec3 light=normalize(vec3(uRay.xy,1.));
-    float back=abs(dot(normal,light));
-    sunlight=.11+.39*back+.26*a.w+.19*h+.084*k.x*tanh(4.*twist);
-    st=vec2(k.x,h);
+    vec3 n=rotateBy(q,normalize(normal-1.6*edge*cup*side));
+    float back=abs(dot(n,light));
+    sunlight=.071+.47*back+.22*a.w+.194*h;
+    st=vec2(edge,h);
     id=a.w;
 }`;
 const leaf=fragment+`
@@ -206,21 +236,24 @@ in float sunlight;
 flat in float id;
 void main(){
     float t=st.y;
-    float x=st.x+.116*sin(6.28*t)*sin(12.*id);
-    float blade=clamp((t-.08)/.92,0.,1.);
-    float profile=sin(3.1415926*pow(blade,1.14));
-    float w=.91*pow(max(0.,profile),.84)*(.99+.016*sin(123.*t+id));
-    w=max(.044*(1.-t),w);
-    float aaf=clamp(fwidth(x)*.53,.012,.32);
+    float x=st.x+.069*sin(6.28*t)*sin(12.*id);
+    float blade=clamp((t-.083)/.917,0.,1.);
+    float profile=sin(3.1415926*pow(blade,1.08+.18*id));
+    float px=max(.0001,fwidth(t));
+    float fine=1.-smoothstep(.017,.071,px);
+    float aaf=clamp(fwidth(x)*.59,.01,.56);
+    float w=.90*pow(max(0.,profile),.79)*(.99+fine*.013*sin(122.*t+id));
+    w*=1.-.14*smoothstep(.8,.995,t);
+    w=max(.039*(1.-t),w);
     float edge=1.-smoothstep(w-aaf,w+aaf,abs(x));
-    if(edge<.06)discard;
-    float vein=1.-smoothstep(.006,.022+aaf*.45,abs(x));
-    float ribs=pow(.5+.5*cos(54.*t-6.*abs(x)-1.5*x*x),18.);
-    float rim=smoothstep(.71,1.,abs(x)/max(.01,w));
-    float light=sunlight+.09*vein+.08*ribs+.09*rim-.105*abs(x);
-    vec3 rgb=mix(uLeaf,uFresh,smoothstep(.17,1.04,light));
-    rgb*=.91+.15*noise(st*vec2(14.,37.)+id*19.);
-    if(uWood.z==5.)rgb=mix(vec3(.034,.086,.014),vec3(.44,.58,.126),pow(clamp(light,0.,1.),1.63));
+    if(edge<.018)discard;
+    float vein=1.-smoothstep(.003,.023+aaf*.38,abs(x));
+    float ribs=pow(.5+.5*cos(49.*t-5.7*abs(x)-1.8*x*x+.37*sign(x)),14.);
+    float rim=smoothstep(.73,1.,abs(x)/max(.01,w));
+    float light=sunlight+fine*(.17*vein+.071*ribs+.071*rim)-.084*abs(x);
+    vec3 rgb=mix(uLeaf,uFresh,smoothstep(.18,1.,light));
+    if(uWood.z==5.)rgb=mix(vec3(.047,.105,.033),vec3(.58,.67,.125),pow(clamp(light,0.,1.),1.87));
+    rgb*=1.+fine*.15*(noise(st*vec2(14.,29.)+id*19.)-.5);
     color=vec4(rgb,edge);
 }`;
 
@@ -371,7 +404,7 @@ export const passes=[
   {name:'sky',vert:fullscreen,frag:sky},
   {name:'flowers',vert:flowerVertex,frag:flower,depth:true,blend:true,instanced:true},
   {name:'branches',vert:stemVertex,frag:stem,depth:true,blend:true,instanced:true},
-  {name:'leaves',vert:leafVertex,frag:leaf,depth:true,blend:true,instanced:true,count:24},
+  {name:'leaves',vert:leafVertex,frag:leaf,depth:true,blend:true,instanced:true,count:48},
   {name:'trunk',vert:fullscreen,frag:trunk,depth:true},
   {name:'post',vert:fullscreen,frag:post}
 ];

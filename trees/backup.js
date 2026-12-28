@@ -104,7 +104,7 @@ export function backup({views, colors, index, color = 0, playing = false, time =
   function loadStill() {
     error.hidden = true;
     paint.style.display = 'none';
-    still.src = './stills/' + views[index].id + '-' + orientation + '.webp';
+    still.src = './stills/' + views[index].id + '-' + orientation + '.webp?v=4';
     show(still);
   }
   still.onload = () => { if (active === still) show(still); };
@@ -148,7 +148,7 @@ export function backup({views, colors, index, color = 0, playing = false, time =
       show(clip);
     };
     clip.onerror = blocked;
-    clip.src = './oro-' + orientation + '.mp4';
+    clip.src = './oro-' + orientation + '.mp4?v=4';
   }
   function play(value) {
     playing = value;

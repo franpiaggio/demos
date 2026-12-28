@@ -1,7 +1,7 @@
-import {views, grow, uniforms, colors, palette} from './tree.js?v=3';
-import {passes} from './shaders.js?v=3';
-import {controls} from './controls.js?v=3';
-import {backup} from './backup.js?v=3';
+import {views, grow, uniforms, colors, palette} from './tree.js?v=4';
+import {passes} from './shaders.js?v=4';
+import {controls} from './controls.js?v=4';
+import {backup} from './backup.js?v=4';
 
 const canvas=document.querySelector('#scene');
 const error=document.querySelector('#error');
@@ -23,7 +23,7 @@ const gl=canvas.getContext('webgl2',{
 function createRenderer() {
   const quad=gl.createBuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER,quad);
-  gl.bufferData(gl.ARRAY_BUFFER,Float32Array.from({length:24},(_,i)=>i),gl.STATIC_DRAW);
+  gl.bufferData(gl.ARRAY_BUFFER,Float32Array.from({length:48},(_,i)=>i),gl.STATIC_DRAW);
   function compile({name,vert,frag,instanced,depth,blend,count=6}){
     const program=gl.createProgram();
     for(const [type,source] of [[gl.VERTEX_SHADER,vert],[gl.FRAGMENT_SHADER,frag]]) {
@@ -60,9 +60,17 @@ function createRenderer() {
     p.uniforms={};
     for(let k=0;k<gl.getProgramParameter(p.program,gl.ACTIVE_UNIFORMS);k++){
       const {name}=gl.getActiveUniform(p.program,k);
-      if(name!=='uImage')p.uniforms[name]=gl.getUniformLocation(p.program,name);
+      if(name!=='uImage' && name!=='uJoints')p.uniforms[name]=gl.getUniformLocation(p.program,name);
     }
   }
+  // Vertex data for the rig is independent of screen resolution. The
+  // instance passes read unit 0, then post reuses it for the color image.
+  const atlas=gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D,atlas);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
   const texture=gl.createTexture(), buffer=gl.createFramebuffer(), depth=gl.createRenderbuffer();
   gl.bindTexture(gl.TEXTURE_2D,texture);
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
@@ -89,7 +97,10 @@ function createRenderer() {
       gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,depth);
       if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw new Error('Framebuffer incompleto');
     }
-    gl.bindTexture(gl.TEXTURE_2D,null);
+    const rig=geometry.rig;
+    gl.bindTexture(gl.TEXTURE_2D,atlas);
+    if(geometry!==cached)gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA32F,rig.width,rig.height,0,gl.RGBA,gl.FLOAT,null);
+    gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,rig.width,rig.height,gl.RGBA,gl.FLOAT,rig.pose(time));
     gl.depthMask(true);
     gl.clear(gl.DEPTH_BUFFER_BIT);
     const values=uniforms(index,width,height,time,...camera,elapsed,tint);

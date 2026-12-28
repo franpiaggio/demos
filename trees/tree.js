@@ -1,3 +1,5 @@
+import {createRig,period} from './wind.js?v=4';
+
 // El eje Z sube por el tronco. Se proyectan los puntos de control del
 // encuadre de referencia sobre planos de distinta profundidad.
 export const views = [
@@ -57,7 +59,12 @@ export function grow(index) {
   }
   const rand=(min,max)=>mix(min,max,unit());
   const rootY=(v.van-.8*v.eye/6)*1000;
+  // Two vec4 attributes per instance, in the order used by shaders.js.
+  // Branch ends: joint, rest XY, radius. Flower: joint-local offset,
+  // radius, light, two seeds, joint. Leaf: joint, lateral position, spray
+  // heading, seed, rest axis (with length) and blade half-width.
   const branches=[], flowers=[], leaves=[], shoots=[];
+  const bones=[], ids=new Map();
   const world=([x,y,z])=>[x*z/800,v.eye+(y/1000-v.van)*z/.8,z];
   const polar=(p,a,len,dz)=>[p[0]+Math.cos(a)*len,p[1]+Math.sin(a)*len,p[2]+dz];
   const scale=(p,r)=>r*p[2]/800;
@@ -71,7 +78,11 @@ export function grow(index) {
       const right=stick(m,q,w,s,jag*.51,level-1);
       return [left,m,right];
     } else {
-      branches.push(...world(p),scale(p,r),...world(q),scale(q,s));
+      const a=world(p), b=world(q), parent=ids.get(p), id=ids.size;
+      if(parent===undefined || ids.has(q))throw Error('Unión de rama inválida');
+      ids.set(q,id);
+      bones.push(parent,...b,...a,.5*(scale(p,r)+scale(q,s)));
+      branches.push(parent,a[0],a[1],scale(p,r),id,b[0],b[1],scale(q,s));
     }
   }
 
@@ -94,7 +105,7 @@ export function grow(index) {
       const light=.118*Math.sin(p[0]*.049+p[1]*.033)*Math.cos(p[1]*.051)+
                   .085*Math.sin(p[1]*.108-p[0]*.038);
       const value=.511+shade+sun*.265+h*.10+rand(-.064,.064)+.19*(p[1]/460)+light;
-      flowers.push(...world(q),scale(q,radius),value,unit(),seed,a);
+      flowers.push(...world(q),scale(q,radius),value,unit(),seed,ids.get(p));
     }
   }
 
@@ -128,6 +139,7 @@ export function grow(index) {
   }
 
   const start=[0,rootY,6];
+  ids.set(start,0);
   if(index===0 || index===1 || index===5) {
     const nodes=new Map();
     // Store fork coordinates once, so the joints stay closed in the wind.
@@ -237,15 +249,15 @@ export function grow(index) {
   // Petioles share the attachment points of the flowering shoots. In each
   // whorl the central leaflet is longer and the lateral ones fold back.
   function leafSpray(p,angle,len,count,span) {
-    const base=world(p);
+    const node=ids.get(p);
     const lift=rand(-.54,.45);
     for(let i=0;i<count;i++){
       const t=i/(count-1)-.5;
       const a=angle+span*t+rand(-.13,.13);
       const length=len*(1-.74*Math.abs(t))*rand(.83,1.15);
-      const tip=[base[0]+Math.cos(a)*length,base[1]+Math.sin(a)*length,
-                 base[2]+(lift+rand(-.34,.37))*length];
-      leaves.push(...base,unit(),...tip,length*rand(.143,.215));
+      const axis=[Math.cos(a)*length,Math.sin(a)*length,
+                  (lift+rand(-.34,.37))*length];
+      leaves.push(node,t,angle,unit(),...axis,length*rand(.155,.217));
     }
   }
   for(const {p,angle,r} of shoots){
@@ -257,12 +269,32 @@ export function grow(index) {
   if(index===5) {
     for (const [x,y,r,a] of [[104,178,94,1.53],[181,71,89,.39],[83,56,54,2.33],[221,158,49,.75]]) {
       const p=[x,y,6.46];
-      stick(start,p,2.5,1.2,10,3);
-      leafSpray(p,a,scale(p,r),7,4.64);
+      // A short, finer stalk carries all five leaflets as a group.
+      const elbow=polar(p,a+Math.PI,rand(21,31),.09);
+      stick(start,elbow,2.75,1.35,8,3);
+      stick(elbow,p,1.35,.51,1.5,1);
+      leafSpray(p,a,scale(p,r*.9),5,rand(2.83,3.61));
     }
   }
   scatterLight(flowers,v.light);
-  return {branches:new Float32Array(branches),flowers:new Float32Array(flowers),leaves:new Float32Array(leaves)};
+  // Draw translucent edges from back to front. Z remains the viewing
+  // axis throughout the orbit. Bucket sort once before localizing offsets.
+  const bins=new Uint32Array(8192), sorted=new Float32Array(flowers.length);
+  const bin=i=>Math.max(0, Math.min(8191,8191-Math.floor(flowers[i+2]*400)));
+  for(let i=0;i<flowers.length;i+=8)bins[bin(i)]++;
+  let cursor=0;
+  for(let i=0;i<bins.length;i++){
+    const n=bins[i];
+    bins[i]=cursor;
+    cursor+=n;
+  }
+  for(let i=0;i<flowers.length;i+=8){
+    const out=8*bins[bin(i)]++, base=8*(flowers[i+7]-1);
+    for(let j=0;j<3;j++)sorted[out+j]=flowers[i+j]-bones[base+1+j];
+    for(let j=3;j<8;j++)sorted[out+j]=flowers[i+j];
+  }
+  return {branches:new Float32Array(branches),flowers:sorted,
+          leaves:new Float32Array(leaves),rig:createRig(bones)};
 }
 
 // Four points along the transmitted-light ramp, plus shade and sun on
@@ -281,7 +313,7 @@ export function palette(id) {
     [channels[i],hex.match(/../g).map(x=>parseInt(x,16)/255)]));
 }
 
-export const orbitDuration=28;
+export const orbitDuration=period;
 export function uniforms(index,width,height,time,x=0,y=0,zoom=1,elapsed=0,tint=palette(0)) {
   const v=views[index], aspect=width/height;
   const fit=Math.min(1,Math.pow(aspect/.747,1.035));
