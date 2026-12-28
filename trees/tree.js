@@ -57,7 +57,7 @@ export function grow(index) {
   }
   const rand=(min,max)=>mix(min,max,unit());
   const rootY=(v.van-.8*v.eye/6)*1000;
-  const branches=[], flowers=[], leaves=[];
+  const branches=[], flowers=[], leaves=[], shoots=[];
   const world=([x,y,z])=>[x*z/800,v.eye+(y/1000-v.van)*z/.8,z];
   const polar=(p,a,len,dz)=>[p[0]+Math.cos(a)*len,p[1]+Math.sin(a)*len,p[2]+dz];
   const scale=(p,r)=>r*p[2]/800;
@@ -99,6 +99,7 @@ export function grow(index) {
   }
 
   function truss(p,angle,r) {
+    shoots.push({p,angle,r});
     const count=index===3?8:Math.floor(rand(4,7));
     for(let i=0;i<count;i++) {
       const a=angle+rand(-2.45,2.45), len=r*rand(.25,1.45);
@@ -155,6 +156,7 @@ export function grow(index) {
     }
     // Secondary flowering wood higher up the axis, seen through gaps.
     const inner=[[64,124],[-87,44],[-150,-60],[66,-94],[-18,194],[130,10],[-106,122],[37,52],[-66,-72],[108,106]];
+    inner.push([-68,-214],[6,-170],[83,-222],[-21,-308],[152,-256],[-135,-186]);
     for(const [x,y] of inner) {
       const p=[x*v.spread,rootY+y*v.spread,rand(10,13)];
       const mid=between(start,p,.47);
@@ -167,7 +169,8 @@ export function grow(index) {
     const heads=[[-386,117],[-303,110],[-292,224],[-188,104],[-136,150],
       [-89,253],[4,295],[66,165],[169,257],[212,330],[263,138],[333,189],
       [402,55],[-386,-119],[-253,-136],[236,-102],[394,-151],[331,-227],
-      [-313,-292],[159,-253]];
+      [-313,-292],[159,-253],[-321,-404],[-177,-351],[-27,-423],
+      [52,-358],[238,-419],[-97,-492],[126,-470],[344,-342]];
     for(const [x,y] of heads) {
       let p=start;
       let end=[x,y,rand(8.6,11.2)];
@@ -219,35 +222,95 @@ export function grow(index) {
       fan(p,a,rand(24,60),1,2,true);
     }
   }
+  // Secondary limbs in the back of the crown come into view as the
+  // camera climbs. Keep a clear window around the sun at mid-height.
+  if(index===2 || index===4) {
+    for(let i=0;i<11;i++){
+      const a=tau*(i+rand(-.29,.29))/11;
+      const end=polar(start,a,rand(110,220),rand(4.1,6.3));
+      const m=between(start,end,.58);
+      stick(start,m,rand(3,6),2.1,12,3);
+      stick(m,end,2.1,1,6,3);
+      for(let k of [-1,1])fan(end,a+k*.74,rand(22,46),1.3,2,false);
+    }
+  }
+  // Petioles share the attachment points of the flowering shoots. In each
+  // whorl the central leaflet is longer and the lateral ones fold back.
+  function leafSpray(p,angle,len,count,span) {
+    const base=world(p);
+    const lift=rand(-.54,.45);
+    for(let i=0;i<count;i++){
+      const t=i/(count-1)-.5;
+      const a=angle+span*t+rand(-.13,.13);
+      const length=len*(1-.74*Math.abs(t))*rand(.83,1.15);
+      const tip=[base[0]+Math.cos(a)*length,base[1]+Math.sin(a)*length,
+                 base[2]+(lift+rand(-.34,.37))*length];
+      leaves.push(...base,unit(),...tip,length*rand(.143,.215));
+    }
+  }
+  for(const {p,angle,r} of shoots){
+    if(unit()>.84)continue;
+    const q=polar(p,angle+rand(-1.1,1.1),rand(3,9),rand(-.11,.04));
+    stick(p,q,.46,.26);
+    leafSpray(q,angle+rand(-2.,2.),scale(p,r*rand(1.24,2.07)),5,rand(2.25,4.17));
+  }
   if(index===5) {
-    for (const [x,y,r] of [[104,178,95],[181,71,78],[83,56,44],[221,158,52]]) {
-      const p=[x,y,6.37];
-      stick(start,p,3,1,9,2);
-      for(let i=0;i<7;i++) {
-        const a=i*tau/7+rand(-.15,.15);
-        const q=polar(p,a,r*rand(.70,1.22),rand(-.3,.25));
-        leaves.push(...world(p),unit(),...world(q),scale(p,r*rand(.141,.246)));
-      }
+    for (const [x,y,r,a] of [[104,178,94,1.53],[181,71,89,.39],[83,56,54,2.33],[221,158,49,.75]]) {
+      const p=[x,y,6.46];
+      stick(start,p,2.5,1.2,10,3);
+      leafSpray(p,a,scale(p,r),7,4.64);
     }
   }
   scatterLight(flowers,v.light);
   return {branches:new Float32Array(branches),flowers:new Float32Array(flowers),leaves:new Float32Array(leaves)};
 }
 
-export function uniforms(index,width,height,time,x=0,y=0,zoom=1) {
-  const v=views[index];
-  const aspect=width/height;
+// Four points along the transmitted-light ramp, plus shade and sun on
+// the accompanying leaves. Palettes are independent of seed and camera.
+export const colors=[
+  {id:'oro',name:'Oro',swatch:'#ffca20', ramp:['733006','f5a60b','ffe341','fff8bf','663507','fbd343']},
+  {id:'rosa',name:'Lapacho rosa',swatch:'#ff8cae',ramp:['691538','e45681','ffadbc','fff1de','33271f','b78b47']},
+  {id:'lila',name:'Jacarandá',swatch:'#ad8afe',ramp:['32205d','8051d2','bf9bff','f6e3ff','172f28','9eae5a']},
+  {id:'rojo',name:'Cobre',swatch:'#f25024',ramp:['5c0e04','d3340d','ff8436','ffd594','59210c','e07222']},
+  {id:'verde',name:'Verde',swatch:'#90bd48',ramp:['122c12','488124','a7d840','f3ffaf','132b17','96c842']},
+  {id:'marfil',name:'Marfil',swatch:'#fff6da',ramp:['736154','c6b59a','fff9de','ffffff','33411f','98ae41']}
+];
+const channels=['uDark','uBody','uLit','uTip','uLeaf','uFresh'];
+export function palette(id) {
+  return Object.fromEntries(colors[id].ramp.map((hex,i)=>
+    [channels[i],hex.match(/../g).map(x=>parseInt(x,16)/255)]));
+}
+
+export const orbitDuration=28;
+export function uniforms(index,width,height,time,x=0,y=0,zoom=1,elapsed=0,tint=palette(0)) {
+  const v=views[index], aspect=width/height;
   const fit=Math.min(1,Math.pow(aspect/.747,1.035));
   const wide=Math.min(1,Math.max(0,(aspect-1)/.6));
   const fill=[.18,.43,.18,.24,.48,.28][index];
-  const focal=.8*fit*(1+wide*fill)*zoom;
-  const pan=-x*.213+.018*Math.sin(time*.254);
-  const tilt=-y*.084+.009*Math.sin(time*.188);
-  const roll=-x*.16+.009*Math.sin(time*.28);
+  // The fork stays framed as the eye travels along a closed helix. The
+  // lens eases out on approach to preserve branches above the junction.
+  const phase=tau*(elapsed%orbitDuration)/orbitDuration;
+  const rise=.5-.5*Math.cos(phase);
+  const theta=phase-.28*Math.sin(phase);
+  const altitude=rise*[4.23,4.18,4.04,3.60,3.84,4.01][index];
+  const radius=v.eye*(1+.13*Math.sin(phase)+.12*rise);
+  const s=Math.sin(theta),c=Math.cos(theta);
+  const dx=-x*.16, dy=radius-y*.056;
+  const focal=.8*fit*(1+wide*fill)*zoom*(1-.083*rise);
+  const roll=theta-x*.115;
+  const home=v.van*fit-(index===3?.015:.055)*wide+.33*(1-fit);
+  const anchor=home-v.eye*focal/6;
+  const fork=mix(anchor,-.171+.327*(1-fit),rise);
+  const van=fork+radius*focal/(6-altitude)+.094*y;
+  const shift=.091*x+.038*fit*s;
+  const [lx,ly,flare]=v.light;
+  const sunX=(c*lx-s*(ly-v.van))*fit+shift;
+  const sunY=(s*lx+c*(ly-v.van))*fit+van;
   return {
-    uCam:[pan,v.eye+tilt,v.van*fit-(index===3?.015:.055)*wide+.33*(1-fit)+.1*y,roll],
-    uView:[width,height,focal,pan*.125+x*.094],
-    uSun:v.light, uSky:v.sky, uWood:[v.width,v.relief,index],uTime:[time]
+    uCam:[c*dx+s*dy,-s*dx+c*dy,van,roll],
+    uView:[width,height,focal,shift],
+    uSun:[sunX,sunY,flare],uRay:[lx,ly,altitude],uSky:v.sky,
+    uWood:[v.width,v.relief,index],uTime:[time],...tint
   };
 }
 
