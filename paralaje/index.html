@@ -51,7 +51,9 @@ pre span{color:var(--warm)}
 .study #layers{display:flex}
 #layers button{height:37px;padding:0 9px;font-size:12px}
 [hidden]{display:none!important}
-#fail{background:linear-gradient(#06080ab3,#06080ae0),url("cover.jpg") center/cover;position:fixed;inset:0;display:grid;place-content:center;padding:28px;text-align:center}
+#notice{position:fixed;inset:0;display:grid;place-content:center;text-align:center;gap:1em;padding:18px;background:#06080ab3}
+#notice a{color:inherit}
+#film{display:block;width:100%;height:100%;object-fit:contain;background:#07090c}
 @media(min-width:750px){
  .study{--study:clamp(140px,25vh,225px)}
  #stream{right:405px;bottom:10px}
@@ -93,7 +95,8 @@ pre{color:#e4e3dd}
 <body>
 <canvas aria-label="Paralaje. Drag to orbit. Pinch to zoom. Tap for sound and controls."></canvas>
 <div id="load"><b></b></div>
-<div id="fail" hidden>Paralaje requires WebGL 2. Try a browser with hardware acceleration enabled.</div>
+<video id="film" hidden playsinline controls muted loop preload="none" aria-label="Paralaje · Film"></video>
+<div id="notice" hidden>Playback requires WebGL 2 or H.264 video. <a href="../hormigon/">Hormigón</a></div>
 <aside id="code" aria-hidden="true"><label id="stage">GLSL</label><div id="stream"><pre></pre></div></aside>
 <div id="ui">
 <div id="bar">
@@ -2060,7 +2063,8 @@ function frameAt(t,aspect,view=0){
 
 const $=s=>document.querySelector(s);
 const canvas=$('canvas');
-const gl=canvas.getContext('webgl2',{alpha:false,antialias:false,depth:false,stencil:false,powerPreference:'high-performance',preserveDrawingBuffer:false});
+const preferFilm=new URLSearchParams(location.search).get('video')==='1';
+const gl=preferFilm?null:canvas.getContext('webgl2',{alpha:false,antialias:false,depth:false,stencil:false,powerPreference:'high-performance',preserveDrawingBuffer:false});
 const src=name=>document.getElementById(name).textContent;
 const meshes=[[0, 28, 7, 576], [1, 12, 36, 36], [2, 22, 6, 18], [3, 20, 6, 36], [4, 20, 6, 18], [5, 12, 12, 18], [6, 9, 14, 36], [7, 8, 6, 72], [8, 12, 6, 18], [9, 10, 6, 18], [10, 40, 48, 1], [11, 7, 6, 256]];
 const mobile=matchMedia('(pointer:coarse)').matches;
@@ -2657,6 +2661,7 @@ $('#fs').onclick=()=>document.fullscreenElement?document.exitFullscreen():docume
 document.addEventListener('visibilitychange',()=>{if(document.hidden)resetLook();last=0;dirty=true;audio();});
 window.addEventListener('resize',()=>{resize=true;});
 window.addEventListener('keydown',e=>{
+ if(canvas.hidden)return;
  if(e.target.matches('button,input,select')&&!e.key.startsWith('Escape'))return;
  if(e.key===' '){e.preventDefault();setPlay(!paused);}
  if(e.key.toLowerCase()==='m')making();
@@ -2668,15 +2673,70 @@ window.addEventListener('keydown',e=>{
 });
 canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();$('#load').className='';});
 canvas.addEventListener('webglcontextrestored',()=>location.reload());
+// Only used when WebGL 2 cannot start or when the film is explicitly requested.
+async function loadFilm(film){
+ if(film.canPlayType('application/vnd.apple.mpegurl')){
+   film.src='film/tour.m3u8';
+   return;
+ }
+ const type='video/mp4; codecs="avc1.640028, mp4a.40.2"';
+ const read=async path=>{
+   const res=await fetch('film/'+path);
+   if(!res.ok)throw Error('Film: '+res.status);
+   return res;
+ };
+ const manifest=await (await read('tour.m3u8')).text();
+ const parts=['init.mp4',...manifest.split(/\r?\n/).filter(line=>/^\d+\.m4s$/.test(line))];
+ const data=async part=>(await read(part)).arrayBuffer();
+ if(!window.MediaSource?.isTypeSupported(type)){
+   const blob=new Blob(await Promise.all(parts.map(data)),{type:'video/mp4'});
+   film.src=URL.createObjectURL(blob);
+   return;
+ }
+ const media=new MediaSource();
+ const once=(target,name)=>new Promise((resolve,reject)=>{
+   const finish=event=>{
+     target.removeEventListener(name,finish);
+     target.removeEventListener('error',finish);
+     if(event.type===name)resolve();else reject(Error('Film buffer'));
+   };
+   target.addEventListener(name,finish);
+   target.addEventListener('error',finish);
+ });
+ const ready=once(media,'sourceopen');
+ film.src=URL.createObjectURL(media);
+ await ready;
+ const buffer=media.addSourceBuffer(type);
+ buffer.timestampOffset=-.045; // Align the first AAC packet with the start of the media timeline.
+ for(const part of parts){
+   const bytes=await data(part);
+   const done=once(buffer,'updateend');
+   buffer.appendBuffer(bytes);
+   await done;
+ }
+ if(media.readyState==='open')media.endOfStream();
+}
+function playFilm(){
+ const film=$('#film');
+ canvas.hidden=$('#ui').hidden=$('#load').hidden=$('#code').hidden=true;
+ film.hidden=false;
+ film.muted=true;
+ film.poster='cover.jpg';
+ film.autoplay=!paused;
+ const error=()=>{ $('#notice').hidden=false; };
+ film.addEventListener('error',error,{once:true});
+ if(t>0)film.addEventListener('loadedmetadata',()=>{film.currentTime=t;},{once:true});
+ loadFilm(film).catch(error);
+}
 function start(){
+ if(!gl)return playFilm();
  try{
-   if(!gl)throw Error('WebGL 2');
    setup();
    $('#view').selectedIndex=view;
    if(paused)setPlay(true);
    if(q.get('making')==='1')making();
    loop(0);$('#load').className='done';
- }catch(err){console.error(err);$('#load').hidden=true;$('#fail').hidden=false;}
+ }catch(err){console.error(err);playFilm();}
 }
 requestAnimationFrame(start);
 
