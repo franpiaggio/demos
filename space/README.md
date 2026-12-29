@@ -36,3 +36,9 @@ Si WebGL 2 está desactivado, el visor reproduce una versión horizontal en vide
 [<img src="cromlech/cover.jpg" alt="Veinte losas negras paradas en círculo alrededor de un agujero negro, con la luz que sale entre ellas y sombras largas sobre el polvo" width="100%">](https://franpiaggio.github.io/visualizador/space/cromlech/)
 
 [Crómlech](https://franpiaggio.github.io/visualizador/space/cromlech/) es una pieza aparte, de 80 segundos y con sonido. Una sola toma que siempre se aleja: el núcleo de un generador, la pared con ciudades que lo tiene adentro, y esa pared es una de veinte losas alrededor de un agujero negro. El recorrido, los gestos y cómo está hecha están en [sus notas](cromlech/NOTAS.md).
+
+## Gnomon
+
+[<img src="gnomon/cover.jpg" alt="Una torre negra partida al medio con una estrella justo arriba de la punta. Su sombra cae hacia adelante, entre dos losas con ciudades prendidas" width="100%">](https://franpiaggio.github.io/visualizador/space/gnomon/)
+
+[Gnomon](https://franpiaggio.github.io/visualizador/space/gnomon/) también es una sola toma de 80 segundos que siempre se aleja, con sonido. Empieza en el farol de alguien que camina en una fila, sobre una línea de luz. La línea sale de una torre partida, la torre es la aguja de un reloj de sol y el reloj es uno de cientos alrededor de una estrella. El recorrido, los gestos y cómo está hecha están en [sus notas](gnomon/NOTAS.md).
