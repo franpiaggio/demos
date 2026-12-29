@@ -8,7 +8,7 @@ El gnomon es la pieza de un reloj de sol que hace la sombra. Acá es una torre d
 
 La cámara no corta y siempre se aleja: lo que al principio llena la pantalla después es un punto. Cada tamaño se entiende por el anterior.
 
-Dura 80 segundos y corre sola, en bucle. Al final la estrella y todos sus relojes quedan adentro del farol donde empieza la toma, así que no hay corte. La pieza completa está en [`index.html`](index.html), sin modelos, imágenes ni descargas. El sonido se genera en el navegador.
+Dura 80 segundos y corre sola, en bucle. Al final la estrella y todos sus relojes quedan adentro del farol donde empieza la toma, así que no hay corte. El dibujo está entero en [`index.html`](index.html), sin modelos, imágenes ni librerías. La música es un archivo aparte, [`musica.mp3`](musica.mp3), que se baja recién cuando se prende el sonido.
 
 | Gesto o tecla | Acción |
 | --- | --- |
@@ -32,7 +32,7 @@ Dura 80 segundos y corre sola, en bucle. Al final la estrella y todos sus reloje
 | 44 | La cámara sale entre dos losas y la estrella aparece sobre la punta. |
 | 49 | Desde arriba es un reloj de sol. La torre es la aguja y las veinticuatro losas son las horas. |
 | 52 | La estrella se corre. La ranura se apaga y la sombra barre el disco. |
-| 60 | Alrededor se van prendiendo otros relojes. Son cientos. |
+| 58 | De atrás del disco salen otros relojes, y por los bordes entran más. Son cientos. |
 | 69 | Todos están alrededor de la misma estrella. |
 | 76 | Y alrededor de todos hay un vidrio: es el farol del principio. |
 
@@ -50,12 +50,13 @@ Dura 80 segundos y corre sola, en bucle. Al final la estrella y todos sus reloje
 10. **Una sola sombra.** `sombra()` dice cuánto de la estrella tapa la torre desde cada punto. La usan el suelo, las losas y el polvo del aire, así que coinciden. Donde hay sombra se prenden las ciudades.
 11. **La línea de luz.** Mide seis metros de ancho y nunca se dibuja con menos de un píxel, por eso se la sigue viendo desde arriba. Existe mientras la estrella está justo detrás de la ranura.
 12. **Piedra rastrillada.** Cada gajo del disco tiene los surcos en otra dirección. Cuando gira la luz, unos se aclaran y otros se oscurecen. De lejos queda el promedio de lo que recibe cada ladera.
-13. **Los otros relojes.** Son 603, repartidos en una esfera alrededor de la estrella. Cada uno es un rectángulo que calcula adentro su disco, su aguja, sus losas y sus sombras. Se dibujan todos juntos, de atrás para adelante, y se van prendiendo desde el más cercano al nuestro.
+13. **Los otros relojes.** Son 579, repartidos en una esfera alrededor de la estrella. Cada uno es un rectángulo que calcula adentro su disco, su aguja, sus losas y sus sombras. En el segundo 57 no se ve ninguno: están fuera de cuadro o tapados por el nuestro. Los 69 que en ese momento quedarían a la vista vienen girando alrededor de la estrella y llegan a su lugar en el 70, así ninguno aparece de la nada. `GIROS` guarda cuánto le falta a cada uno, calculado para que no se choquen en el camino y para que funcione igual en una pantalla ancha y en un teléfono.
 14. **El vidrio.** Es una ventana. Primero se dibujan la estrella y los relojes, y encima va la gente, que no se dibuja donde queda detrás de la esfera. La cámara sale por ahí y la vuelta empieza de nuevo.
 15. **Tamaño justo.** La página trae una estimación de cuánto tarda cada momento del recorrido. Al abrir prueba dos y ve cuánto más rápida o más lenta es la placa de ese equipo. Con eso la resolución se acomoda antes de llegar a las partes más pesadas, y se corrige mientras corre con el reloj de la placa. Si ni así alcanza, esa parte va a 30 cuadros parejos.
-16. **Sonido.** Un órgano en mi menor con una reverberación de nueve segundos. Empieza casi en silencio, con pasos en la arena y una campanita. Se abre a medida que la cámara se aleja y llega a lo más fuerte cuando aparece la estrella. Mientras la sombra barre el disco se oye un tic grave.
+16. **Música.** Está en re menor, a 66 pulsos por minuto: 22 compases, que son los 80 segundos justos. Empieza con un piano solo, los chelos toman el tema con la fila, el órgano abre todo cuando aparece la estrella y un violín solo acompaña a los otros relojes. Está armada nota por nota con las grabaciones de VSCO 2. El archivo trae un segundo de más en cada punta, así el bucle empalma. Mientras suena, la imagen sigue a la música: si se atrasa un poco, se acomoda de a poquito.
 
 ## Referencias
 
 - La escala y la luz de *Interstellar* y de *Dune*. El diseño es propio.
 - Los relojes de sol de piedra, de donde sale el nombre.
+- Los instrumentos son de [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE), de Versilian Studios, en dominio público (CC0).

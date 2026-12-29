@@ -146,23 +146,12 @@ bool horas(vec3 o,vec3 d,inout float t,out vec3 P,out vec3 N,out vec3 V){
   if(r)return true; }
  return false;
 }
-// Un generador visto desde afuera: un hueco con el núcleo prendido al fondo y sus bobinas
-vec3 reactor(vec2 q,vec3 d,vec2 hs,float P,vec3 E,vec3 am,vec2 w){
- vec3 iv=1./d; float tx=(sign(d.x)*hs.x-q.x)*iv.x,ty=(sign(d.y)*hs.y-q.y)*iv.y,tz=-P*iv.z,t=min(tx,ty),R=min(hs.x,hs.y); const vec3 A=vec3(.42,.41,.40);
- if(t<tz){ vec3 s=vec3(q,0)+d*t,n=tx<ty?vec3(-sign(d.x),0,0):vec3(0,-sign(d.y),0),L=vec3(0,0,-P)-s; float r=dot(L,L); vec2 c=tx<ty?s.zy:s.zx; return A*placas(c,w,hs.y*.8,4,.34,.6,vec2(.7))*(am*1.1*(1.+s.z/P*.8)+E*R*R*.55*max(dot(n,L),0.)/(r*sqrt(r)+.05*R*R*R)*2.); }
- q+=d.xy*tz; float r=length(q)/R,g=max(w.x,w.y)/R,a=max(.020,g*.7),l=0.; for(int k=0;k<3;k++){ float y=(r-.40-.19*float(k))/a; l+=exp(-y*y); }
- return A*placas(q,w,R*.7,3,.34,.5,vec2(.7))*(am*.4+E*.10/(.10+r*r*2.))+E*(smoothstep(.17+g,.17-g,r)*1.1+l*(.020/a)*1.3);
-}
-// --- la cara oscura de la torre y de las losas: placas, ciudades, canales y generadores. p en la medida de las ciudades, d con z hacia afuera
+// --- la cara oscura de la torre y de las losas: placas, ciudades y canales. p en la medida de las ciudades, d con z hacia afuera
 const vec2 CG=vec2(15.,31.);
 vec3 cara(vec2 p,vec3 d,float pt,vec2 med,float se){
- vec2 w=pt*min(sqrt(1.+d.xy*d.xy/(d.z*d.z)),vec2(14.)),i=floor(p/CG+.5),q; float W=max(w.x,w.y); vec4 h=hh(i+7.+se*31.),g=hh(i+500.+se*17.); vec2 N=vec2(i.x*CG.x,i.y*CG.y+(h.y-.5)*CG.y*.45),hs=vec2(1.0+1.6*h.z*h.z,1.5+3.4*h.w*h.w); q=p-N;
- vec3 am=vec3(.66,.78,1.)*.040*(.55+.9*ru(p*.013+.7+se,W*.013)),E=(g.x<.6?vec3(1.,.80,.60):g.x<.85?vec3(1.,.92,.84):vec3(.62,.78,1.))*(.35+.9*g.y*g.y);
- bool hay=g.z<.62&&abs(N.x)+hs.x<med.x-1.2&&N.y+hs.y<med.y-3.&&N.y-hs.y>4.,den=hay&&abs(q.x)<hs.x&&abs(q.y)<hs.y; float ve=smoothstep(1.2,4.,hs.x/W);
- float pl=placas(p+se*77.,w,23.,8,.36,1.1,vec2(.5,.8)); vec3 al=vec3(.42,.41,.40)*(.55+.55*ru(p*.055,W*.055)+.35*(ru(p*vec2(.9,.11),W*.9)-.5))*pl,c;
- float bd=hay?max(abs(q.x)-hs.x,abs(q.y)-hs.y):9.; c=am*al+calles(p+se*vec2(53.,131.),w,.02)*.75*smoothstep(0.,.5,bd);
+ vec2 w=pt*min(sqrt(1.+d.xy*d.xy/(d.z*d.z)),vec2(14.)),i=floor(p/CG+.5); float W=max(w.x,w.y); vec3 am=vec3(.66,.78,1.)*.040*(.55+.9*ru(p*.013+.7+se,W*.013));
+ float pl=placas(p+se*77.,w,23.,8,.36,1.1,vec2(.5,.8)); vec3 al=vec3(.42,.41,.40)*(.55+.55*ru(p*.055,W*.055)+.35*(ru(p*vec2(.9,.11),W*.9)-.5))*pl,c=am*al+calles(p+se*vec2(53.,131.),w,.02)*.75;
  { float xc=i.x*CG.x; vec4 z=abs(xc)<med.x-2.?zanja(p.x-xc,p.y,.42,.9,d,w,am,i.x*3.+se*11.+50.,1.):vec4(0); c=mix(c,z.rgb,z.a)+z.rgb*(z.a>0.?0.:1.); vec4 r=hh(vec2(i.y,se)+900.); if(r.y>.35){ z=zanja(p.y-i.y*CG.y-(r.x-.5)*CG.y*.8,p.x,.20,.50,d.yxz,w.yx,am,r.z*900.,r.w>.5?1.:-1.); c=mix(c,z.rgb,z.a)+z.rgb*(z.a>0.?0.:1.); } }
- if(den)c=mix(c,reactor(q,d,hs,1.5+2.5*h.x,E,am,w),ve);
  float n1=ru(p*vec2(.022,.036)+iTime*.0002+se,W*.036),n2=ru(p*vec2(.09,.15)+n1*.35,W*.15),nu=smoothstep(.50,.80,n1*.62+n2*.42); return mix(c,vec3(.62,.72,.90)*(.014+.040*n2)+c*.35,nu*.7*(1.-.75*smoothstep(.05,.6,W)));
 }
 // --- surcos rastrillados en la piedra. Cada gajo tiene los suyos en otra dirección, y por eso cambian de tono cuando gira la luz.
@@ -366,14 +355,14 @@ void main(){ vec3 d=rayo(gl_FragCoord.xy); float px=1./(uF*sqrt(iResolution.x*iR
 <script id="monedas" type="x-shader/x-glsl">
 // Los otros relojes, alrededor de la estrella. Cada uno se dibuja en un cuadradito que mira a la cámara
 layout(location=0) in vec4 aC;   // centro respecto de la cámara, y semilla
-uniform vec3 iEst; uniform float iFuerza,iOla;   // iOla: hasta dónde llegó la luz. La parte decimal de la semilla dice cuándo le toca a cada uno
-flat out float vF; flat out vec3 vO,vX,vY,vZ,vS; flat out vec2 vK; out vec3 vD;
+uniform vec3 iEst; uniform float iFuerza;
+flat out vec3 vO,vX,vY,vZ,vS; flat out vec2 vK; out vec3 vD;
 void main(){ vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.; vec3 c=aC.xyz,s=normalize(iEst-c),t=normalize(vec3(0,1,0)-s*s.y+vec3(1e-5,0,0)),n=s*.32556+t*.94552,x=normalize(cross(n,vec3(0,0,1)+aC.w*vec3(.31,.12,.2))),z=cross(x,n); float D=length(c),R=1.14; vec3 f=c/D,r=normalize(cross(f,abs(f.y)<.95?vec3(0,1,0):vec3(1,0,0))),u=cross(r,f);
  float k=D>R*1.05?R*D/sqrt(D*D-R*R):R*3.; vec3 p=c+(r*q.x+u*q.y)*k; vec3 v=p*uM; vec2 S=uF*sqrt(iResolution.x*iResolution.y)*2./iResolution.xy; gl_Position=dot(c,uM[2])>-.5&&D>1.3&&iFuerza>0.?vec4(v.xy*S,0.,v.z):vec4(2,2,2,1);
- vX=x; vY=n; vZ=z; vO=-vec3(dot(c,x),dot(c,n),dot(c,z)); vD=p; vec3 l=vec3(dot(s,x),dot(s,n),dot(s,z)); vS=l; vK=vec2(length(iEst-c),aC.w); vF=smoothstep(0.,1.,(iOla-fract(aC.w)*.80)/.24); }
+ vX=x; vY=n; vZ=z; vO=-vec3(dot(c,x),dot(c,n),dot(c,z)); vD=p; vec3 l=vec3(dot(s,x),dot(s,n),dot(s,z)); vS=l; vK=vec2(length(iEst-c),aC.w); }
 </script>
 <script id="moneda" type="x-shader/x-glsl">
-uniform float iFuerza,iTibia; flat in vec3 vO,vX,vY,vZ,vS; flat in vec2 vK; flat in float vF; in vec3 vD;
+uniform float iFuerza,iTibia; flat in vec3 vO,vX,vY,vZ,vS; flat in vec2 vK; in vec3 vD;
 const float PI=3.14159265,TH=.05,DH=.2617994; const vec3 FUEGO=vec3(1.,.80,.66),NOCHE=vec3(1.,.74,.48);
 vec2 gi(vec2 p,float a){ float c=cos(a),s=sin(a); return vec2(c*p.x-s*p.y,s*p.x+c*p.y); }
 uint hu(uvec2 q){ q=q*uvec2(1597334677u,3812015801u); uint n=(q.x^q.y)*1597334677u; n^=n>>15u; n*=2246822519u; return n^(n>>13u); }
@@ -402,7 +391,7 @@ void main(){ vec3 e=normalize(vD),d=vec3(dot(e,vX),dot(e,vY),dot(e,vZ)); float p
  if(px<.05){ float k=B*B-A*(C-.7921); if(k>0.){ k=sqrt(k); for(int i=1;i>=0;i--){ float s=(-B+(i==0?-k:k))/A,y=vO.y+d.y*s; if(s>0.&&y>0.&&y<.18&&(d.y<0.||t<0.||s<t)){ vec2 q=vO.xz+d.xz*s; vec2 n=normalize(q); float l=dot(n,lh)*(dot(n,d.xz)<0.?1.:-1.),w=losa(q,px*.6)*clamp((alto(q)-y)/px+.5,0.,1.); c=mix(c,FUEGO*E*max(l,0.)*.34+NOCHE*.035*(.3+vn(vec2(atan(q.y,q.x)*160.,y*260.))),w); a=max(a,w); } } } }
  { vec2 f=vec2(-d.z,d.x)/sqrt(A); float s=-B/A,y=vO.y+d.y*s,z=dot(vO.xz,f),an=abs(dot(f,vec2(-lh.y,lh.x))); if(s>0.&&y>0.&&(d.y<0.||t<0.||s<t)){ float b=mix(.030,.082,an)*(1.-1.28*y),u=abs(z),h=mix(.43,z>0.?.46:.39,an),g=clamp((b-u)/px+.5,0.,1.)*clamp((h-y)/px+.5,0.,1.)*min(1.,2.*b/px); vec3 w=FUEGO*E*max(-dot(d.xz,lh)/sqrt(A),0.)*.30+NOCHE*.05*vn(vec2(z*300.,y*120.))+FUEGO*E*.30*exp(-pow((b-u)/max(px*1.1,.002),2.))*min(1.,.004/px); c=mix(c,w,g); a=max(a,g); } }
  c*=mix(1.,.30,smoothstep(8.,95.,length(vO))*(1.-iTibia*.6));   // los más lejanos se hunden en lo oscuro
- pixelColor=vec4(c*a*iFuerza*vF,1.-a*min(1.,iFuerza*6.)*min(1.,vF*6.)); }
+ pixelColor=vec4(c*a*iFuerza,1.-a*min(1.,iFuerza*6.)); }
 </script>
 <script>
 // Gnomon · Space · Francisco Piaggio
@@ -812,16 +801,21 @@ function filaDeGente(v,W,H,s,T,vidrio,velo,cu){
 const corte=r=>{if(!r)return false;gl.enable(gl.SCISSOR_TEST);gl.scissor(...r);return true},entero=()=>gl.disable(gl.SCISSOR_TEST);
 // hacia dónde mira la cámara: siempre al mismo punto, del que se aleja, con un corrimiento de cuadro
 function mirar(el,az,yaw,pit,rol){const d=[Math.cos(el)*Math.cos(az),Math.sin(el),Math.cos(el)*Math.sin(az)],f0=d.map(v=>-v),r0=norma(cruz(f0,[0,1,0])),u0=cruz(r0,f0),cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pit),sp=Math.sin(pit),f=f0.map((v,i)=>v*cy*cp+r0[i]*sy*cp+u0[i]*sp),r1=norma(cruz(f,[0,1,0])),u1=cruz(r1,f),c=Math.cos(rol),s=Math.sin(rol);return {d,B:[r1.map((v,i)=>v*c+u1[i]*s),u1.map((v,i)=>v*c-r1[i]*s),f]}}
-// los otros relojes: repartidos parejo en una esfera, con un poco de azar. El primero es el nuestro
-const RELOJES=(()=>{const N=620,L=[],c0=astro(0).map(v=>-v*LEJOS);L.push([...c0,0]);for(let i=0;i<N;i++){const y=1-2*(i+.5)/N,r=Math.sqrt(1-y*y),a=i*2.39996323+.4,z=Math.sin(i*127.1+3.3)*43758.5453,w=z-Math.floor(z),R=LEJOS*(.86+.40*w*w),p=[r*Math.cos(a)*R,y*R,r*Math.sin(a)*R];if(Math.hypot(p[0]-c0[0],p[1]-c0[1],p[2]-c0[2])<4.2||Math.abs(y)>.975)continue;const de=Math.hypot(p[0]-c0[0],p[1]-c0[1],p[2]-c0[2])/(LEJOS*2.35);L.push([...p,Math.floor(w*50+1)+Math.min(.98,de)])}return L})();
+// los otros relojes: repartidos parejo en una esfera, con un poco de azar. El primero es el nuestro.
+// En el segundo 57 no se ve ninguno: están afuera del cuadro o tapados por el nuestro. Los que en ese momento quedarían a la vista vienen girando alrededor de la estrella
+// y llegan a su lugar en el 70. GIROS: cuánto le falta girar a cada uno, en 1/64 de radián; -128 es que no va
+const Z=n=>Array(n).fill(0),GIROS=[0,-128,-128,-128,-128,-128,-128,-128,-128,...Z(395),-128,...Z(20),15,...Z(12),27,...Z(7),10,...Z(21),35,...Z(11),-7,...Z(4),-2,0,0,3,...Z(4),-20,-36,0,5,...Z(4),-12,44,0,0,0,-19,-28,0,30,16,...Z(4),52,0,12,0,0,-34,0,-13,41,0,-128,0,8,77,0,-31,14,-4,-128,0,0,83,0,-62,0,-28,95,0,-17,41,-27,-70,0,0,74,0,-37,98,-32,-90,0,0,67,83,-62,15,14,-128,-11,-25,-128,52,-75,-128,-128,-128,-41,-58,-128,32,-95,-128,-8,-128,51,-63,-128,15,-128,87,-25,-128,40,-83,-128,-128,-107,61,-128,-128,0,-128,97,0,-128,53,-128,-128,-128,-65,82,-128,-128,0,-52,104,-128,-60,-128,-128,-128,-128,-128,-128,-128,-128];
+const azar=i=>{let n=Math.imul(i,2654435769)>>>0;n^=n>>>16;n=Math.imul(n,2246822519)>>>0;n^=n>>>13;n=Math.imul(n,3266489917)>>>0;n^=n>>>16;return (n>>>0)/4294967296};
+const RELOJES=(()=>{const N=620,L=[],c0=astro(0).map(v=>-v*LEJOS);L.push([...c0,0,0]);for(let k=1;k<=N;k++){const y=1-2*(k-.5)/N,r=Math.sqrt(1-y*y),a=(k-1)*2.39996323+.4,w=azar(k*7+3),R=LEJOS*(.86+.40*w*w),p=[r*Math.cos(a)*R,y*R,r*Math.sin(a)*R],de=Math.hypot(p[0]-c0[0],p[1]-c0[1],p[2]-c0[2]);if(de<4.2||Math.abs(y)>.975||GIROS[k]==-128)continue;L.push([...p,Math.floor(w*50+1)+Math.min(.98,de/(LEJOS*2.35)),GIROS[k]/64])}return L})();
+const faltan=T=>1-sua(57,70,T);
 const vao=gl.createVertexArray(),bufR=gl.createBuffer(),datR=new Float32Array(RELOJES.length*4),ordR=RELOJES.map((_,i)=>i),lejR=new Float64Array(RELOJES.length);
 gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,bufR);gl.bufferData(gl.ARRAY_BUFFER,datR.byteLength,gl.DYNAMIC_DRAW);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,4,gl.FLOAT,false,0,0);gl.vertexAttribDivisor(0,1);gl.bindVertexArray(null);
 // los relojes y la estrella, vistos desde c (la estrella está en el origen). De atrás para adelante
-function relojes(g,B,c,be,fu,fe,propio,tibia,ola=2){
- const D=Math.hypot(...c),cb=Math.cos(be),sb=Math.sin(be),n=RELOJES.length;
+function relojes(g,B,c,be,fu,fe,propio,tibia,fa=0){
+ const D=Math.hypot(...c),n=RELOJES.length;
  mezcla('suma');set(EST,{...g,uM:B.flat(),iVer:c.map(v=>-v/D),iRad:Math.asin(Math.min(.9,LEJOS*.03/D)),iFuerza:fe,iTibia:tibia});todo();if(fu<=0)return;
- const P=RELOJES.map(([x,y,z,w])=>[x*cb-z*sb-c[0],y-c[1],x*sb+z*cb-c[2],w]);for(let i=0;i<n;i++)lejR[i]=P[i][0]**2+P[i][1]**2+P[i][2]**2;ordR.sort((a,b)=>lejR[b]-lejR[a]);let m=0;for(const i of ordR){if(!i&&!propio)continue;datR.set(P[i],m*4);m++}
- gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,bufR);gl.bufferSubData(gl.ARRAY_BUFFER,0,datR);mezcla('sobre');set(MON,{...g,uM:B.flat(),iEst:c.map(v=>-v),iFuerza:fu,iTibia:tibia,iOla:ola});gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,m);gl.bindVertexArray(null);
+ const P=RELOJES.map(([x,y,z,w,q])=>{const a=be+q*fa,k=Math.cos(a),b=Math.sin(a);return [x*k-z*b-c[0],y-c[1],x*b+z*k-c[2],w]});for(let i=0;i<n;i++)lejR[i]=P[i][0]**2+P[i][1]**2+P[i][2]**2;ordR.sort((a,b)=>lejR[b]-lejR[a]);let m=0;for(const i of ordR){if(!i&&!propio)continue;datR.set(P[i],m*4);m++}
+ gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,bufR);gl.bufferSubData(gl.ARRAY_BUFFER,0,datR);mezcla('sobre');set(MON,{...g,uM:B.flat(),iEst:c.map(v=>-v),iFuerza:fu,iTibia:tibia});gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,m);gl.bindVertexArray(null);
 }
 // de la fila de gente al reloj entero. s: cuánto se alejó, en metros
 function mundo(g,e,B,d,s,be,ran,T,vidrio,velo){
@@ -837,7 +831,7 @@ function dibujar(e,W,H,cuadro){
  mezcla('suma');set(CIE,{...g,uM:B.flat(),iFuerza:.05,iLente:[0,0,1,0],iTapa:[0,0,1,2]});gl.drawArrays(gl.POINTS,0,24000);
  if(otra){ // de lejos: el reloj es uno de cientos, y todos juntos están adentro del farol
   const Dr=Math.exp(s)*METRO,S=astro(e.be),w=1-sua(12.2,14.35,s),c=d.map((v,i)=>v*Dr+(i==0?X0*w:0)-S[i]*LEJOS*w),wR=1-sua(13.1,13.7,s);
-  relojes(g,B,c,e.be,s>11.38?1:0,1,wR<1,sua(13.7,14.85,s),(s-11.42)/1.35);
+  relojes(g,B,c,e.be,s>11.3?sua(57,57.4,T):0,1,wR<1,sua(13.7,14.85,s),faltan(T));
   if(wR>0)mundo(g,e,B,d.map((v,i)=>v+(S[i]*LEJOS*(1-w)-(i==0?X0*(w-1)*0:0))/Dr),s,e.be,e.ran,T,0,wR);
   if(s>13.7)mundo(g,e,B,d,s-TOTAL,0,1,T-LOOP,1,1);
  }else{
@@ -853,49 +847,19 @@ function terminar(e,W,H,cuadro){
  const cw=canvas.width,ch=canvas.height;hacia(null,cw,ch);set(FIN,{iUso:luz.uso,iResolution:[cw,ch,1],iLuz:0,iBrillo:1,iExp:e.x,iNiebla:e.b,iCuadro:cuadro%64});gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,luz.tex);todo();
 }
 
-// ---- sonido. Empieza cerca: pasos en la arena y una campanita. El órgano se abre a medida que la cámara se aleja, estalla cuando sale la estrella, y sobre el reloj hay un tic grave.
-let audio=null,callado=false;
-const campana=(a,b,c,d,x)=>sua(a,b,x)*(1-sua(c,d,x));
+// ---- sonido. La música está en musica.mp3 y se baja recién cuando alguien prende el sonido. El archivo trae un segundo de más en cada punta, así el bucle empalma sin que se note
+let audio=null,callado=false;const MARGEN=1;
 function prenderSonido(){
- const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
- const ac=new AC(),fs=ac.sampleRate,nivel=v=>{const g=ac.createGain();g.gain.value=v;return g},filtro=(t,f,q=.7)=>{const b=ac.createBiquadFilter();b.type=t;b.frequency.value=f;b.Q.value=q;return b};
- const ruido=(seg,forma)=>{const n=Math.floor(fs*seg),b=ac.createBuffer(2,n,fs);for(let c=0;c<2;c++)forma(b.getChannelData(c),n);return b};
- // la sala: enorme, oscura, sin ecos sueltos
- const sala=ac.createConvolver();sala.buffer=ruido(9,(d,n)=>{let y=0;for(let i=0;i<n;i++){const t=i/fs,k=.34*Math.exp(-t*.5)+.02;y+=k*((Math.random()*2-1)-y);d[i]=y*Math.exp(-t*.52)*Math.min(1,t/.12)}});
- const salida=nivel(0),seco=nivel(.42),mojado=nivel(1.25),manda=nivel(1),final=nivel(.40),freno=ac.createDynamicsCompressor();freno.threshold.value=-15;freno.ratio.value=7;freno.attack.value=.01;freno.release.value=.4;
- manda.connect(sala);sala.connect(mojado);mojado.connect(salida);seco.connect(salida);salida.connect(freno);freno.connect(final);final.connect(ac.destination);
- const ambos=n=>{n.connect(seco);n.connect(manda)};
- // tubos de órgano: una onda con los armónicos de un registro grave, dos por nota, apenas desafinados
- const re=new Float32Array(18),im=new Float32Array(18);[0,1,.62,.34,.30,.12,.16,.07,.12,.04,.05,.02,.05,.015,.02,.01,.02,.008].forEach((v,i)=>im[i]=v);const onda=ac.createPeriodicWave(re,im);
- const voz=(hz,pan)=>{const g=nivel(0),f=filtro('lowpass',400,.4),p=ac.createStereoPanner?ac.createStereoPanner():nivel(1);if(p.pan)p.pan.value=pan;for(const c of [-4,5]){const o=ac.createOscillator();o.setPeriodicWave(onda);o.frequency.value=hz;o.detune.value=c;o.connect(f);o.start()}f.connect(g);g.connect(p);ambos(p);return {g:g.gain,f:f.frequency}};
- const bucle=(b,fin)=>{const s=ac.createBufferSource();s.buffer=b;s.loop=true;s.loopEnd=fin;s.start();return s},une=(d,n)=>{const m=Math.floor(fs*.5);for(let i=0;i<m;i++){const k=i/m;d[i]=d[i]*Math.sqrt(k)+d[n-m+i]*Math.sqrt(1-k)}};
- const grave=bucle(ruido(7,(d,n)=>{let y=0;for(let i=0;i<n;i++){y=(y+.02*(Math.random()*2-1))/1.02;d[i]=y*3.2}une(d,n)}),6.5),claro=bucle(ruido(5,(d,n)=>{let y=0;for(let i=0;i<n;i++){y+=.45*((Math.random()*2-1)-y);d[i]=y}une(d,n)}),4.5);
- const capa=(s,t,f,q)=>{const b=filtro(t,f,q),g=nivel(0);s.connect(b);b.connect(g);ambos(g);return {f:b.frequency,g:g.gain}};
- const sub=[36.7,55].map(hz=>{const o=ac.createOscillator(),g=nivel(0);o.frequency.value=hz;o.connect(g);g.connect(seco);o.start();return g.gain});
- // mi menor
- const N=n=>440*Math.pow(2,(n-69)/12),notas=[28,33,35,36,38,40,41,42,43,45,47,48,50,52,53,54,55,57,59,60,62,64,66,67,69,71,76];
- audio={ac,salida,voces:Object.fromEntries(notas.map((n,i)=>[n,voz(N(n),((i*7)%5-2)*.22)])),sub,viento:capa(claro,'bandpass',420,.9),aire:capa(claro,'highpass',3200,.5),trueno:capa(grave,'lowpass',80,.4),t:0,
-  // un paso en la arena
-  paso(v){const ya=ac.currentTime+.03*Math.random(),b=filtro('bandpass',700+500*Math.random(),.8),g=nivel(0),p=ac.createStereoPanner?ac.createStereoPanner():nivel(1);if(p.pan)p.pan.value=.5*Math.random()-.1;claro.connect(b);b.connect(g);g.connect(p);ambos(p);g.gain.setValueAtTime(.0001,ya);g.gain.exponentialRampToValueAtTime(.16*v,ya+.035);g.gain.exponentialRampToValueAtTime(.05*v,ya+.12);g.gain.exponentialRampToValueAtTime(.0001,ya+.30);setTimeout(()=>{claro.disconnect(b);p.disconnect()},900)},
-  // la campanita que alguien lleva en la fila
-  campana(v){const ya=ac.currentTime;for(const [hz,k,d] of [[1318,1,2.6],[2637,.42,1.7],[3560,.30,1.1],[5270,.12,.6]]){const o=ac.createOscillator(),g=nivel(0);o.frequency.value=hz;g.gain.setValueAtTime(.0001,ya);g.gain.exponentialRampToValueAtTime(.030*v*k,ya+.004);g.gain.exponentialRampToValueAtTime(.00005,ya+d);o.connect(g);ambos(g);o.start(ya);o.stop(ya+d+.1)}},
-  // el tic del reloj: piedra contra piedra, muy lejos
-  tic(v){const ya=ac.currentTime;for(const [a,b,k,d] of [[196,82,1,.55],[523,392,.22,.16],[98,55,.8,1.3]]){const o=ac.createOscillator(),g=nivel(0);o.type='triangle';o.frequency.setValueAtTime(a,ya);o.frequency.exponentialRampToValueAtTime(b,ya+.09);g.gain.setValueAtTime(.0001,ya);g.gain.exponentialRampToValueAtTime(.20*v*k,ya+.004);g.gain.exponentialRampToValueAtTime(.0001,ya+d);o.connect(g);ambos(g);o.start(ya);o.stop(ya+d+.1)}},
-  // un golpe grave y largo cuando algo aparece
-  golpe(v){const ya=ac.currentTime;for(const [a,b,k,tipo] of [[74,32,1,'sine'],[148,66,.30,'triangle'],[222,98,.10,'triangle']]){const o=ac.createOscillator(),g=nivel(0);o.type=tipo;o.frequency.setValueAtTime(a,ya);o.frequency.exponentialRampToValueAtTime(b,ya+.5);g.gain.setValueAtTime(.0001,ya);g.gain.exponentialRampToValueAtTime(.55*v*k,ya+.03);g.gain.exponentialRampToValueAtTime(.0001,ya+3.6);o.connect(g);ambos(g);o.start(ya);o.stop(ya+3.7)}}};
+ const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;const ac=new AC(),salida=ac.createGain();salida.gain.value=0;salida.connect(ac.destination);audio={ac,salida,musica:null,corre:null};
+ fetch('musica.mp3').then(r=>{if(!r.ok)throw Error('musica.mp3: '+r.status);return r.arrayBuffer()}).then(d=>new Promise((si,no)=>{ac.decodeAudioData(d,si,no)})).then(b=>{audio.musica=b}).catch(e=>console.error(e));
 }
-// Qué suena en cada momento: segundo, notas y cuánto se abren
-const COROS=[
- [ 0,[52,59,66],.24],[ 5,[40,47,55,59,66],.32],[10,[40,47,54,55,59],.42],[16,[36,43,52,55,59],.52],[22,[33,45,52,55,60,64],.62],[28,[35,42,50,54,57,62],.74],[34,[28,40,47,52,55,59,66],.98],[39,[36,48,52,55,59,64,67],1.18],
- [43.6,[28,35,40,47,52,55,59,64,71],1.50],[49.5,[33,45,52,57,60,64,69],1.02],[55.5,[41,48,53,57,64],.62],[61,[38,45,50,54,57,62,66],.80],[67,[36,43,48,52,59,64,67],.66],[73.5,[40,47,52,59,66,71],.36]];
-const GOLPES=[[27.2,.35],[36,.5],[43.6,1],[51,.55],[63.5,.4]];
+function cortar(){const c=audio.corre,ya=audio.ac.currentTime;if(!c)return;c.g.gain.cancelScheduledValues(ya);c.g.gain.setTargetAtTime(0,ya,.07);c.s.stop(ya+.6);audio.corre=null}
 function mezclar(T){
- if(!audio)return;if(!callado&&!pausa&&!document.hidden)for(const [t,v] of GOLPES)if(audio.t<t&&T>=t&&T-audio.t<1)audio.golpe(v);const cada=(p,d)=>Math.floor((T+d)/p)!==Math.floor((audio.t+d)/p)&&T-audio.t<1&&T>audio.t&&!callado&&!pausa&&!document.hidden;
- if(T<24&&cada(.604,.1))audio.paso(1-sua(6,24,T));if(T<21&&cada(3.624,2.4))audio.campana(1-.8*sua(3,21,T));if(T>52&&T<64&&cada(1.208,0))audio.tic(campana(51,54,59,64,T));audio.t=T;const {ac}=audio,ya=ac.currentTime,pon=(p,v,s=.8)=>p.setTargetAtTime(v,ya,s);pon(audio.salida.gain,callado||pausa||document.hidden?0:.62,.18);
- let i=COROS.length-1;while(i>0&&COROS[i][0]>T)i--;const a=COROS[i],b=COROS[(i+1)%COROS.length],fin=b[0]>a[0]?b[0]:b[0]+LOOP,k=sua(fin-3.2,fin,T),abre=a[2]+(b[2]-a[2])*sua(a[0]+1,fin,T);
- for(const n in audio.voces){const v=audio.voces[n],e=(a[1].includes(+n)?1-k:0)+(b[1].includes(+n)?k:0),h=440*Math.pow(2,(n-69)/12);pon(v.g,e*(.12*Math.pow(110/h,.42)+.004)*(.55+.55*abre),1.1);pon(v.f,Math.min(6500,h*1.2+280+2000*abre*abre),1.4)}
- pon(audio.sub[0],.03+.10*campana(24,34,43,47,T)+.17*campana(42,43.6,46,52,T)+.07*campana(58,64,67,74,T),1.2);pon(audio.sub[1],.05*campana(26,34,43,48,T)+.07*campana(42,43.6,46,52,T)+.04*campana(58,64,67,74,T),1.2);
- const s=.5+.5*Math.sin(T*.31);pon(audio.viento.g,.022*(1-sua(20,40,T))*(.4+.8*s)+.010*campana(48,54,58,64,T)+.022*sua(76,80,T)*(.4+.8*s),1.);pon(audio.viento.f,300+380*s,1.5);pon(audio.aire.g,.004+.006*(1-sua(4,16,T))+.006*campana(42.5,44,47,52,T)+.007*campana(66,71,76,80,T),1.);pon(audio.trueno.g,.03+.14*campana(18,32,42,47,T)+.30*campana(41.5,43.6,47,54,T)+.12*campana(58,64,68,74,T),1.2);
+ if(!audio||!audio.musica)return;const {ac}=audio,ya=ac.currentTime,calla=callado||pausa||document.hidden;audio.salida.gain.setTargetAtTime(calla?0:1,ya,calla?.08:.25);
+ if(calla||ac.state!=='running'){if(calla)cortar();return}
+ // manda la música: si la imagen se atrasa o se adelanta un poco, se acomoda de a poquito. Si saltó a otra parte, la música salta con ella
+ if(audio.corre&&RITMO===1){const {c,t}=audio.corre,d=((t+ya-c-(ac.outputLatency||0)-T)%LOOP+LOOP*1.5)%LOOP-LOOP/2;if(Math.abs(d)>.8)cortar();else segundos=(T+d*.015+LOOP)%LOOP}
+ if(!audio.corre){const s=ac.createBufferSource(),g=ac.createGain();s.buffer=audio.musica;s.loop=true;s.loopStart=MARGEN;s.loopEnd=MARGEN+LOOP;g.gain.setValueAtTime(0,ya);g.gain.linearRampToValueAtTime(1,ya+.3);s.connect(g);g.connect(audio.salida);s.start(ya,MARGEN+T);audio.corre={s,g,c:ya,t:T}}
 }
 function tocarSonido(){if(!audio){prenderSonido();callado=false}else callado=!callado;if(audio)audio.ac.resume()}
 
