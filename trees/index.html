@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#103968">
-  <meta name="description" content="Trees, de Francisco Piaggio. Tocá para girar alrededor del tronco y subir hacia las flores.">
-  <meta property="og:image" content="https://franpiaggio.github.io/visualizador/trees/cover.jpg">
+  <meta name="description" content="Trees, de Francisco Piaggio. Un recorrido entre las ramas de un lapacho rosa.">
+  <meta property="og:image" content="https://franpiaggio.github.io/visualizador/trees/cover.jpg?v=5">
   <title>Trees · Francisco Piaggio</title>
   <style>
     :root { color-scheme:dark; font-family:system-ui,sans-serif; background:#103968; color:#fffaf0;
@@ -16,31 +16,27 @@
     #still,video { position:fixed; inset:0; width:100%; height:100%; object-fit:cover; pointer-events:none }
     body.fallback #scene { opacity:0 }
     body.fallback #layers { display:none }
-    #notice { position:absolute; right:calc(var(--right) + 10px); top:calc(max(12px,env(safe-area-inset-top)) + 14px);
-      color:#fff; font-size:12px; text-shadow:0 1px 4px #000; display:none }
-    body.fallback #notice { display:block }
     canvas:active { cursor:grabbing }
     nav { position:fixed; inset:0; z-index:2; pointer-events:none; user-select:none; -webkit-user-select:none;
-      text-shadow:0 1px 6px #0009; transition:opacity .25s;
+      transition:opacity .2s;
       background:radial-gradient(ellipse 340px 142px at top left,#0411208c,transparent),
         linear-gradient(to top,#030d19ab,transparent calc(102px + env(safe-area-inset-bottom))) }
     a,button { display:inline-flex; align-items:center; justify-content:center; color:inherit; text-decoration:none;
       border:0; padding:0; min-width:44px; height:44px; border-radius:24px; background:transparent;
       cursor:pointer; pointer-events:auto; touch-action:manipulation; -webkit-tap-highlight-color:transparent }
-    a { position:absolute; top:max(12px,env(safe-area-inset-top)); left:var(--left); gap:9px;
-      padding:0 13px; font-size:11px; font-weight:550; letter-spacing:.135em; text-transform:uppercase }
+    a { position:absolute; top:max(12px,env(safe-area-inset-top)); left:var(--left) }
     svg { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.7;
       stroke-linecap:round; stroke-linejoin:round; filter:drop-shadow(0 1px 3px #0006) }
     a svg { width:17px }
     footer { position:absolute; bottom:calc(clamp(8px,1.7vh,24px) + env(safe-area-inset-bottom));
       left:var(--left); right:var(--right); display:flex; justify-content:space-between; align-items:center }
     .picker { display:flex; align-items:center; min-width:0 }
-    #name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; text-align:center; min-width:0;
-      font:clamp(17px,4vw,21px)/1.4 Georgia,serif; letter-spacing:.01em }
+    #views { display:flex; align-items:center; gap:5px }
+    #views i { width:4px; height:4px; background:currentColor; opacity:.48;
+      border-radius:50%; box-shadow:0 1px 3px #0006 }
+    #views i.active { opacity:1; transform:scale(1.55) }
     .tools { display:flex; gap:clamp(0px,calc(3vw - 12px),12px); margin-left:4px }
     @media (max-width:374px) { button { min-width:36px } }
-    #hint { position:absolute; white-space:nowrap; bottom:calc(100% + 18px); left:50%; transform:translateX(-50%);
-      background:#061221a8; border-radius:20px; padding:7px 13px; font-size:12px; letter-spacing:.02em }
     #color::before { content:""; width:20px; height:20px; border-radius:50%;
       background:radial-gradient(circle,var(--tone) 43%,#07111e 46% 52%,transparent 55%),
         conic-gradient(#ffcd42,#ff8768,#ff83c1,#b596ff,#79ddeb,#a3e378,#ffcd42); box-shadow:0 1px 5px #0006 }
@@ -49,12 +45,8 @@
     #palette button { min-width:44px }
     #palette button::before { content:""; width:23px; height:23px; border-radius:50%; background:var(--tone) }
     #palette [aria-pressed=true]::before { outline:1.5px solid #fff; outline-offset:3px }
-    #tone { position:absolute; right:0; bottom:calc(100% + 8px); font-size:11px; padding:4px 10px;
-      color:#fff; white-space:nowrap; background:#071425b8; border-radius:14px }
-    #color[aria-expanded=true] ~ #layers #layer { visibility:hidden }
-    #layers { position:relative }
-    #layer { position:absolute; bottom:100%; font:500 11px system-ui,sans-serif; text-shadow:0 1px 5px #000 }
-    #layer:not(:empty) + svg { color:#ffe298 }
+    #layers[data-layer="1"] svg path:first-child,
+    #layers[data-layer="2"] svg path:last-child { opacity:.25 }
     button[hidden],.paused #pauseIcon,.expanded #enterIcon,
     #play:not(.paused) #playIcon,#full:not(.expanded) #exitIcon { display:none }
     @media (hover:hover) { a:hover,button:hover { background:#ffffff22 } }
@@ -66,30 +58,28 @@
     @media (prefers-reduced-motion:reduce) { nav,body.quiet nav { transition:none } }
   </style>
 </head>
-<body>
+<body class="quiet">
   <img id="still" alt="" hidden>
   <canvas id="scene" aria-label="Árbol en flor visto desde el pie del tronco"></canvas>
   <nav aria-label="Trees">
-    <a href="../"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>Visualizador</a>
-    <span id="notice" title="Activá WebGL 2 para explorar las capas">Video · sin WebGL 2</span>
+    <a href="../" aria-label="Volver a Visualizador"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg></a>
     <footer>
-      <span id="hint" hidden></span>
       <div class="picker">
-        <button id="prev" aria-label="Vista anterior" title="Anterior (←)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button>
-        <span id="name" aria-live="polite"></span>
-        <button id="next" aria-label="Vista siguiente" title="Siguiente (→)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
+        <button id="prev" aria-label="Vista anterior" aria-keyshortcuts="ArrowLeft"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button>
+        <span id="views" aria-hidden="true"></span>
+        <button id="next" aria-label="Vista siguiente" aria-keyshortcuts="ArrowRight"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
       </div>
       <div class="tools">
         <button id="play" class="paused" aria-label="Girar"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="pauseIcon" stroke-width="3" d="M8 5v14m8-14v14"/><path id="playIcon" d="M7 4.5 19 12 7 19.5Z" fill="currentColor"/></svg></button>
         <button id="color" aria-label="Cambiar color" aria-expanded="false" aria-controls="palette"></button>
-        <div id="palette" role="group" aria-label="Color de las flores" hidden><span id="tone" aria-live="polite"></span></div>
-        <button id="layers" aria-label="Ver ramas"><span id="layer" aria-live="polite"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 10 5-10 5L2 8Zm-10 9 10 5 10-5M2 16l10 5 10-5"/></svg></button>
+        <div id="palette" role="group" aria-label="Color de las flores" hidden></div>
+        <button id="layers" aria-label="Ver ramas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 10 5-10 5L2 8Z"/><path d="M2 12l10 5 10-5M2 16l10 5 10-5"/></svg></button>
         <button id="full" hidden aria-label="Pantalla completa"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="enterIcon" d="M4 9V4h5m6 0h5v5m0 6v5h-5M9 20H4v-5"/><path id="exitIcon" d="M9 4v5H4m16 0h-5V4m0 16v-5h5M4 15h5v5"/></svg></button>
       </div>
     </footer>
   </nav>
   <p id="error" hidden role="alert"></p>
   <noscript>Activá JavaScript para ver Trees.</noscript>
-  <script type="module" src="./main.js?v=4"></script>
+  <script type="module" src="./main.js?v=5"></script>
 </body>
 </html>

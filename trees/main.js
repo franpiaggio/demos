@@ -1,13 +1,18 @@
 import {views, grow, uniforms, colors, palette} from './tree.js?v=4';
 import {passes} from './shaders.js?v=4';
-import {controls} from './controls.js?v=4';
-import {backup} from './backup.js?v=4';
+import {controls} from './controls.js?v=5';
+import {backup} from './backup.js?v=5';
 
 const canvas=document.querySelector('#scene');
 const error=document.querySelector('#error');
 const query=new URL(location.href).searchParams;
-let index=Math.max(0, views.findIndex(v=>v.id===query.get('vista')));
-let color=Math.max(0, colors.findIndex(v=>v.id===query.get('color')));
+function selection(items,key,initial){
+  const requested=query.get(key);
+  const found=items.findIndex(item=>item.id===requested);
+  return found<0 ? items.findIndex(item=>item.id===initial) : found;
+}
+let index=selection(views,'vista','radial');
+let color=selection(colors,'color','rosa');
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 let playing=query.get('demo')==='1' && query.get('pausa')!=='1';
 let breeze=playing||(!reduced&&query.get('pausa')!=='1');
@@ -194,8 +199,7 @@ function init(){
 function updateLink(){
   const url=new URL(location.href);
   url.searchParams.set('vista',views[index].id);
-  if(color)url.searchParams.set('color',colors[color].id);
-  else url.searchParams.delete('color');
+  url.searchParams.set('color',colors[color].id);
   for(const key of ['t','pausa','demo'])url.searchParams.delete(key);
   if(playing)url.searchParams.set('demo','1');
   else if(renderer && !breeze && elapsed>0){

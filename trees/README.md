@@ -1,14 +1,14 @@
 # [Trees](https://franpiaggio.github.io/visualizador/trees/)
 
-[![Tronco y copa dorada vistos desde abajo](cover.jpg)](https://franpiaggio.github.io/visualizador/trees/)
+[![Lapacho rosado visto desde abajo, con ramas radiales](cover.jpg?v=5)](https://franpiaggio.github.io/visualizador/trees/)
 
 **[Iniciar la demo](https://franpiaggio.github.io/visualizador/trees/?demo=1)** · [Lapacho rosa](https://franpiaggio.github.io/visualizador/trees/?vista=boveda&color=rosa&demo=1) · [Jacarandá](https://franpiaggio.github.io/visualizador/trees/?vista=radial&color=lila&demo=1) · [Brisa, primer plano con cámara fija (11 s)](https://franpiaggio.github.io/visualizador/trees/Trees-Brisa.mp4)
 
-Seis vistas desde el pie de un árbol en flor. El encuadre de **Oro** sigue la primera imagen del [carrusel de @earthfever](https://www.instagram.com/p/Dg5Me66CLmu/), que acredita las imágenes a @mandalaexpert.
+La demo abre en **Radial** con el color **Lapacho rosa**. Hay seis vistas desde el pie del árbol. El encuadre de **Oro** sigue la primera imagen del [carrusel de @earthfever](https://www.instagram.com/p/Dg5Me66CLmu/), que acredita las imágenes a @mandalaexpert.
 
 | Vista | Encuadre |
 | --- | --- |
-| [Oro](https://franpiaggio.github.io/visualizador/trees/?vista=oro) | La copa entera sobre el cielo azul. |
+| [Oro](https://franpiaggio.github.io/visualizador/trees/?vista=oro&color=oro) | La copa entera sobre el cielo azul. |
 | [Bóveda](https://franpiaggio.github.io/visualizador/trees/?vista=boveda) | Las ramas se cruzan por encima de la cámara y salen del cuadro. |
 | [Radial](https://franpiaggio.github.io/visualizador/trees/?vista=radial) | Tronco liso en primer plano y quince ramas que se abren desde la misma altura. |
 | [Racimos](https://franpiaggio.github.io/visualizador/trees/?vista=racimos) | Flores agrupadas en las puntas de tallos largos. |
@@ -17,7 +17,7 @@ Seis vistas desde el pie de un árbol en flor. El encuadre de **Oro** sigue la p
 
 ## Controles
 
-Tocá una vez para iniciar el recorrido. La cámara da una vuelta en 28 segundos, sube hacia la primera bifurcación y baja por la otra cara del tronco. Otro toque pausa la escena. Con doble toque volvés al pie del árbol.
+La escena arranca sin texto ni controles visibles. Tocá una vez para iniciar el recorrido y mostrar los íconos, o mové el mouse para verlos. La cámara da una vuelta en 28 segundos, sube hacia la primera bifurcación y baja por la otra cara del tronco. Otro toque pausa la escena. Con doble toque volvés al pie del árbol.
 
 - El círculo de color cambia la floración entre oro, lapacho rosa, jacarandá, cobre, verde y marfil. La elección se mantiene al cambiar de vista.
 - Arrastrá para corregir el encuadre y usá dos dedos o la rueda para acercarte.
@@ -31,7 +31,7 @@ Tocá una vez para iniciar el recorrido. La cámara da una vuelta en 28 segundos
 
 [shaders.js](shaders.js) contiene los programas GLSL ES 3.00. El tronco se calcula por intersección de rayos con una superficie cónica. Dos escalas de fracturas celulares y un campo de fibras dan relieve a la corteza. Las ramas, hojas y corolas se dibujan por instancias. La nervadura central de cada hoja se dobla en cuatro tramos de longitud constante. Las dos mitades pueden plegarse con el viento. Las flores se ordenan por profundidad y pierden detalle gradualmente cuando ocupan pocos píxeles para evitar el parpadeo. La última pasada ajusta foco, brillo y grano.
 
-[main.js](main.js) ajusta la resolución durante el movimiento. WebGL 2 genera la escena sin modelos, fotos ni texturas externas. Si el navegador carece de WebGL 2, [backup.js](backup.js) muestra una imagen de cada vista y reproduce la órbita de Oro al tocar la pantalla. En este modo las paletas se aplican sobre el render y el control de capas queda oculto. El video se descarga solo al iniciar el recorrido en ese modo.
+[main.js](main.js) ajusta la resolución durante el movimiento. WebGL 2 genera la escena sin modelos, fotos ni texturas externas. Si el navegador carece de WebGL 2, [backup.js](backup.js) muestra una imagen de cada vista y reproduce la órbita de Radial en la vista inicial y la de Oro en las demás vistas al tocar la pantalla. En este modo las paletas se aplican sobre el render y el control de capas queda oculto. El video se descarga solo al iniciar el recorrido en ese modo.
 
 Para correrlo en local, ejecutá `python3 -m http.server 8000` en la raíz del repositorio y abrí [localhost:8000/trees/](http://localhost:8000/trees/). Para inspeccionar un ángulo en WebGL 2, fijá [vista, color, tiempo en segundos y pausa](https://franpiaggio.github.io/visualizador/trees/?vista=racimos&color=rojo&t=14&pausa=1).
 

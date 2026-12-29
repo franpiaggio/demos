@@ -1,8 +1,8 @@
-// Same four stops as the flower shader. Map the light level of a golden
+// Same four stops as the flower shader. Map the light level of a rendered
 // petal to a channel delta, preserving local detail between stops.
-function flowerLUT(gold, tint) {
+function flowerLUT(base, tint) {
   const rgb = hex => hex.match(/../g).map(s => parseInt(s, 16));
-  const src = gold.ramp.slice(0, 4).map(rgb);
+  const src = base.ramp.slice(0, 4).map(rgb);
   const dst = tint.ramp.slice(0, 4).map(rgb);
   const levels = src.map(([r, g, b]) => r + 3 * g + b);
   const delta = new Float32Array(4 * 1276);
@@ -15,18 +15,31 @@ function flowerLUT(gold, tint) {
     }
   }
   // Blue sky, dark shoots and the low-chroma bark fall outside the mask.
+  const pink = base.id === 'rosa';
   const weight = new Float32Array(65536);
-  for (let g = 34; g < 256; g++) {
-    const limit = g * .65 + Math.max(0, g - 205) * 1.42;
-    for (let b = 0; b < limit; b++) {
-      weight[g * 256 + b] = Math.min(1, (limit - b) / (g * .24), (g - 34) / 35);
+  // Pink petals have more blue than green except at the pale edge.
+  // Requiring a red component as well keeps the blue sky untouched.
+  if (pink) {
+    for (let g = 0; g < 256; g++) {
+      const edge = g - Math.max(0, g - 145) * .29;
+      for (let b = 0; b < 256; b++) {
+        weight[g * 256 + b] = Math.max(0, Math.min(1, (b - edge + 4) / 14));
+      }
+    }
+  } else {
+    for (let g = 34; g < 256; g++) {
+      const limit = g * .65 + Math.max(0, g - 205) * 1.42;
+      for (let b = 0; b < limit; b++) {
+        weight[g * 256 + b] = Math.min(1, (limit - b) / (g * .24), (g - 34) / 35);
+      }
     }
   }
   return data => {
     for (let i = 0; i < data.length; i += 4) {
       const r = data[i], g = data[i + 1], b = data[i + 2];
-      if (r + 9 < g) continue;
-      const w = weight[256 * g + b];
+      const w = pink
+        ? weight[256 * g + b] * Math.min(1, Math.max(0, (r - g - 4) / 37))
+        : (r + 9 < g ? 0 : weight[256 * g + b]);
       if (!w) continue;
       const j = (r + 3 * g + b) * 4;
       data[i] += w * delta[j];
@@ -38,7 +51,9 @@ function flowerLUT(gold, tint) {
 
 export function backup({views, colors, index, color = 0, playing = false, time = 0, onBlocked}) {
   const still = document.getElementById('still');
-  const notice = document.getElementById('notice');
+  const radial = () => views[index].id === 'radial';
+  const rose = colors.find(c => c.id === 'rosa');
+  const gold = colors.find(c => c.id === 'oro');
   const error = document.getElementById('error');
   const paint = document.createElement('canvas');
   paint.setAttribute('aria-hidden', 'true');
@@ -96,7 +111,6 @@ export function backup({views, colors, index, color = 0, playing = false, time =
   function show(source) {
     active = source;
     still.hidden = source !== still;
-    notice.textContent = (still.hidden ? 'Órbita Oro' : 'Vista fija') + ' · sin WebGL 2';
     position();
     draw();
     schedule();
@@ -104,7 +118,8 @@ export function backup({views, colors, index, color = 0, playing = false, time =
   function loadStill() {
     error.hidden = true;
     paint.style.display = 'none';
-    still.src = './stills/' + views[index].id + '-' + orientation + '.webp?v=4';
+    const poster = radial() ? 'radial-rosa' : views[index].id;
+    still.src = './stills/' + poster + '-' + orientation + '.webp?v=5';
     show(still);
   }
   still.onload = () => { if (active === still) show(still); };
@@ -148,7 +163,8 @@ export function backup({views, colors, index, color = 0, playing = false, time =
       show(clip);
     };
     clip.onerror = blocked;
-    clip.src = './oro-' + orientation + '.mp4?v=4';
+    const orbit = radial() ? 'radial' : 'oro';
+    clip.src = './' + orbit + '-' + orientation + '.mp4?v=5';
   }
   function play(value) {
     playing = value;
@@ -177,9 +193,14 @@ export function backup({views, colors, index, color = 0, playing = false, time =
     if (playing) play(true);
     else if (orbit) loadMovie();
   }
+  function mapColor() {
+    const base = radial() ? rose : gold;
+    recolor = base === colors[color] ? null : flowerLUT(base, colors[color]);
+  }
   function setColor(i) {
     stopFrames();
-    recolor = i ? flowerLUT(colors[0], colors[i]) : null;
+    color = i;
+    mapColor();
     draw();
     schedule();
   }
@@ -191,6 +212,7 @@ export function backup({views, colors, index, color = 0, playing = false, time =
     playing = false;
     release();
     index = i;
+    mapColor();
     time = x = y = 0;
     zoom = 1;
     loadStill();
@@ -204,7 +226,7 @@ export function backup({views, colors, index, color = 0, playing = false, time =
     paint.remove();
     document.body.classList.remove('fallback');
   }
-  setColor(color);
+  mapColor();
   resize();
   return {select, play, reset:() => select(index), setColor, camera, resize, destroy};
 }

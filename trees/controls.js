@@ -3,16 +3,16 @@ export function controls({names, initial, playing = false, onSelect, onPlay, onC
   const byId = id => document.getElementById(id);
   const canvas = byId('scene'), nav = document.querySelector('nav');
   const play = byId('play'), layers = byId('layers'), full = byId('full');
-  const color = byId('color'), palette = byId('palette'), hint = byId('hint');
+  const color = byId('color'), palette = byId('palette');
+  const dots = names.map(() => {
+    const dot = document.createElement('i');
+    byId('views').append(dot);
+    return dot;
+  });
   let index = initial, layer = 0, x = 0, y = 0, zoom = 1, timer;
   let current = initialColor;
   const fallback = () => document.body.classList.contains('fallback');
   const hidden = () => document.body.classList.contains('quiet');
-  hint.textContent = matchMedia('(pointer: coarse)').matches ? 'Tocá para girar' : 'Clic para girar';
-  hint.hidden = playing;
-  const dismiss = () => { hint.hidden = true; };
-  setTimeout(dismiss, 3000);
-  addEventListener('pointerdown', dismiss, {once:true});
   function hide() {
     closePalette();
     clearTimeout(timer);
@@ -28,19 +28,19 @@ export function controls({names, initial, playing = false, onSelect, onPlay, onC
 
   function label(button, action, key) {
     button.setAttribute('aria-label', action);
-    button.title = action + ' (' + key + ')';
+    button.setAttribute('aria-keyshortcuts',key);
   }
   function update() {
-    byId('name').textContent = names[index];
-    byId('layer').textContent = ['', 'Ramas', 'Flores'][layer];
+    dots.forEach((dot,i) => dot.classList.toggle('active',i === index));
+    layers.dataset.layer = String(layer);
+    canvas.setAttribute('aria-label', names[index] + ' · ' + colors[current].name);
     label(layers, ['Ver ramas', 'Ver flores', 'Ver árbol completo'][layer], 'M');
     show();
   }
   function setPlaying(value) {
     playing = value;
-    if (playing) dismiss();
     play.classList.toggle('paused', !playing);
-    label(play, playing ? 'Pausar giro' : 'Girar', 'espacio');
+    label(play, playing ? 'Pausar giro' : 'Girar', 'Space');
   }
   function toggle() {
     setPlaying(!playing);
@@ -75,7 +75,6 @@ export function controls({names, initial, playing = false, onSelect, onPlay, onC
     const button = document.createElement('button');
     button.style.setProperty('--tone', swatch);
     button.setAttribute('aria-label', name);
-    button.title = name;
     button.onclick = () => {
       choose(i);
       closePalette();
@@ -88,7 +87,7 @@ export function controls({names, initial, playing = false, onSelect, onPlay, onC
     const {name, swatch} = colors[current];
     color.style.setProperty('--tone', swatch);
     label(color, 'Cambiar color · ' + name, 'C');
-    byId('tone').textContent = name;
+    canvas.setAttribute('aria-label', names[index] + ' · ' + name);
     swatches.forEach((button, i) => button.setAttribute('aria-pressed', String(i === current)));
   }
   function choose(i) {
@@ -145,7 +144,6 @@ export function controls({names, initial, playing = false, onSelect, onPlay, onC
     else if (key === 'f' && !full.hidden) full.click();
     else if (key === 'h') hidden() ? show() : hide();
     else return;
-    dismiss();
     e.preventDefault();
   });
   nav.addEventListener('focusin', show);
@@ -212,5 +210,6 @@ export function controls({names, initial, playing = false, onSelect, onPlay, onC
   syncColor();
   setPlaying(playing);
   update();
+  hide();
   return {setPlaying};
 }
