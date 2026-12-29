@@ -2,7 +2,7 @@
 
 [![Tronco y copa dorada vistos desde abajo](cover.jpg)](https://franpiaggio.github.io/visualizador/trees/)
 
-**[Iniciar la demo](https://franpiaggio.github.io/visualizador/trees/?demo=1)** · [Lapacho rosa](https://franpiaggio.github.io/visualizador/trees/?vista=boveda&color=rosa&demo=1) · [Jacarandá](https://franpiaggio.github.io/visualizador/trees/?vista=radial&color=lila&demo=1)
+**[Iniciar la demo](https://franpiaggio.github.io/visualizador/trees/?demo=1)** · [Lapacho rosa](https://franpiaggio.github.io/visualizador/trees/?vista=boveda&color=rosa&demo=1) · [Jacarandá](https://franpiaggio.github.io/visualizador/trees/?vista=radial&color=lila&demo=1) · [Brisa, primer plano con cámara fija (11 s)](https://franpiaggio.github.io/visualizador/trees/Trees-Brisa.mp4)
 
 Seis vistas desde el pie de un árbol en flor. El encuadre de **Oro** sigue la primera imagen del [carrusel de @earthfever](https://www.instagram.com/p/Dg5Me66CLmu/), que acredita las imágenes a @mandalaexpert.
 

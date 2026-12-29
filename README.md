@@ -2,7 +2,8 @@
 
 <table>
 <tr>
-<td colspan="2" align="center"><a href="https://franpiaggio.github.io/visualizador/space/"><img src="space/espira.jpg?v=3" alt="Una espiral de polvo y estrellas al fondo, con el borde de un planeta a la derecha" width="100%"></a><br>Space</td>
+<td width="50%" align="center"><a href="https://franpiaggio.github.io/visualizador/space/"><img src="space/espira.jpg?v=3" alt="Una espiral de polvo y estrellas al fondo, con el borde de un planeta a la derecha" width="100%"></a><br>Space</td>
+<td width="50%" align="center"><a href="https://franpiaggio.github.io/visualizador/trees/"><img src="trees/cover.jpg" alt="Flores doradas contra el cielo azul, vistas desde el pie del árbol" width="100%"></a><br>Trees</td>
 </tr>
 <tr>
 <td width="50%" align="center"><a href="https://franpiaggio.github.io/visualizador/hormigon/"><img src="corona/cover.jpg" alt="Veinte cuchillas de hormigón unidas por un anillo sobre un mar de nubes" width="100%"></a><br>Hormigón</td>
