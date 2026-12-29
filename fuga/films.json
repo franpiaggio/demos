@@ -39,5 +39,27 @@
     "parts": [
       "Aljibe-Fuga-Salida.mp4"
     ]
+  },
+  "making": {
+    "name": "Aljibe-Fuga-Making-Of.mp4",
+    "bytes": 101551962,
+    "parts": [
+      "film/Aljibe-Fuga-Making-Of-01.bin",
+      "film/Aljibe-Fuga-Making-Of-02.bin",
+      "film/Aljibe-Fuga-Making-Of-03.bin",
+      "film/Aljibe-Fuga-Making-Of-04.bin",
+      "film/Aljibe-Fuga-Making-Of-05.bin",
+      "film/Aljibe-Fuga-Making-Of-06.bin",
+      "film/Aljibe-Fuga-Making-Of-07.bin",
+      "film/Aljibe-Fuga-Making-Of-08.bin",
+      "film/Aljibe-Fuga-Making-Of-09.bin"
+    ]
+  },
+  "layers": {
+    "name": "Aljibe-Fuga-Capas-Movil.mp4",
+    "bytes": 11756864,
+    "parts": [
+      "Aljibe-Fuga-Capas-Movil.mp4"
+    ]
   }
 }

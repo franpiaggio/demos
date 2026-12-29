@@ -59,7 +59,9 @@ summary::-webkit-details-marker{display:none}
 <a href="?video=loop">Double loop <small>72 s</small></a>
 <a href="?video=viaje">Flight <small>12 s</small></a>
 <a href="?video=salida">Return <small>12 s</small></a>
-<a href="shadertoy/">Shadertoy <small>GLSL</small></a><a href="../aljibe/">Aljibe <small>I</small></a><a href="../hormigon/">Hormigón <small>↗</small></a>
+<a href="?video=making">Making of <small>72 s · 60 fps</small></a>
+<a href="?video=layers">Layers only <small>36 s · Mobile</small></a>
+<a href="layers.html">Live layers <small>WebGL</small></a><a href="shadertoy/">Shadertoy <small>GLSL</small></a><a href="../aljibe/">Aljibe <small>I</small></a><a href="../hormigon/">Hormigón <small>↗</small></a>
 </div></details>
 <nav aria-label="Playback and chapters">
 <div id="row">
@@ -2777,6 +2779,15 @@ async function video(){
    const files=await fetch('films.json',{cache:'no-cache'}).then(r=>r.json());
    const part=args.get('video')||'1';
    const meta=Object.prototype.hasOwnProperty.call(files,part)?files[part]:files['1'];
+   const startAt=part==='making'||part==='loop'?Math.max(0,Math.min(71.98,Number(args.get('t'))||0)):t;
+   function showFilm(url){
+     save.href=url; save.download=meta.name; save.hidden=false;
+     film.src=url;film.playbackRate=speed;
+     if(startAt>0)film.addEventListener('loadedmetadata',()=>{film.currentTime=startAt},{once:true});
+     notice.hidden=true;
+     if(!paused)film.play().catch(()=>{});
+   }
+   if(part==='layers'&&files.layers&&meta.parts.length===1){showFilm(meta.parts[0]);return}
    let done=0;
    const chunks=await Promise.all(meta.parts.map(async path=>{
      const response=await fetch(path);
@@ -2788,11 +2799,7 @@ async function video(){
    }));
    if(done!==meta.bytes)throw Error('Incomplete transfer');
    const url=URL.createObjectURL(new Blob(chunks,{type:'video/mp4'}));
-   save.href=url; save.download=meta.name; save.hidden=false;
-   film.src=url;film.playbackRate=speed;
-   if(t>0)film.addEventListener('loadedmetadata',()=>{film.currentTime=t},{once:true});
-   notice.hidden=true;
-   if(!paused)film.play().catch(()=>{});
+   showFilm(url);
  }catch(e){fail()}
 }
 function start(){
