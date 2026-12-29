@@ -48,3 +48,9 @@ Si WebGL 2 está desactivado, el visor reproduce una versión horizontal en vide
 [<img src="limbo/cover.jpg" alt="Un planeta de nubes a contraluz, casi todo en sombra. Un anillo de cientos de hilos le pasa por delante y se corta donde cae la sombra del planeta" width="100%">](https://franpiaggio.github.io/visualizador/space/limbo/)
 
 [Limbo](https://franpiaggio.github.io/visualizador/space/limbo/) son siete planos lentos de un gigante de nubes con anillos, casi todos de lejos: el anillo de canto que se abre, una tormenta, la cara de noche, una luna que barre un hueco, torres a contraluz y un eclipse. Dura 80 segundos. Los gestos y cómo está hecha están en [sus notas](limbo/NOTAS.md).
+
+## Clepsidra
+
+[<img src="clepsidra/cover.jpg" alt="Dos planetas de nubes casi pegados. Una columna de vapor cae de uno al otro en el centro de un huracán, y una nave de carga chica pasa por delante" width="100%">](https://franpiaggio.github.io/visualizador/space/clepsidra/)
+
+[Clepsidra](https://franpiaggio.github.io/visualizador/space/clepsidra/) es una sola toma de 96 segundos. Dos planetas casi se tocan y las nubes de uno caen en el otro por una columna que gira. La estrella cruza justo por detrás, la cámara se mete entre los dos huracanes y al alejarse se ven pasar las fases. Los gestos y cómo está hecha están en [sus notas](clepsidra/NOTAS.md).
