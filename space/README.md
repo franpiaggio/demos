@@ -42,3 +42,9 @@ Si WebGL 2 está desactivado, el visor reproduce una versión horizontal en vide
 [<img src="gnomon/cover.jpg" alt="Una torre negra partida al medio con una estrella justo arriba de la punta. Su sombra cae hacia adelante, entre dos losas con ciudades prendidas" width="100%">](https://franpiaggio.github.io/visualizador/space/gnomon/)
 
 [Gnomon](https://franpiaggio.github.io/visualizador/space/gnomon/) también es una sola toma de 80 segundos que siempre se aleja, con sonido. Empieza en el farol de alguien que camina en una fila, sobre una línea de luz. La línea sale de una torre partida, la torre es la aguja de un reloj de sol y el reloj es uno de cientos alrededor de una estrella. El recorrido, los gestos y cómo está hecha están en [sus notas](gnomon/NOTAS.md).
+
+## Limbo
+
+[<img src="limbo/cover.jpg" alt="Un planeta de nubes a contraluz, casi todo en sombra. Un anillo de cientos de hilos le pasa por delante y se corta donde cae la sombra del planeta" width="100%">](https://franpiaggio.github.io/visualizador/space/limbo/)
+
+[Limbo](https://franpiaggio.github.io/visualizador/space/limbo/) son siete planos lentos de un gigante de nubes con anillos, casi todos de lejos: el anillo de canto que se abre, una tormenta, la cara de noche, una luna que barre un hueco, torres a contraluz y un eclipse. Dura 80 segundos. Los gestos y cómo está hecha están en [sus notas](limbo/NOTAS.md).
