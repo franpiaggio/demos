@@ -29,4 +29,7 @@
 <td width="50%" align="center"><a href="https://franpiaggio.github.io/visualizador/di-octo/"><img src="../di-octo/cover.jpg" alt="Una corona de brazos de acero se pliega sobre una pasarela en un patio circular de hormigón" width="100%"></a><br>Di-Octo</td>
 <td width="50%" align="center"><a href="https://franpiaggio.github.io/visualizador/eco/"><img src="../eco/cover.jpg" alt="Di-Octo vista de costado sobre una pasarela suspendida entre las nubes, frente a un muro circular de hormigón" width="100%"></a><br>Eco</td>
 </tr>
+<tr>
+<td width="50%" align="center"><a href="https://franpiaggio.github.io/visualizador/geoda/"><img src="../geoda/cover.jpg" alt="Un pozo oscuro lleno de huecos cuadrados se abre a una cámara blanca que se repite cada vez más chica hacia el fondo" width="100%"></a><br>Geoda</td>
+</tr>
 </table>
