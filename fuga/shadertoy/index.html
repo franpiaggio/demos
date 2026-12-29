@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#05090d">
+<title>Aljibe II · Fuga · Shadertoy edition</title>
+<meta name="description" content="A 36-second loop through the Di-Octo. One fragment shader for Shadertoy, with no inputs or textures.">
+<style>
+:root{color-scheme:dark;--amber:#ffd098;background:#05090d;color:#e9eff2;font:14px/1.4 system-ui,sans-serif}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body,canvas{display:block;width:100%;height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
+[hidden]{display:none!important}
+canvas{touch-action:manipulation}
+nav{position:fixed;bottom:calc(13px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:1px;max-width:calc(100vw - 12px);padding:3px 5px;border:1px solid #c8e2eb2e;border-radius:18px;background:#060c11dc;backdrop-filter:blur(15px);-webkit-backdrop-filter:blur(15px);opacity:1;transition:opacity .35s}
+body.quiet nav:not(:hover):not(:focus-within){opacity:.22}
+button,a{color:inherit;font:inherit;font-size:13px;font-weight:500;text-decoration:none;cursor:pointer;touch-action:manipulation}
+nav a,button{flex:none;display:flex;gap:6px;align-items:center;justify-content:center;min-width:42px;height:42px;border:0;border-radius:12px;padding:0 10px;background:none;white-space:nowrap}
+svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.55}
+#copy{color:var(--amber);min-width:111px}
+#new svg{width:14px;height:14px}
+button:disabled{opacity:.52;cursor:wait}
+a:focus-visible,button:focus-visible,textarea:focus-visible{outline:1px solid var(--amber);outline-offset:-2px}
+@media(hover:hover){button:hover,nav a:hover{background:#d9e6ee18}}
+@media(max-width:360px){nav a,button{padding:0 6px;font-size:12px;gap:4px}#copy{min-width:98px}}
+aside{position:fixed;top:calc(14px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(90vw,520px);text-align:center;font-size:13px;color:#cad9df;text-shadow:0 1px 5px #000}
+aside a{color:var(--amber);margin-left:.5em;text-decoration:underline}
+textarea{display:block;margin:12px auto 0;resize:none;width:100%;height:min(32vh,185px);background:#081016f2;color:#c5e3ea;font:16px/1.4 monospace;padding:10px;border:1px solid #c8e2eb40;border-radius:12px;user-select:text;-webkit-user-select:text}
+</style>
+</head>
+<body>
+<canvas aria-label="Aljibe II · Fuga, a 36-second Di-Octo loop"></canvas>
+<aside aria-live="polite">
+<span id="message">Loading shader…</span>
+<a id="raw" href="Fuga-Shadertoy.glsl" hidden>Source</a>
+<textarea id="code" aria-label="GLSL source" readonly hidden spellcheck="false"></textarea>
+</aside>
+<nav aria-label="Fuga shader">
+<a href="../" title="Original film" aria-label="Back to original film"><svg viewBox="0 0 24 24"><path d="M10 5l-7 7 7 7M3 12h18"/></svg></a>
+<button id="play" disabled title="Pause · Space" aria-label="Pause"><svg viewBox="0 0 24 24"><path id="state" d="M8 5v14M16 5v14"/></svg></button>
+<button id="copy" disabled title="Copy the full Image shader"><svg viewBox="0 0 24 24"><path d="M8 5V4q0-2 2-2h9q2 0 2 2v12q0 2-2 2h-1"/><rect x="3" y="6" width="13" height="16" rx="2"/></svg><span id="label" aria-live="polite">Copy GLSL</span></button>
+<a id="new" href="https://www.shadertoy.com/new" target="_blank" rel="noopener noreferrer" title="Paste into Image · No channels needed">Shadertoy<svg viewBox="0 0 16 16"><path d="M3 13L13 3M4 3h9v9"/></svg></a>
+</nav>
+<script>
+'use strict';
+const $=s=>document.querySelector(s);
+const canvas=$('canvas'),copy=$('#copy'),play=$('#play'),label=$('#label'),code=$('#code'),message=$('#message'),raw=$('#raw');
+let source='',running=false,live=false,last=null,elapsed=0,fade,feedback,raf=0;
+function reveal(){
+ document.body.classList.remove('quiet');
+ clearTimeout(fade);
+ if(running)fade=setTimeout(()=>document.body.classList.add('quiet'),3200);
+}
+for(const name of ['pointermove','pointerdown','keydown'])document.addEventListener(name,reveal);
+function notice(text){
+ message.textContent=text;
+ raw.hidden=false;
+}
+copy.onclick=async()=>{
+ clearTimeout(feedback);
+ try{
+   await navigator.clipboard.writeText(source);
+ }catch(error){
+   code.hidden=false;
+   code.value=source;
+   code.focus();
+   code.select();
+   code.setSelectionRange(0,source.length);
+   let ok=false;
+   try{ok=document.execCommand('copy')}catch(e){}
+   if(!ok){notice('Source selected. Use your device’s Copy command.');return;}
+ }
+ code.hidden=true;
+ message.textContent='Paste into Image · No channels needed';
+ raw.hidden=true;
+ label.textContent='Copied';
+ feedback=setTimeout(()=>{
+   label.textContent='Copy GLSL';
+   if(live)message.textContent='';
+   else notice('WebGL preview unavailable. The shader is ready to copy.');
+ },3000);
+};
+function unavailable(){
+ running=live=false;
+ cancelAnimationFrame(raf);
+ play.hidden=true;
+ canvas.hidden=true;
+ reveal();
+ notice(source?'WebGL preview unavailable. The shader is ready to copy.':'Could not load shader.');
+}
+function start(){
+ const gl=canvas.getContext('webgl2',{alpha:false,depth:false,antialias:false});
+ if(!gl)return unavailable();
+ const program=gl.createProgram();
+ function attach(type,text){
+  const shader=gl.createShader(type);
+  gl.shaderSource(shader,text);
+  gl.compileShader(shader);
+  gl.attachShader(program,shader);
+  gl.deleteShader(shader);
+ }
+ attach(gl.VERTEX_SHADER,`#version 300 es
+ void main(){
+  vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);
+  gl_Position=vec4(p*2.-1.,0.,1.);
+ }`);
+ attach(gl.FRAGMENT_SHADER,`#version 300 es
+ precision highp float;
+ precision highp int;
+ uniform vec3 iResolution;
+ uniform float iTime;
+ out vec4 outColor;
+ ${source}
+ void main(){mainImage(outColor,gl_FragCoord.xy);}`);
+ gl.linkProgram(program);
+ if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
+ gl.useProgram(program);
+ const clock=gl.getUniformLocation(program,'iTime'),size=gl.getUniformLocation(program,'iResolution');
+ const coarse=matchMedia('(pointer:coarse)').matches;
+ const limit=coarse?540000:1050000;
+ let budget=limit,samples=0,total=0;
+ function fit(){
+   const w=Math.max(1,canvas.clientWidth),h=Math.max(1,canvas.clientHeight);
+   const r=Math.min(window.devicePixelRatio||1,Math.sqrt(budget/(w*h)));
+   canvas.width=Math.max(1,Math.round(w*r));
+   canvas.height=Math.max(1,Math.round(h*r));
+   gl.viewport(0,0,canvas.width,canvas.height);
+   gl.uniform3f(size,canvas.width,canvas.height,1);
+ }
+ function draw(){
+   gl.uniform1f(clock,elapsed);
+   gl.drawArrays(gl.TRIANGLES,0,3);
+ }
+ function tick(now){
+   if(!running||document.hidden)return;
+   if(last!==null){
+     const dt=Math.max(0,now-last);
+     elapsed=(elapsed+.001*dt)%36;
+     total+=dt;
+     if(++samples===32){
+       const avg=total/samples;
+       const next=Math.max(140000,Math.min(limit,budget*(avg>40?.7:avg<21?1.15:1)));
+       if(next!==budget){budget=next;fit()}
+       samples=total=0;
+     }
+   }
+   last=now;draw();raf=requestAnimationFrame(tick);
+ }
+ function resume(){
+   cancelAnimationFrame(raf);last=null;
+   if(running&&!document.hidden)raf=requestAnimationFrame(tick);
+ }
+ play.onclick=()=>{
+   running=!running;
+   const action=running?'Pause':'Play';
+   play.setAttribute('aria-label',action);
+   play.title=action+' · Space';
+   $('#state').setAttribute('d',running?'M8 5v14M16 5v14':'M7 4l12 8-12 8Z');
+   resume();reveal();
+ };
+ document.addEventListener('keydown',e=>{
+   if(live&&e.code==='Space'&&e.target===document.body){e.preventDefault();play.click()}
+ });
+ document.addEventListener('visibilitychange',resume);
+ window.addEventListener('resize',()=>{if(live){fit();draw()}});
+ canvas.addEventListener('webglcontextlost',unavailable);
+ fit();draw();
+ live=running=true;play.disabled=false;
+ message.textContent='';resume();reveal();
+}
+fetch(raw.href).then(response=>{
+ if(!response.ok)throw Error(response.status);
+ return response.text();
+}).then(text=>{
+ if(!text.includes('void mainImage('))throw Error('Invalid shader');
+ source=text;copy.disabled=false;
+ message.textContent='Compiling shader…';
+ start();
+}).catch(error=>{console.warn(error);unavailable()});
+</script>
+</body>
+</html>

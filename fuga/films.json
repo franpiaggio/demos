@@ -1,0 +1,43 @@
+{
+  "1": {
+    "name": "Aljibe-Fuga-Movil.mp4",
+    "bytes": 17716577,
+    "parts": [
+      "film/Aljibe-Fuga-Movil-01.bin",
+      "film/Aljibe-Fuga-Movil-02.bin"
+    ]
+  },
+  "60": {
+    "name": "Aljibe-Fuga.mp4",
+    "bytes": 31304507,
+    "parts": [
+      "film/Aljibe-Fuga-01.bin",
+      "film/Aljibe-Fuga-02.bin",
+      "film/Aljibe-Fuga-03.bin"
+    ]
+  },
+  "loop": {
+    "name": "Aljibe-Fuga-Loop.mp4",
+    "bytes": 34419860,
+    "parts": [
+      "film/Aljibe-Fuga-Loop-01.bin",
+      "film/Aljibe-Fuga-Loop-02.bin",
+      "film/Aljibe-Fuga-Loop-03.bin",
+      "film/Aljibe-Fuga-Loop-04.bin"
+    ]
+  },
+  "viaje": {
+    "name": "Aljibe-Fuga-Viaje.mp4",
+    "bytes": 6606207,
+    "parts": [
+      "Aljibe-Fuga-Viaje.mp4"
+    ]
+  },
+  "salida": {
+    "name": "Aljibe-Fuga-Salida.mp4",
+    "bytes": 4745706,
+    "parts": [
+      "Aljibe-Fuga-Salida.mp4"
+    ]
+  }
+}
