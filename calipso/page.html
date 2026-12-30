@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Calipso · Anillos</title>
+<meta name="description" content="Compará cinco etapas de un planeta procedural con la escena final. Un experimento de Anillos con vgpu y WebGPU.">
+<meta property="og:image" content="https://franpiaggio.github.io/visualizador/demos/calipso/stills/6.jpg">
+<meta name="theme-color" content="#04070d">
+<style>
+*{box-sizing:border-box}body{background:#04070d;color:#eef4fc;margin:0;font:14px system-ui,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none}
+[hidden]{display:none!important}
+#photos{position:fixed;inset:0;overflow:hidden;background:#000}
+#photos img{position:absolute;inset:0;margin:auto;width:100%;height:100%;object-fit:contain;pointer-events:none}
+@media(max-aspect-ratio:1/1){#photos img{width:148%;left:-24%;right:auto}}
+canvas{display:block;width:100vw;height:100vh;height:100dvh;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
+header,footer,aside{position:fixed;left:50%;transform:translateX(-50%);text-align:center}
+header{width:100%;top:max(22px,env(safe-area-inset-top));font-size:11px;letter-spacing:.26em;text-shadow:0 1px 5px #000;pointer-events:none}
+header small{display:block;font-size:11px;color:#bbc9da;letter-spacing:.06em;margin-top:5px}
+footer{bottom:max(20px,env(safe-area-inset-bottom));width:max-content;max-width:98vw}
+nav{display:flex;align-items:center;justify-content:center;gap:2px;padding:5px;border-radius:25px;border:1px solid #ffffff30;background:#0d1420dd;backdrop-filter:blur(12px)}
+button{font:inherit;border:0;border-radius:19px;padding:0 13px;height:38px;cursor:pointer;color:#d2dbe8;background:none;touch-action:manipulation}
+button:focus-visible,#cut:focus-visible{outline:2px solid #bfefff}button:hover{background:#ffffff24}button[aria-pressed=true]{background:#e3fbff;color:#0c1722}
+#play{display:grid;place-items:center;width:38px;padding:0}
+aside{top:44%;padding:15px 24px;border-radius:14px;background:#121b28;max-width:90%;width:max-content;line-height:1.6}
+#cut{position:fixed;top:0;bottom:0;width:46px;transform:translateX(-50%);left:48%;touch-action:none;cursor:ew-resize;display:grid;place-items:center}
+#cut:before{content:"";width:1px;position:absolute;inset-block:0;background:linear-gradient(transparent 6%,#fff9 24%,#fffd 75%,transparent 91%)}
+#cut span{position:relative;display:grid;place-items:center;height:35px;width:35px;background:#09101ddd;border-radius:50%;border:1px solid #fffb;box-shadow:0 2px 12px #0006}
+svg{width:18px;fill:currentColor}
+@media(max-width:520px){button{font-size:clamp(10px,3vw,13px);padding:0 1.45vw}#play{width:30px}}
+</style>
+<canvas aria-label="Calipso. Arrastrá el planeta para girar la cámara."></canvas>
+<div id="photos" hidden><img id="final" alt="Calipso terminado"><img id="stage" alt=""></div>
+<section id="ui" hidden>
+<header>CALIPSO<small id="mode">vgpu · WebGPU</small></header>
+<div id="cut" role="slider" tabindex="0" aria-label="Comparar con el resultado final" aria-valuemin="0" aria-valuemax="100" aria-valuenow="48"><span><svg viewBox="0 0 24 24" fill="none"><path d="m8 7-5 5 5 5m8-10 5 5-5 5" style="fill:none;stroke:currentColor;stroke-width:2"/></svg></span></div>
+<footer>
+<nav aria-label="Comparar etapas">
+<button id="play" aria-label="Animar"></button>
+<button>Volumen</button><button>Bandas</button><button aria-pressed="true">Tormentas</button><button>Anillos</button><button>Atmósfera</button>
+</nav>
+</footer>
+</section>
+<aside>Preparando Calipso…</aside>
+<script>/* APP */</script>
+</html>

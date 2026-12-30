@@ -1,0 +1,999 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#140509">
+<title>Pleamar</title>
+<style>
+*{margin:0}html,body{overflow:hidden;background:#140509}
+canvas,video{position:fixed;inset:0;width:100%;height:100%;outline:none;touch-action:none;cursor:grab;-webkit-tap-highlight-color:transparent;user-select:none}
+canvas:active{cursor:grabbing}video{object-fit:cover;cursor:pointer}
+</style></head>
+<body><canvas role="button" tabindex="0" aria-label="Pausar Pleamar"></canvas>
+<video playsinline muted loop hidden aria-label="Pleamar, versión en video"></video>
+<script>
+'use strict';
+const full=`#version 300 es
+out vec2 uv;
+void main(){
+ uv=vec2((gl_VertexID<<1)&2,gl_VertexID&2);
+ gl_Position=vec4(uv*2.-1.,0.,1.);
+}
+`;
+const field=`#version 300 es
+precision highp float;
+precision highp int;
+uniform float clockTime;
+#define time (clockTime+1.)
+uniform vec2 size,orbit;
+#define S smoothstep
+#define sat(x) clamp(x,0.,1.)
+const float PI=3.14159265;
+const float TAU=6.2831853;
+float sq(float a){return a*a;}
+float bell(float x){return exp(-x*x);}
+mat2 turn(float a){float c=cos(a),s=sin(a);return mat2(c,s,-s,c);}
+float seed(vec2 p){
+ vec3 a=fract(p.xyx*vec3(.1031,.103,.0973));
+ a+=dot(a,a.yzx+33.33);
+ return fract((a.x+a.y)*a.z);
+}
+float noise2(vec2 p){
+ vec2 i=floor(p),a=fract(p);a=a*a*(3.-2.*a);
+ return mix(mix(seed(i),seed(i+vec2(1,0)),a.x),mix(seed(i+vec2(0,1)),seed(i+1.),a.x),a.y);
+}
+float fbm(vec2 p){
+ float h=0.,a=.52;
+ for(int j=0;j<6;j++){h+=a*noise2(p);a*=.494;p=mat2(1.61,1.27,-1.27,1.61)*p+7.34;}
+ return h;
+}
+float phase(float t){
+ float w=t-10.;
+ return .129*w+.00115*w*w*w;
+}
+vec3 eye,right,up,forward;
+float lens;
+void camera(){
+ float t=time;
+ float k=phase(t);
+ float limit=.76857143;
+ float focus=abs(k)<limit-.23?k:sign(k)*(limit-sq(max(0.,limit+.23-abs(k)))/.92);
+ float steady=S(1.,4.8,t)*(1.-S(15.8,19.,t));
+ float lift=S(2.7,9.7,t)-S(10.4,17.2,t);
+ float angle=.39*sin(TAU*(t-1.)/18.)+.055*sin(TAU*(t-1.)/9.)+orbit.x;
+ float dist=10.86-2.36*bell((t-5.3)/2.13)-1.68*bell((t-10.)/2.38)-.72*bell((t-14.)/1.92);
+ dist=mix(10.5,dist,steady);
+ float tall=S(.72,1.48,size.y/size.x);
+ dist*=1.+tall*(.365-.142*bell((t-5.9)/2.35)-.13*bell((t-14.2)/2.03));
+ vec3 target=vec3(7.*focus,.51+3.29*lift+.81*bell((t-6.1)/1.66)+1.01*bell((t-14.57)/1.43),-.18);
+ target.y-=.38*bell((t-8.78)/1.21);
+ target.x+=.72*(bell((t-5.)/2.15)-bell((t-15.)/2.4));
+ target.xy=mix(vec2(7.*focus,1.16),target.xy,steady);
+ eye=vec3(target.x+sin(angle)*dist,.68+1.51*S(1.,5.,t)-.51*lift-.91*S(12.,16.,t)+orbit.y*2.,cos(angle)*dist);
+ eye.y=max(.46,mix(1.18,eye.y,steady));
+ forward=normalize(target-eye);
+ right=normalize(cross(forward,vec3(0,1,0)));
+ up=cross(right,forward);
+ float bank=.036*sin(.66*t)*lift;
+ vec3 across=right*cos(bank)+up*sin(bank);
+ up=cross(across,forward);right=across;
+ lens=mix(1.055,.91,tall)*min(size.x,size.y);
+}
+vec4 project(vec3 p){
+ vec3 v=p-eye;
+ float d=dot(v,forward);
+ return vec4(2.*lens*vec2(dot(v,right),dot(v,up))/size,d*1.001-.18,d);
+}
+in vec2 uv;
+out vec4 color;
+float rings(vec2 p,float t){
+ vec2 q=p-vec2(t<10.?-5.:5.,0.);
+ float r=length(q);
+ float age=t<10.?4.08-t:t-13.24;
+ float x=r-1.47*age;
+ return S(1.,2.6,t)*(1.-S(16.5,19.,t))*(.32+.68*sat(age))*exp(-.22*max(age,0.))*bell(.54*x)*sin(3.3*x);
+}
+float ocean(vec2 p,float t,float footprint){
+ float wakeHeight=rings(p,time);
+ p.x-=10.76*(time-1.)/18.;
+ float h=0.,amp=.132,k=1.41;
+ vec2 w=vec2(.35,.94);
+ for(int j=0;j<7;j++){
+   float a=k*dot(p,w)-floor(sqrt(4.6*k)*1.633+.5)*t;
+   float s=sin(a);
+   h+=amp*(s+.28*s*s-.14)/(1.+sq(.58*footprint*k));
+   p-=w*.47*amp*cos(a);
+   w=mat2(-.73,.683,-.683,-.73)*w;
+   amp*=.515;k*=1.83;
+ }
+ return h+.22*wakeHeight*(1.-S(6.,9.,time)+S(11.,13.,time));
+}
+vec3 stars(vec2 p){
+ vec3 col=vec3(0.);
+ for(int i=0;i<3;i++){
+    vec2 q=p*(92.+float(i)*123.);
+    vec2 id=floor(q);
+    float h=seed(id);
+    vec2 v=fract(q)-.19-.62*fract(h*vec2(24.7,44.5));
+    col+=vec3(1.,.57,.31)*(.0012/(dot(v,v)+.001))*S(.93,1.,h);
+ }
+ return col;
+}
+vec3 sky(vec3 rd,vec3 sun){
+ float r=length(rd-sun);
+ vec2 p=rd.xy/(.42-.58*rd.z);
+ float drift=sin((time-1.)*TAU/18.);
+ vec2 st=p*vec2(2.41,5.1)+vec2(.051*drift,0.);
+ float n=fbm(st);
+ float f=fbm(st*vec2(1.31,1.86)+vec2(1.47*n,-n));
+ float low=exp(-max(0.,rd.y)*5.9);
+ vec3 zenith=vec3(.009,.007,.024);
+ vec3 col=mix(zenith,vec3(.81,.163,.063),low);
+ float light=1./(1.+r*r*12.);
+ float vapor=fbm(st*vec2(2.7,6.)+n);
+ float cloud=f+.32*n+.13*vapor;
+ vec3 cloudCol=vec3(.036,.009,.026)*(.46+n)+vec3(.51,.057,.028)*(low+.41*light)*(.42+vapor);
+ col=mix(col,cloudCol,S(.51,.89,cloud));
+ col+=vec3(.77,.158,.063)*S(.59,.74,cloud)*(1.-S(.74,.91,cloud))*light*(.38+vapor);
+ col+=stars(p)*S(.075,.51,rd.y)*.5;
+ col+=vec3(1.,.317,.121)*.009/(.012+r*r)*(.34+.7*f);
+ float haze=fbm(st*vec2(1.11,4.82)+1.18*n);
+ vec3 disc=mix(vec3(1.52,.179,.024),vec3(3.72,1.77,.61),S(.034,.302,rd.y));
+ col+=disc*(1.-S(.141,.143,r))*(1.-.91*S(.27,.76,haze)*(1.-S(.054,.326,rd.y)));
+ col+=vec3(.89,.264,.089)*.15*exp(-abs(rd.y-.016)*28.);
+ // Coastal headlands, progressively desaturated by marine haze.
+ if(rd.y<.24){
+   float x=atan(rd.x,-rd.z);
+   for(int i=0;i<3;i++){
+     float j=float(i);
+     float land=fbm(vec2(x*(5.2+1.9*j),11.37*j+2.91));
+     float h=(land*.21-.037-.024*j)*S(.043+.07*j,.51,abs(x+.08));
+     float coverage=1.-S(h-.001,h+.0015,rd.y);
+     vec3 ridge=mix(vec3(.245,.055,.042),vec3(.018,.01,.023),j*.48);
+     col=mix(col,ridge*(.64+land)+vec3(.21,.057,.012)*light,coverage);
+   }
+   col=mix(col,vec3(.208,.052,.033)+vec3(.48,.161,.064)*light,exp(-rd.y*121.));
+ }
+ return col*vec3(.79,.78,.83)*(.57+.43*exp(-rd.y*2.1)) + disc*.25*(1.-S(.141,.143,r));
+}
+void main(){
+ camera();
+ vec2 p=(uv-.5)*size/lens;
+ vec3 rd=normalize(forward+right*p.x+up*p.y);
+ vec3 sun=normalize(vec3(-.094,.189,-1.));
+ if(rd.y>=-.0001){color=vec4(sky(rd,sun),.21);return;}
+ float t=(time-1.)*TAU/18.;
+ float d=-eye.y/rd.y;
+ vec2 q=eye.xz+d*rd.xz;
+ float fp=d/(lens*max(.018,-rd.y));
+ float h=ocean(q,t,fp);
+ float fade=S(.028,.36,-rd.y);
+ d=(eye.y-h*fade*.14)/(-rd.y);
+ q=eye.xz+rd.xz*d;
+ h=ocean(q,t,fp);
+ float eps=clamp(d/lens,.002,.26);
+ vec2 e=vec2(eps,0.);
+ vec2 slope=vec2(ocean(q+e.xy,t,fp)-ocean(q-e.xy,t,fp),ocean(q+e.yx,t,fp)-ocean(q-e.yx,t,fp))/(2.*eps);
+ vec3 n=normalize(vec3(-slope.x,1.,-slope.y));
+ vec3 ref=reflect(rd,n);
+ float alignment=length(ref-sun);
+ float fres=pow(1.-sat(dot(n,-rd)),4.);
+ float lane=bell((rd.x+.094)*4.2);
+ vec2 water=q-vec2(10.76*(time-1.)/18.,0.);
+ float fine=noise2(water*vec2(8.,15.)+vec2(sin(t),cos(t)));
+ fine=mix(fine,.5,S(.024,.16,fp));
+ float spark=pow(fine,5.)*1.42;
+ float current=fbm(water*vec2(.67,1.1)-vec2(.35*sin(t),.11*cos(t)));
+ float glints=bell((current-.531+.14*h)*49.)*(.08+spark)*(.3+2.*sat(h*3.+.1));
+ vec3 col=vec3(.005,.004,.013)+vec3(.117,.025,.033)*(.32+fres)*(.32+1.5*current);
+ col+=vec3(.86,.27,.072)*glints*fade;
+ col+=vec3(.47,.128,.055)*lane*(.1+.87*bell(alignment*2.7))*(.22+.78*current);
+ col+=vec3(2.49,.844,.296)*bell(alignment*5.8)*(.35+fine)*(.35+.65*lane);
+ col+=vec3(.31,.075,.036)*pow(sat(.5+h*2.4),3.)*(.054+spark)*(.3+fres);
+ col=mix(col,vec3(.164,.046,.032)+vec3(.398,.141,.051)*lane,1.-S(.0,.061,-rd.y));
+ float wake=rings(q,time);
+ float churn=bell((length(q-vec2(time<10.?-5.38:5.38,0.))-1.47*max(0.,time<10.?4.12-time:time-13.17))*.84);
+ float event=time<10.?1.-S(5.33,9.,time):S(11.26,13.4,time);
+ float shade=bell((time-10.)/3.66);
+ col*=mix(vec3(.53,.49,.57),vec3(.35,.28,.47),shade);
+ col+=vec3(.002,.001,.003);
+ col+=S(1.,2.05,time)*(1.-S(16.5,19.,time))*vec3(1.41,.55,.11)*event*(.026+spark+sq(wake)*(.21+current))*churn;
+ float trail=bell((q.x-clamp(phase(time)*7.,-5.38,5.38))*.28)*bell(.43*q.y);
+ col+=vec3(.71,.284,.054)*trail*(.146+.96*spark)*S(2.,6.,time)*(1.-S(14.,18.,time));
+ float horizon=1.-S(.0,.012,-rd.y);
+ col=mix(col,vec3(.164,.041,.028)+vec3(.37,.131,.058)/(1.+12.*dot(rd-sun,rd-sun)),horizon);
+ float defocus=.48*(1.-S(3.,7.,d))+.83*S(.046,.39,fp);
+ color=vec4(col,defocus);
+}
+`;
+const shape=`#version 300 es
+precision highp float;
+precision highp int;
+uniform float clockTime;
+#define time (clockTime+1.)
+uniform vec2 size,orbit;
+#define S smoothstep
+#define sat(x) clamp(x,0.,1.)
+const float PI=3.14159265;
+const float TAU=6.2831853;
+float sq(float a){return a*a;}
+float bell(float x){return exp(-x*x);}
+mat2 turn(float a){float c=cos(a),s=sin(a);return mat2(c,s,-s,c);}
+float seed(vec2 p){
+ vec3 a=fract(p.xyx*vec3(.1031,.103,.0973));
+ a+=dot(a,a.yzx+33.33);
+ return fract((a.x+a.y)*a.z);
+}
+float noise2(vec2 p){
+ vec2 i=floor(p),a=fract(p);a=a*a*(3.-2.*a);
+ return mix(mix(seed(i),seed(i+vec2(1,0)),a.x),mix(seed(i+vec2(0,1)),seed(i+1.),a.x),a.y);
+}
+float fbm(vec2 p){
+ float h=0.,a=.52;
+ for(int j=0;j<6;j++){h+=a*noise2(p);a*=.494;p=mat2(1.61,1.27,-1.27,1.61)*p+7.34;}
+ return h;
+}
+float phase(float t){
+ float w=t-10.;
+ return .129*w+.00115*w*w*w;
+}
+vec3 eye,right,up,forward;
+float lens;
+void camera(){
+ float t=time;
+ float k=phase(t);
+ float limit=.76857143;
+ float focus=abs(k)<limit-.23?k:sign(k)*(limit-sq(max(0.,limit+.23-abs(k)))/.92);
+ float steady=S(1.,4.8,t)*(1.-S(15.8,19.,t));
+ float lift=S(2.7,9.7,t)-S(10.4,17.2,t);
+ float angle=.39*sin(TAU*(t-1.)/18.)+.055*sin(TAU*(t-1.)/9.)+orbit.x;
+ float dist=10.86-2.36*bell((t-5.3)/2.13)-1.68*bell((t-10.)/2.38)-.72*bell((t-14.)/1.92);
+ dist=mix(10.5,dist,steady);
+ float tall=S(.72,1.48,size.y/size.x);
+ dist*=1.+tall*(.365-.142*bell((t-5.9)/2.35)-.13*bell((t-14.2)/2.03));
+ vec3 target=vec3(7.*focus,.51+3.29*lift+.81*bell((t-6.1)/1.66)+1.01*bell((t-14.57)/1.43),-.18);
+ target.y-=.38*bell((t-8.78)/1.21);
+ target.x+=.72*(bell((t-5.)/2.15)-bell((t-15.)/2.4));
+ target.xy=mix(vec2(7.*focus,1.16),target.xy,steady);
+ eye=vec3(target.x+sin(angle)*dist,.68+1.51*S(1.,5.,t)-.51*lift-.91*S(12.,16.,t)+orbit.y*2.,cos(angle)*dist);
+ eye.y=max(.46,mix(1.18,eye.y,steady));
+ forward=normalize(target-eye);
+ right=normalize(cross(forward,vec3(0,1,0)));
+ up=cross(right,forward);
+ float bank=.036*sin(.66*t)*lift;
+ vec3 across=right*cos(bank)+up*sin(bank);
+ up=cross(across,forward);right=across;
+ lens=mix(1.055,.91,tall)*min(size.x,size.y);
+}
+vec4 project(vec3 p){
+ vec3 v=p-eye;
+ float d=dot(v,forward);
+ return vec4(2.*lens*vec2(dot(v,right),dot(v,up))/size,d*1.001-.18,d);
+}
+// The head and shoulder girdle share a frame. Two trailing sections flex
+// independently so that banking never changes the span of a fluke.
+vec3 place(vec3 p,int part,float t){
+ float k=phase(t);
+ float pitch=atan(-1.885714*k)-.067+.035*cos(.91*t);
+ float bank=.31*sin(.495*t-3.11)-.042;
+ float spine=part>=3?-4.32:(part>0?1.16:clamp(p.x,-4.32,1.36));
+ float bend=S(.0,4.21,-spine);
+ float wave=sin(.965*t-1.74);
+ float arch=.63+.28*wave;
+ vec2 curve=vec2(7.*k,4.29-6.6*k*k);
+ float s=spine;
+ // Integral of a unit tangent with varying curvature.
+ for(int j=0;j<5;j++){
+   float u=s*(float(j)+.5)*.2;
+   float ang=pitch+arch*S(-.87,4.58,-u)-.14*S(.0,1.5,u);
+   curve+=(s*.2)*vec2(cos(ang),sin(ang));
+ }
+ float ang=pitch+arch*S(-.87,4.58,-s)-.14*S(.0,1.5,s);
+ if(part>=3)ang+=.37*sin(.965*t-2.77);
+ float roll=bank+(.58+.20*sin(.65*t))*bend;
+ vec2 yz=turn(roll)*p.yz;
+ vec2 point=curve+turn(ang)*vec2(p.x-s,yz.x);
+ return vec3(point,yz.y+.18*sin(t*.69)+.31*bend*sin(t*.77));
+}
+float bumps(float u){
+ return pow(.5+.5*cos(201.*u+.48*sin(80.*u)),3.);
+}
+vec3 surface(vec2 uv,int part,float t){
+ float u=uv.x,a=TAU*uv.y;
+ float h=sin(a),z=cos(a), side=(part==1||part==3)?1.:-1.;
+ vec3 p;
+ if(part==0){
+   float x=4.57-9.21*u;
+   float tip=sqrt(max(.0,1.-sq(max(0.,1.-u/.195))));
+   float head=(1.-S(.14,.355,u));
+   float jaw=.43-.59*S(.013,.294,u);
+   float lip=bell((h-jaw)*25.)*(1.-S(.235,.312,u));
+   float keel=.151+.99*bell((u-.346)/.365)+.074*bell((u-.346)/.158)-.088*S(.71,.955,u);
+   float wide=tip*(.87+.32*S(0.,.34,u))*(1.-.951*S(.315,.975,u))+.052*S(.68,.88,u);
+   float deep=tip*(keel+.08*S(.77,.955,u));
+   float bump=.038*bumps(u)*head*(bell((h-jaw-.18)*10.)+pow(max(0.,h),32.));
+   float throat=S(.35,.93,-h)*(1.-S(.37,.61,u));
+   float rib=pow(.5+.5*cos(72.*a+.62*sin(10.*u)),3.)*throat;
+   float fin=.337*bell((u-.678)*(u<.678?24.:64.))*pow(max(h,0.),38.);
+   float y=h*deep+(.205-.195*S(.01,.32,u))*head+.045*bell((u-.32)*7.)+fin;
+   y+=bump*h-.024*rib;
+   float breadth=wide*(1.-.061*lip+.021*throat)+bump;
+   p=vec3(x,y,z*breadth);
+ }else if(part<3){
+   float stroke=.5+.5*cos(.62*(t-9.44));
+   float sweep=.41+.34*stroke+.22*S(11.,14.,t);
+   float drop=.32+.35*stroke+.085*side*sin(t*.68);
+   float span=3.25*u;
+   float root=.435*(1.-u);
+   float chord=root+pow(max(0.,4.*u*(1.-u)),.59)*(.47-.21*u);
+   float scoop=.075*sin(PI*u);
+   float scallop=.045*sin(61.*u+.9*sin(17.*u))*S(.28,.84,z)*S(.08,.31,u)*(1.-S(.78,1.,u));
+   float foil=chord*z+scallop;
+   float along=span*cos(drop)+scoop;
+   float x=1.23-along*sin(sweep)-.24*u*u+foil*cos(sweep);
+   float y=-.285-span*sin(drop)+.16*u*u+.206*h*(1.-u*u)+foil*(.42-.88*u);
+   float b=.68+along*cos(sweep)+foil*sin(sweep)*(.61+.39*u);
+   p=vec3(x,y,side*b);
+ }else{
+   float lead= -3.90-.32*sqrt(u)-1.28*u*u;
+   float trail=-5.05-.48*(1.-exp(-11.*u))+.17*sin(PI*u);
+   float width=.5*(lead-trail);
+   float x=.5*(lead+trail)+width*z;
+   float scallop=.023*sin(76.*u)*S(.48,.93,-z);
+   float y=.17*h*max(.0,width)/.79+.17*u*u-.085*sin(PI*u)+.095*z*width;
+   p=vec3(x+scallop,y,side*2.17*u);
+ }
+ return place(p,part,t);
+}
+out vec3 pos,normal;
+out vec2 ab;
+flat out int part;
+void main(){
+ camera();
+ int id=gl_VertexID;
+ part=0;
+ int nx=192,ny=96;
+ if(id>=18721){
+   id-=18721;
+   part=id/1885+1;
+   id%=1885;nx=64;ny=28;
+ }
+ ab=vec2(id%(nx+1),id/(nx+1))/vec2(nx,ny);
+ pos=surface(ab,part,time);
+
+ vec3 U=surface(vec2(min(ab.x+.001,.99999),ab.y),part,time)-surface(vec2(max(ab.x-.001,.00001),ab.y),part,time);
+ vec3 V=surface(vec2(clamp(ab.x,.0001,.9999),ab.y+.001),part,time)-surface(vec2(clamp(ab.x,.0001,.9999),ab.y-.001),part,time);
+ normal=normalize(cross(U,V));
+ gl_Position=project(pos);
+}
+`;
+const skin=`#version 300 es
+precision highp float;
+precision highp int;
+uniform float clockTime;
+#define time (clockTime+1.)
+uniform vec2 size,orbit;
+#define S smoothstep
+#define sat(x) clamp(x,0.,1.)
+const float PI=3.14159265;
+const float TAU=6.2831853;
+float sq(float a){return a*a;}
+float bell(float x){return exp(-x*x);}
+mat2 turn(float a){float c=cos(a),s=sin(a);return mat2(c,s,-s,c);}
+float seed(vec2 p){
+ vec3 a=fract(p.xyx*vec3(.1031,.103,.0973));
+ a+=dot(a,a.yzx+33.33);
+ return fract((a.x+a.y)*a.z);
+}
+float noise2(vec2 p){
+ vec2 i=floor(p),a=fract(p);a=a*a*(3.-2.*a);
+ return mix(mix(seed(i),seed(i+vec2(1,0)),a.x),mix(seed(i+vec2(0,1)),seed(i+1.),a.x),a.y);
+}
+float fbm(vec2 p){
+ float h=0.,a=.52;
+ for(int j=0;j<6;j++){h+=a*noise2(p);a*=.494;p=mat2(1.61,1.27,-1.27,1.61)*p+7.34;}
+ return h;
+}
+float phase(float t){
+ float w=t-10.;
+ return .129*w+.00115*w*w*w;
+}
+vec3 eye,right,up,forward;
+float lens;
+void camera(){
+ float t=time;
+ float k=phase(t);
+ float limit=.76857143;
+ float focus=abs(k)<limit-.23?k:sign(k)*(limit-sq(max(0.,limit+.23-abs(k)))/.92);
+ float steady=S(1.,4.8,t)*(1.-S(15.8,19.,t));
+ float lift=S(2.7,9.7,t)-S(10.4,17.2,t);
+ float angle=.39*sin(TAU*(t-1.)/18.)+.055*sin(TAU*(t-1.)/9.)+orbit.x;
+ float dist=10.86-2.36*bell((t-5.3)/2.13)-1.68*bell((t-10.)/2.38)-.72*bell((t-14.)/1.92);
+ dist=mix(10.5,dist,steady);
+ float tall=S(.72,1.48,size.y/size.x);
+ dist*=1.+tall*(.365-.142*bell((t-5.9)/2.35)-.13*bell((t-14.2)/2.03));
+ vec3 target=vec3(7.*focus,.51+3.29*lift+.81*bell((t-6.1)/1.66)+1.01*bell((t-14.57)/1.43),-.18);
+ target.y-=.38*bell((t-8.78)/1.21);
+ target.x+=.72*(bell((t-5.)/2.15)-bell((t-15.)/2.4));
+ target.xy=mix(vec2(7.*focus,1.16),target.xy,steady);
+ eye=vec3(target.x+sin(angle)*dist,.68+1.51*S(1.,5.,t)-.51*lift-.91*S(12.,16.,t)+orbit.y*2.,cos(angle)*dist);
+ eye.y=max(.46,mix(1.18,eye.y,steady));
+ forward=normalize(target-eye);
+ right=normalize(cross(forward,vec3(0,1,0)));
+ up=cross(right,forward);
+ float bank=.036*sin(.66*t)*lift;
+ vec3 across=right*cos(bank)+up*sin(bank);
+ up=cross(across,forward);right=across;
+ lens=mix(1.055,.91,tall)*min(size.x,size.y);
+}
+vec4 project(vec3 p){
+ vec3 v=p-eye;
+ float d=dot(v,forward);
+ return vec4(2.*lens*vec2(dot(v,right),dot(v,up))/size,d*1.001-.18,d);
+}
+in vec3 pos,normal;
+in vec2 ab;
+flat in int part;
+out vec4 color;
+void main(){
+ float water=pos.y+.036+.076*sin(pos.x*3.5+time*4.)*cos(4.*pos.z-time);
+ if(water<.0)discard;
+ camera();
+ vec3 v=normalize(eye-pos);
+ vec3 n=normalize(normal);
+ if(dot(n,v)<0.)n=-n;
+ float edge=1.-abs(dot(n,v));
+ float u=ab.x, a=TAU*ab.y;
+ float y=sin(a);
+ float belly=part==0?S(.24,.55,-y):.17;
+ float mouth=.43-.59*S(.013,.294,u);
+ float jaw=(1.-S(.235,.312,u))*bell((y-mouth)*48.);
+ vec2 st=part==0?vec2(u*8.,y*1.66+.04*cos(a)):vec2(ab.x*2.5,cos(a)*.64);
+ float ink=fbm(st*vec2(1.39,2.37)+vec2(time*.21,0.));
+ float flame=fbm(st*vec2(1.65,3.6)+vec2(ink,.75*ink)+vec2(.33*time,0.));
+ float silk=st.y+.094*sin(st.x*2.3+.9*time)+.102*ink+.038*flame;
+ float line=abs(fract(silk*16.)-.5);
+ float pix=16.*fwidth(silk);
+ float ridge=mix(1.-S(.02,.065+min(.17,pix*.55),line),.105,S(.18,.9,pix));
+ float r=abs(fract((flame+.06*ink)*5.)-.5);
+ float leaf=mix(1.-S(.007,.04+min(.08,fwidth(flame)*3.),r),.09,S(.025,.118,fwidth(flame)));
+ vec2 grid=vec2(st.x*51.,silk*37.);
+ float h=seed(floor(grid));
+ float speck=(1.-S(.04,.32,length(fract(grid)-.5)))*S(.64,.98,h);
+ speck*=1.-S(.77,1.9,length(fwidth(grid)));
+ float plaits=a*72.+.62*sin(u*10.);
+ float grooves=pow(.5+.5*cos(plaits),4.)*belly*(1.-S(.36,.62,u))*(1.-S(.03,.109,fwidth(a)));
+ float patina=fbm(st*vec2(5.2,10.));
+ float spot=S(.61,.76,patina)*S(.34,.69,ink);
+ float fins=part==0?0.:S(.15,.86,cos(a));
+
+ vec3 gold=vec3(1.,.46,.091);
+ vec3 metal=mix(vec3(.012,.012,.021),vec3(.32,.182,.11),belly);
+ metal+=vec3(.31,.174,.08)*spot+vec3(.14,.095,.065)*fins;
+ float light=sat(dot(n,normalize(vec3(-.46,.61,.72))));
+ float flick=bell((u-.18*time+1.46)*5.);
+ vec3 col=metal*(.27+light*.87+flame*.47)*(.51+patina);
+ float rim=sat(dot(n,normalize(vec3(-.37,.68,-.61))));
+ col+=vec3(1.,.48,.19)*pow(rim,3.)*(.72+.63*patina);
+ col+=vec3(.36,.34,.42)*pow(sat(dot(n,normalize(vec3(.1,.84,.49)))),10.)*(.13+.69*patina);
+ col+=gold*(.005+.27*pow(edge,3.))*(.55+ink);
+ col+=mix(vec3(1.,.16,.032),vec3(1.,.74,.39),S(.3,.67,ink))*(.014+flame*flame*1.08)*(.265*ridge+leaf*.12+speck*1.33+1.36*grooves+.11*flick);
+ col+=vec3(1.,.5,.12)*pow(edge,7.)*1.44;
+ float veins=bell((flame-.47)*56.)*.47+bell((flame-.52)*95.)*.3;
+ col+=vec3(.42,.124,.025)*veins*(.23+.77*ink);
+ if(part==0){
+   vec2 socket=vec2((u-.286)*8.35, (y+.053)*1.22);
+   float eyeDist=length(socket);
+   float shoulder=bell((u-.395)*16.)*bell((y+.36+1.83*(u-.39))*5.);
+   col*=1.-.66*shoulder;
+   col+=gold*.16*bell((y-mouth+.049)*49.)*(1.-S(.242,.31,u));
+   col*=1.-.98*max(jaw,1.-S(.071,.12,eyeDist));
+   col+=gold*bell((eyeDist-.041)*139.)*(.102+.32*S(-.03,.035,-socket.y));
+   col+=vec3(1.,.88,.58)*bell(length(socket-vec2(-.015,.017))*88.)*2.8;
+ }else if(part<3){
+   col*=vec3(1.,.83,.68)*(.14+.77*S(.19,.75,u)+.15*fins);
+   col+=vec3(.31,.086,.013)*(.14+.65*fins)*ridge;
+ }
+ col+=vec3(.86,.5,.19)*bell(water*10.)*(.12+2.*patina);
+ color=vec4(col,0.);
+}
+`;
+const spray=`#version 300 es
+precision highp float;
+precision highp int;
+uniform float clockTime;
+#define time (clockTime+1.)
+uniform vec2 size,orbit;
+#define S smoothstep
+#define sat(x) clamp(x,0.,1.)
+const float PI=3.14159265;
+const float TAU=6.2831853;
+float sq(float a){return a*a;}
+float bell(float x){return exp(-x*x);}
+mat2 turn(float a){float c=cos(a),s=sin(a);return mat2(c,s,-s,c);}
+float seed(vec2 p){
+ vec3 a=fract(p.xyx*vec3(.1031,.103,.0973));
+ a+=dot(a,a.yzx+33.33);
+ return fract((a.x+a.y)*a.z);
+}
+float noise2(vec2 p){
+ vec2 i=floor(p),a=fract(p);a=a*a*(3.-2.*a);
+ return mix(mix(seed(i),seed(i+vec2(1,0)),a.x),mix(seed(i+vec2(0,1)),seed(i+1.),a.x),a.y);
+}
+float fbm(vec2 p){
+ float h=0.,a=.52;
+ for(int j=0;j<6;j++){h+=a*noise2(p);a*=.494;p=mat2(1.61,1.27,-1.27,1.61)*p+7.34;}
+ return h;
+}
+float phase(float t){
+ float w=t-10.;
+ return .129*w+.00115*w*w*w;
+}
+vec3 eye,right,up,forward;
+float lens;
+void camera(){
+ float t=time;
+ float k=phase(t);
+ float limit=.76857143;
+ float focus=abs(k)<limit-.23?k:sign(k)*(limit-sq(max(0.,limit+.23-abs(k)))/.92);
+ float steady=S(1.,4.8,t)*(1.-S(15.8,19.,t));
+ float lift=S(2.7,9.7,t)-S(10.4,17.2,t);
+ float angle=.39*sin(TAU*(t-1.)/18.)+.055*sin(TAU*(t-1.)/9.)+orbit.x;
+ float dist=10.86-2.36*bell((t-5.3)/2.13)-1.68*bell((t-10.)/2.38)-.72*bell((t-14.)/1.92);
+ dist=mix(10.5,dist,steady);
+ float tall=S(.72,1.48,size.y/size.x);
+ dist*=1.+tall*(.365-.142*bell((t-5.9)/2.35)-.13*bell((t-14.2)/2.03));
+ vec3 target=vec3(7.*focus,.51+3.29*lift+.81*bell((t-6.1)/1.66)+1.01*bell((t-14.57)/1.43),-.18);
+ target.y-=.38*bell((t-8.78)/1.21);
+ target.x+=.72*(bell((t-5.)/2.15)-bell((t-15.)/2.4));
+ target.xy=mix(vec2(7.*focus,1.16),target.xy,steady);
+ eye=vec3(target.x+sin(angle)*dist,.68+1.51*S(1.,5.,t)-.51*lift-.91*S(12.,16.,t)+orbit.y*2.,cos(angle)*dist);
+ eye.y=max(.46,mix(1.18,eye.y,steady));
+ forward=normalize(target-eye);
+ right=normalize(cross(forward,vec3(0,1,0)));
+ up=cross(right,forward);
+ float bank=.036*sin(.66*t)*lift;
+ vec3 across=right*cos(bank)+up*sin(bank);
+ up=cross(across,forward);right=across;
+ lens=mix(1.055,.91,tall)*min(size.x,size.y);
+}
+vec4 project(vec3 p){
+ vec3 v=p-eye;
+ float d=dot(v,forward);
+ return vec4(2.*lens*vec2(dot(v,right),dot(v,up))/size,d*1.001-.18,d);
+}
+// The head and shoulder girdle share a frame. Two trailing sections flex
+// independently so that banking never changes the span of a fluke.
+vec3 place(vec3 p,int part,float t){
+ float k=phase(t);
+ float pitch=atan(-1.885714*k)-.067+.035*cos(.91*t);
+ float bank=.31*sin(.495*t-3.11)-.042;
+ float spine=part>=3?-4.32:(part>0?1.16:clamp(p.x,-4.32,1.36));
+ float bend=S(.0,4.21,-spine);
+ float wave=sin(.965*t-1.74);
+ float arch=.63+.28*wave;
+ vec2 curve=vec2(7.*k,4.29-6.6*k*k);
+ float s=spine;
+ // Integral of a unit tangent with varying curvature.
+ for(int j=0;j<5;j++){
+   float u=s*(float(j)+.5)*.2;
+   float ang=pitch+arch*S(-.87,4.58,-u)-.14*S(.0,1.5,u);
+   curve+=(s*.2)*vec2(cos(ang),sin(ang));
+ }
+ float ang=pitch+arch*S(-.87,4.58,-s)-.14*S(.0,1.5,s);
+ if(part>=3)ang+=.37*sin(.965*t-2.77);
+ float roll=bank+(.58+.20*sin(.65*t))*bend;
+ vec2 yz=turn(roll)*p.yz;
+ vec2 point=curve+turn(ang)*vec2(p.x-s,yz.x);
+ return vec3(point,yz.y+.18*sin(t*.69)+.31*bend*sin(t*.77));
+}
+float bumps(float u){
+ return pow(.5+.5*cos(201.*u+.48*sin(80.*u)),3.);
+}
+vec3 surface(vec2 uv,int part,float t){
+ float u=uv.x,a=TAU*uv.y;
+ float h=sin(a),z=cos(a), side=(part==1||part==3)?1.:-1.;
+ vec3 p;
+ if(part==0){
+   float x=4.57-9.21*u;
+   float tip=sqrt(max(.0,1.-sq(max(0.,1.-u/.195))));
+   float head=(1.-S(.14,.355,u));
+   float jaw=.43-.59*S(.013,.294,u);
+   float lip=bell((h-jaw)*25.)*(1.-S(.235,.312,u));
+   float keel=.151+.99*bell((u-.346)/.365)+.074*bell((u-.346)/.158)-.088*S(.71,.955,u);
+   float wide=tip*(.87+.32*S(0.,.34,u))*(1.-.951*S(.315,.975,u))+.052*S(.68,.88,u);
+   float deep=tip*(keel+.08*S(.77,.955,u));
+   float bump=.038*bumps(u)*head*(bell((h-jaw-.18)*10.)+pow(max(0.,h),32.));
+   float throat=S(.35,.93,-h)*(1.-S(.37,.61,u));
+   float rib=pow(.5+.5*cos(72.*a+.62*sin(10.*u)),3.)*throat;
+   float fin=.337*bell((u-.678)*(u<.678?24.:64.))*pow(max(h,0.),38.);
+   float y=h*deep+(.205-.195*S(.01,.32,u))*head+.045*bell((u-.32)*7.)+fin;
+   y+=bump*h-.024*rib;
+   float breadth=wide*(1.-.061*lip+.021*throat)+bump;
+   p=vec3(x,y,z*breadth);
+ }else if(part<3){
+   float stroke=.5+.5*cos(.62*(t-9.44));
+   float sweep=.41+.34*stroke+.22*S(11.,14.,t);
+   float drop=.32+.35*stroke+.085*side*sin(t*.68);
+   float span=3.25*u;
+   float root=.435*(1.-u);
+   float chord=root+pow(max(0.,4.*u*(1.-u)),.59)*(.47-.21*u);
+   float scoop=.075*sin(PI*u);
+   float scallop=.045*sin(61.*u+.9*sin(17.*u))*S(.28,.84,z)*S(.08,.31,u)*(1.-S(.78,1.,u));
+   float foil=chord*z+scallop;
+   float along=span*cos(drop)+scoop;
+   float x=1.23-along*sin(sweep)-.24*u*u+foil*cos(sweep);
+   float y=-.285-span*sin(drop)+.16*u*u+.206*h*(1.-u*u)+foil*(.42-.88*u);
+   float b=.68+along*cos(sweep)+foil*sin(sweep)*(.61+.39*u);
+   p=vec3(x,y,side*b);
+ }else{
+   float lead= -3.90-.32*sqrt(u)-1.28*u*u;
+   float trail=-5.05-.48*(1.-exp(-11.*u))+.17*sin(PI*u);
+   float width=.5*(lead-trail);
+   float x=.5*(lead+trail)+width*z;
+   float scallop=.023*sin(76.*u)*S(.48,.93,-z);
+   float y=.17*h*max(.0,width)/.79+.17*u*u-.085*sin(PI*u)+.095*z*width;
+   p=vec3(x+scallop,y,side*2.17*u);
+ }
+ return place(p,part,t);
+}
+out vec3 fire;
+uint hash1(uint n){
+ n=(n ^ (n>>16u))*0x7feb352du;
+ n=(n ^ (n>>15u))*0x846ca68bu;
+ return n ^ (n>>16u);
+}
+float rand(uint n){return float(hash1(n))*(1./4294967296.);}
+void main(){
+ camera();
+ uint i=uint(gl_VertexID);
+ float a=rand(i+9403u),b=rand(i+2275821u),c=rand(i+4908u),f=rand(i+1729u),e=rand(i+923477u);
+ float t=time;
+ float light=.0;
+ float width=1.;
+ vec3 p=vec3(0.);
+ vec3 tint=mix(vec3(1.,.207,.035),vec3(1.,.718,.307),b);
+ if(i<66000u){
+   // Streamlines separate from the skin, dragged down by gravity.
+   float strand=floor(a*345.);
+   float u=rand(uint(strand)+20443u);
+   float angle=rand(uint(strand)+572u);
+   int part=u<.72?0:1+int((u-.72)*14.285);
+   float k=part==0?u/.72:fract((u-.72)*14.285);
+   float trail=(.13+1.73*rand(uint(strand)+31u));
+   float age=trail*sq(c);
+   vec2 coords=vec2(k+.004*age*sin(e*TAU),angle+.004*age*sin(f*TAU));
+   p=surface(clamp(coords,0.,1.),part,t-age*.89);
+   float spin=TAU*angle+sin(t+strand)*age;
+   float extent=(.09+.41*age)*age;
+   p+=vec3(-age*.89,extent*sin(spin)-.91*age*age,extent*cos(spin));
+   p+=vec3(b-.5,e-.5,f-.5)*(.04+.16*age*age);
+   light=(.037+.46*pow(f,8.))*(1.-.84*c)*S(.0,.12,p.y);
+   width=1.21+1.39*e*e;
+ }else if(i<110000u){
+   float age=2.17*a;
+   int part=i<96000u?0:1+int(e*4.);
+   p=surface(vec2(b,f),part,t-.74*age);
+   float ang=TAU*f;
+   p+=vec3(-age*(.1+.78*e),(.42+c)*sin(ang)*age-1.27*age*age,(.5+c)*cos(ang)*age);
+   p+=vec3(.22*sin(p.z*3.+t),.18*cos(p.x*2.+t),.23*sin(t+p.y*1.61))*age;
+   light=(.07+1.35*pow(e,9.))*(1.-a)*S(.01,.23,p.y);
+   width=1.62+2.95*pow(c,3.);
+ }else if(i<182000u){
+   // Two displaced crowns of spray share the same ripples as the sea.
+   float side=i<146000u?-1.:1.;
+   float start=side<0.?3.66:12.67;
+   float age=t-start-(side<0.?3.32:3.6)*sq(c);
+   float ang=a*TAU;
+   float v=(side<0.?1.:1.12)*(.87+1.39*b)*(.56+.6*pow(.5+.5*sin(ang*17.+9.*c),4.));
+   float r=(.37+.72*e)+age*v*.72;
+   p=vec3(side*5.38+r*cos(ang),age*(v*2.81-1.96*age),r*sin(ang));
+   p.x+=age*.44+1.31*(c-.36)+.58*side;
+   p.y+=.11*e;
+   light=(.06+1.96*pow(f,6.))*S(.0,.23,p.y)*S(.0,.14,age)*(1.-S(1.56,3.3,age));
+   width=1.89+3.71*sq(e);
+   if(e<.37){
+     float veil=1.+7.*b;
+     width*=veil;
+     light*=1.25/(veil*veil);
+     p.y*=.73;
+   }
+ }else if(i<218000u){
+   float side=i<200000u?-1.:1.;
+   float age=side<0.?max(0.,4.15-t):max(0.,t-13.17);
+   float rad=age*1.47+.22+sq(c)*2.16;
+   float th=a*TAU+rad*.78+sin(b*32.+age)*.04;
+   p=vec3(5.4*side+rad*cos(th),.045+.13*f+sq(e)*.61*bell(age-.9),rad*sin(th));
+   p.y+=.12*sin(p.x*1.81+p.z+t)+.11*sq(c);
+   light=(.055+.83*pow(b,6.))*S(.01,.15,p.y);
+   light*=side<0.?S(1.,1.95,t)*(1.-S(4.,5.55,t)):S(12.94,13.83,t)*(1.-S(3.1,5.8,age));
+   width=1.36+2.21*e;
+ }else{
+   p=vec3((a-.5)*32.+10.76*(t-1.)/18.,fract(c+(t-1.)/18.)*9.,b*17.-6.);
+   p.x+=.66*sin(p.y+(t-1.)*TAU/9.+f*TAU);
+   light=(.046+.76*pow(f,7.))*S(.0,.87,p.y)*(1.-S(5.,9.,p.y));
+   width=1.6+2.4*e;
+ }
+ gl_Position=project(p);
+ float depth=gl_Position.w;
+ float pointScale=lens/max(.41,depth)*.011;
+ float blur=max(0.,(4.-depth)*.61);
+ gl_PointSize=clamp(pointScale*(width+blur*6.),2.25,42.);
+ fire=tint*light*min(1.,sq(width*pointScale/gl_PointSize))*S(.67,2.1,depth);
+ if(light<.0005||depth<.46||p.y<0.)gl_Position=vec4(-4.,0.,0.,1.);
+}
+`;
+const drop=`#version 300 es
+precision highp float;
+in vec3 fire;
+out vec4 color;
+void main(){
+ vec2 delta=gl_PointCoord-.5;
+ color=vec4(fire*exp(-16.*dot(delta,delta)),0.);
+}
+`;
+const blurSource=`#version 300 es
+precision highp float;
+in vec2 uv;
+uniform sampler2D src;
+out vec4 color;
+void main(){
+ vec2 d=1./vec2(textureSize(src,0));
+ vec2 a=d*vec2(.765,.765),b=vec2(a.x,-a.y);
+ color=texture(src,uv)*.20+.20*(texture(src,uv+a)+texture(src,uv-a)+texture(src,uv+b)+texture(src,uv-b));
+}
+`;
+const post=`#version 300 es
+precision highp float;
+in vec2 uv;
+uniform sampler2D t0,t1,t2,t3,t4,t5;
+uniform vec2 size;
+uniform float clockTime;
+out vec4 color;
+vec3 soft(sampler2D tex,vec2 coord){
+ vec2 d=.54/vec2(textureSize(tex,0));
+ vec2 e=vec2(d.x,-d.y);
+ return .25*(texture(tex,coord+d).rgb + texture(tex,coord-d).rgb +
+              texture(tex,coord+e).rgb + texture(tex,coord-e).rgb);
+}
+void main(){
+ vec2 p=uv-.5;
+ vec4 subject=texture(t0,uv);
+ vec3 a=texture(t1,uv).rgb,b=texture(t2,uv).rgb;
+ vec3 c=mix(subject.rgb,mix(a,b,.38),subject.a);
+ vec3 halo=a*.14+b*.16+texture(t3,uv).rgb*.23+soft(t4,uv)*.33+soft(t5,uv)*.48;
+ vec3 flare=vec3(0.);
+ for(int i=-5;i<=5;i++){
+   float k=float(i)/5.;
+   flare+=max(texture(t4,uv+vec2(k*.375*size.y/size.x,0.)).rgb-.43,0.)*(1.-abs(k)*.8);
+ }
+ c+=flare*vec3(.012,.015,.019)+halo*vec3(.181,.134,.118);
+ c*=1.17/(1.+dot(p,p)*2.2);
+ 
+ c=clamp((c*(2.51*c+.03))/(c*(2.43*c+.59)+.14),0.,1.);
+ vec3 rgb=pow(c,vec3(.454545));
+ rgb=mix(rgb,vec3(dot(rgb,vec3(.23,.68,.09))),.091);
+ rgb=rgb*vec3(.996,.966,.925)+vec3(.012,.014,.027)*(1.-rgb);
+ vec2 cell=gl_FragCoord.xy+mod(floor(clockTime*60.+.5),1080.)*vec2(17.,5.);
+ float grain=fract(52.982*fract(dot(cell,vec2(.06711056,.00583715))));
+ color=vec4(rgb+.019*(grain-.5),1.);
+}
+`;
+const screenCanvas = document.querySelector('canvas');
+const film = document.querySelector('video');
+const g = screenCanvas.getContext('webgl2', {
+  alpha: false, depth: false, stencil: false, antialias: false,
+  powerPreference: 'high-performance'
+});
+let useVideo = false, playing = true, seconds = 0, previous = 0;
+let lookX = 0, lookY = 0, targetX = 0, targetY = 0, drag = null;
+let ticket = 0;
+
+function useFilm() {
+  if (useVideo) return;
+  useVideo = true;
+  cancelAnimationFrame(ticket);
+  screenCanvas.hidden = true;
+  film.hidden = false;
+  film.muted = true;
+
+  film.src = 'pleamar.mp4';
+  function frameFilm(){
+    const relative=(innerWidth/innerHeight)/(16/9);
+    if(film.style)film.style.objectFit=relative<.88||relative>1.13 ? 'contain':'cover';
+  }
+  addEventListener('resize',frameFilm);
+  frameFilm();
+  film.addEventListener('loadedmetadata', () => {
+    if (seconds > 0) film.currentTime = seconds;
+  }, {once:true});
+  if (playing) film.play().catch(() => {film.controls = true});
+}
+function toggle() {
+  if (useVideo) {
+    if (film.paused) film.play(); else film.pause();
+    return;
+  }
+  playing = !playing;
+  screenCanvas.setAttribute('aria-label',playing ? 'Pausar Pleamar' : 'Reanudar Pleamar');
+}
+screenCanvas.onpointerdown = e => {
+  if (drag) return;
+  drag = {id:e.pointerId, x:e.clientX, y:e.clientY, ax:targetX, ay:targetY, moved:false};
+  screenCanvas.setPointerCapture(e.pointerId);
+};
+screenCanvas.onpointermove = e => {
+  if (e.pointerId !== drag?.id) return;
+  const dx=e.clientX-drag.x, dy=e.clientY-drag.y;
+  if (Math.hypot(dx,dy)>5) drag.moved=true;
+  if (!drag.moved) return;
+  targetX=Math.max(-1.18,Math.min(1.18,drag.ax+dx*1.86/innerWidth));
+  targetY=Math.max(-.96,Math.min(.96,drag.ay-dy*1.68/innerHeight));
+};
+screenCanvas.onpointerup = e => {
+  if (drag?.id!==e.pointerId) return;
+  if (!drag.moved) toggle();
+  drag=null;
+};
+screenCanvas.onpointercancel = () => {drag=null};
+film.onclick = () => {if (!film.controls) toggle()};
+addEventListener('keydown', e=>{
+  if (e.key===' ' || e.key==='Enter') {e.preventDefault();toggle()}
+  if (e.key==='ArrowLeft'||e.key==='ArrowRight') {
+    const delta=e.key==='ArrowLeft'?-1:1;
+    if (useVideo) film.currentTime=(film.currentTime+delta+18)%18;
+    else seconds=(seconds+delta+18)%18;
+  }
+  if (e.key.toLowerCase()==='r') {
+    targetX=targetY=0;
+    if (useVideo) film.currentTime=0;
+    else seconds=0;
+  }
+});
+document.addEventListener('visibilitychange',()=>{previous=0});
+screenCanvas.addEventListener('webglcontextlost',e=>{e.preventDefault();useFilm()});
+
+function link(frag, vertex=full) {
+  const program = g.createProgram();
+  for (const [stage,code] of [[g.VERTEX_SHADER,vertex],[g.FRAGMENT_SHADER,frag]]) {
+    const shader=g.createShader(stage);
+    g.shaderSource(shader,code);g.compileShader(shader);
+    if (!g.getShaderParameter(shader,g.COMPILE_STATUS)) throw Error(g.getShaderInfoLog(shader));
+    g.attachShader(program,shader);g.deleteShader(shader);
+  }
+  g.linkProgram(program);
+  if (!g.getProgramParameter(program,g.LINK_STATUS)) throw Error(g.getProgramInfoLog(program));
+  const obj={program};
+  for(const name of ['clockTime','orbit','size','src']) obj[name]=g.getUniformLocation(program,name);
+  return obj;
+}
+
+function start() {
+  if (!g || (!g.getExtension('EXT_color_buffer_float')&&!g.getExtension('EXT_color_buffer_half_float'))) return useFilm();
+  const world=link(field), reduce=link(blurSource), grade=link(post);
+  const mobile=matchMedia('(pointer:coarse)').matches;
+  const whale=link(skin, shape), light=link(drop, spray);
+  const depth=g.createRenderbuffer();
+  const indices=new Uint16Array(153600);
+  let count=0,base=0;
+  for(let piece=0;piece<5;piece++){
+    const nx=piece ? 64:192, ny=piece ? 28:96;
+    for(let y=0;y<ny;y++)for(let x=0;x<nx;x++){
+      const a=base+y*(nx+1)+x, b=a+nx+1;
+      indices[count++]=a;indices[count++]=a+1;indices[count++]=b;
+      indices[count++]=a+1;indices[count++]=b+1;indices[count++]=b;
+    }
+    base+=(nx+1)*(ny+1);
+  }
+  g.bindBuffer(g.ELEMENT_ARRAY_BUFFER,g.createBuffer());
+  g.bufferData(g.ELEMENT_ARRAY_BUFFER,indices,g.STATIC_DRAW);
+  const textures=[],buffers=[];
+  g.blendFunc(g.ONE,g.ONE);
+  g.useProgram(grade.program);
+  for(let i=0;i<6;i++){
+    g.uniform1i(g.getUniformLocation(grade.program,'t'+i),i);
+    textures.push(g.createTexture());
+    buffers.push(g.createFramebuffer());
+  }
+  let w,h,quality=mobile ? .81 : 1,resizeNeeded=true;
+  addEventListener('resize',()=>{resizeNeeded=true});
+  function resize(){
+    const scale=quality*Math.min(devicePixelRatio,Math.sqrt((mobile?810000:1820000)/(innerWidth*innerHeight)));
+    w=screenCanvas.width=Math.max(64,Math.round(innerWidth*scale));
+    h=screenCanvas.height=Math.max(64,Math.round(innerHeight*scale));
+    textures.forEach((tex,i)=>{
+      g.activeTexture(g.TEXTURE0+i);g.bindTexture(g.TEXTURE_2D,tex);
+      g.texImage2D(g.TEXTURE_2D,0,g.RGBA16F,w>>i,h>>i,0,g.RGBA,g.HALF_FLOAT,null);
+      for(const key of [g.TEXTURE_MAG_FILTER,g.TEXTURE_MIN_FILTER])g.texParameteri(g.TEXTURE_2D,key,g.LINEAR);
+      for(const key of [g.TEXTURE_WRAP_S,g.TEXTURE_WRAP_T])g.texParameteri(g.TEXTURE_2D,key,g.CLAMP_TO_EDGE);
+      g.bindFramebuffer(g.FRAMEBUFFER,buffers[i]);
+      g.framebufferTexture2D(g.FRAMEBUFFER,g.COLOR_ATTACHMENT0,g.TEXTURE_2D,tex,0);
+      if(i===0){
+        g.bindRenderbuffer(g.RENDERBUFFER,depth);
+        g.renderbufferStorage(g.RENDERBUFFER,g.DEPTH_COMPONENT24,w,h);
+        g.framebufferRenderbuffer(g.FRAMEBUFFER,g.DEPTH_ATTACHMENT,g.RENDERBUFFER,depth);
+      }
+      if(g.checkFramebufferStatus(g.FRAMEBUFFER)!==g.FRAMEBUFFER_COMPLETE)throw Error('Framebuffer');
+    });
+    resizeNeeded=false;
+  }
+  let samples=0, elapsed=0, prior='', checked=false, streak=0;
+  function bind(pass){
+    g.useProgram(pass.program);
+    g.uniform1f(pass.clockTime,seconds);
+    g.uniform2f(pass.size,w,h);
+    g.uniform2f(pass.orbit,lookX,lookY);
+  }
+  // Hold the resolution during small frame-time fluctuations.
+  function budget(dt){
+    samples++;
+    elapsed+=dt;
+    if(samples<36 && elapsed<.79)return;
+    const avg=elapsed/samples;
+    let next=quality;
+    streak=avg<.0186 ? streak+1 : 0;
+    if(avg>.034)next=Math.max(.48,quality*.81);
+    else if(streak>=3){next=Math.min(1,quality*1.08);streak=0}
+    if(next!==quality){quality=next;resizeNeeded=true}
+    samples=elapsed=0;
+  }
+  // Only submit particles that can be above the waterline.
+  function drawSpray(){
+    if(seconds>2.3 && seconds<17.2)g.drawArrays(g.POINTS,0,110000);
+    if(seconds>2.6 && seconds<9.4)g.drawArrays(g.POINTS,110000,36000);
+    if(seconds>11.6)g.drawArrays(g.POINTS,146000,36000);
+    if(seconds<4.56)g.drawArrays(g.POINTS,182000,18000);
+    if(seconds>11.9)g.drawArrays(g.POINTS,200000,18000);
+    g.drawArrays(g.POINTS,218000,5000);
+  }
+  function draw(now){
+    if(useVideo)return;
+    ticket=requestAnimationFrame(draw);
+    const dt=previous?Math.min(.11,(now-previous)*.001):0;
+    previous=now;
+    if(playing)seconds=(seconds+dt)%18;
+    if(!drag&&playing){targetX*=Math.exp(-dt*3.16);targetY*=Math.exp(-dt*3.16)}
+    const k=1-Math.exp(-dt*(drag?13:9));
+    lookX+=(targetX-lookX)*k;lookY+=(targetY-lookY)*k;
+    if(playing&&dt>0&&!drag)budget(dt);
+    if(resizeNeeded){try{resize()}catch(e){useFilm();return}prior=''}
+    const key=playing ? seconds : [seconds,lookX.toFixed(5),lookY.toFixed(5)].join('/');
+    if(prior===key)return;
+    prior=key;
+    g.bindFramebuffer(g.FRAMEBUFFER,buffers[0]);g.viewport(0,0,w,h);
+    g.clear(g.DEPTH_BUFFER_BIT);
+    bind(world);
+    g.drawArrays(g.TRIANGLES,0,3);
+    g.enable(g.DEPTH_TEST);
+    if(seconds>2.45 && seconds<15.68){
+      bind(whale);
+      g.drawElements(g.TRIANGLES,count,g.UNSIGNED_SHORT,0);
+    }
+    g.enable(g.BLEND);
+    g.depthMask(false);
+    bind(light);
+    drawSpray();
+    g.depthMask(true);
+    g.disable(g.BLEND);
+    g.disable(g.DEPTH_TEST);
+    g.useProgram(reduce.program);
+    for(let i=1;i<6;i++){
+      g.bindFramebuffer(g.FRAMEBUFFER,buffers[i]);g.viewport(0,0,w>>i,h>>i);
+      g.uniform1i(reduce.src,i-1);g.drawArrays(g.TRIANGLES,0,3);
+    }
+    g.bindFramebuffer(g.FRAMEBUFFER,null);g.viewport(0,0,w,h);
+    g.useProgram(grade.program);
+    g.uniform2f(grade.size,w,h);g.uniform1f(grade.clockTime,seconds);
+    g.drawArrays(g.TRIANGLES,0,3);
+    if(!checked){checked=true;if(g.getError()!==g.NO_ERROR)useFilm()}
+  }
+  draw(performance.now());
+  previous=0;
+}
+try{start()}catch(err){console.warn(err);useFilm()}
+
+
+</script>
+</body>
+</html>
