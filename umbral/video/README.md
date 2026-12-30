@@ -1,6 +1,6 @@
 # Video de la primera edición
 
-[Reproducir con sonido](https://franpiaggio.github.io/visualizador/umbral/) · [Volver a Umbral](../)
+[Reproducir con sonido](https://franpiaggio.github.io/demos/umbral/) · [Volver a Umbral](../)
 
 Acá están los fragmentos del montaje de un minuto. `init.mp4` contiene los datos de inicialización. Los 30 segmentos, de `seg00.m4s` a `seg29.m4s`, contienen el audio y la imagen. Para reproducir la pieza completa, usá el [reproductor](../index.html) o la [lista HLS](../umbral.m3u8).
 

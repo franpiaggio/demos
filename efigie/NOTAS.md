@@ -1,8 +1,8 @@
 # Efigie
 
-[Abrir](https://franpiaggio.github.io/visualizador/efigie/) · [La estatua](https://franpiaggio.github.io/visualizador/efigie/#26) · [La mano y el águila](https://franpiaggio.github.io/visualizador/efigie/#42) · [La cara](https://franpiaggio.github.io/visualizador/efigie/#52) · [La mole](https://franpiaggio.github.io/visualizador/efigie/#70) · [El pozo](https://franpiaggio.github.io/visualizador/efigie/#96) · [Contra el sol](https://franpiaggio.github.io/visualizador/efigie/#136) · [En Shadertoy](https://www.shadertoy.com/view/7csfDB) · [Volver al proyecto](../)
+[Abrir](https://franpiaggio.github.io/demos/efigie/) · [La estatua](https://franpiaggio.github.io/demos/efigie/#26) · [La mano y el águila](https://franpiaggio.github.io/demos/efigie/#42) · [La cara](https://franpiaggio.github.io/demos/efigie/#52) · [La mole](https://franpiaggio.github.io/demos/efigie/#70) · [El pozo](https://franpiaggio.github.io/demos/efigie/#96) · [Contra el sol](https://franpiaggio.github.io/demos/efigie/#136) · [En Shadertoy](https://www.shadertoy.com/view/7csfDB) · [Volver al proyecto](../)
 
-[<img src="cover.jpg" alt="Efigie. Una estatua de piedra sentada en un trono de hormigón, con una esfera y un águila en la mano, sobre una ciudad de arena, y un edificio escalonado detrás entre la bruma" width="100%">](https://franpiaggio.github.io/visualizador/efigie/)
+[<img src="cover.jpg" alt="Efigie. Una estatua de piedra sentada en un trono de hormigón, con una esfera y un águila en la mano, sobre una ciudad de arena, y un edificio escalonado detrás entre la bruma" width="100%">](https://franpiaggio.github.io/demos/efigie/)
 
 La estatua de un tirano, de novecientos metros, sentada en medio de una ciudad de arena. Tiene los dos antebrazos sobre los apoyabrazos. Con una mano agarra la punta redonda de la piedra. En la otra sostiene una esfera que se raja bajo los dedos, con un águila parada encima. El trono tiene tres hojas de hormigón a cada lado, que le pasan la cabeza por más de trescientos cincuenta metros. Detrás, al final de una avenida, hay una mole escalonada de 1600 metros con un pozo negro en la cima. Hay una sola persona en todo el lugar.
 

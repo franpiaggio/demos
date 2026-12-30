@@ -1,6 +1,6 @@
 # Expreso del bosque
 
-[Ver la maqueta](https://franpiaggio.github.io/visualizador/bosque-expreso/) · [Partitura](compo.strudel) · [Bosque maqueta original](../bosque-maqueta/)
+[Ver la maqueta](https://franpiaggio.github.io/demos/bosque-expreso/) · [Partitura](compo.strudel) · [Bosque maqueta original](../bosque-maqueta/)
 
 La locomotora 38 cruza un viaducto, pasa por la estación El Bosque y vuelve a aparecer entre los árboles al amanecer. Cada vuelta dura 32 ciclos de Strudel, unos 50,5 segundos. El piano toca las flores de la orilla izquierda y el arpegio enciende los hongos de la derecha.
 

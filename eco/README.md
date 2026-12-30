@@ -1,8 +1,8 @@
 # Eco
 
-[<img src="cover.jpg" alt="Di-Octo vista de costado sobre una pasarela entre torres de hormigón y nubes" width="100%">](https://franpiaggio.github.io/visualizador/eco/)
+[<img src="cover.jpg" alt="Di-Octo vista de costado sobre una pasarela entre torres de hormigón y nubes" width="100%">](https://franpiaggio.github.io/demos/eco/)
 
-[Recorrido](https://franpiaggio.github.io/visualizador/eco/) · [Aproximación lateral](https://franpiaggio.github.io/visualizador/eco/?t=4) · [Plano frontal](https://franpiaggio.github.io/visualizador/eco/?t=9.5) · [Ir al cruce](https://franpiaggio.github.io/visualizador/eco/?t=13.1) · [Frente](https://franpiaggio.github.io/visualizador/eco/?vista=frente) · [Oblicua](https://franpiaggio.github.io/visualizador/eco/?vista=oblicua) · [Capas y GLSL](https://franpiaggio.github.io/visualizador/eco/?making=1)
+[Recorrido](https://franpiaggio.github.io/demos/eco/) · [Aproximación lateral](https://franpiaggio.github.io/demos/eco/?t=4) · [Plano frontal](https://franpiaggio.github.io/demos/eco/?t=9.5) · [Ir al cruce](https://franpiaggio.github.io/demos/eco/?t=13.1) · [Frente](https://franpiaggio.github.io/demos/eco/?vista=frente) · [Oblicua](https://franpiaggio.github.io/demos/eco/?vista=oblicua) · [Capas y GLSL](https://franpiaggio.github.io/demos/eco/?making=1)
 
 Desde lejos se ve el perfil de la rueda, a la altura de las torres. La cámara se acerca por un costado, se alinea con el centro y se detiene. Durante 4,6 segundos, la única referencia que cambia es la silueta de acero. Cuando las puntas se separan, la cámara atraviesa el hueco. La galería desemboca en otra vista lateral sobre las nubes.
 

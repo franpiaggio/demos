@@ -1,8 +1,8 @@
 # dune.glsl
 
-[Abrir](https://franpiaggio.github.io/visualizador/losa/codigo/) · [Desde abajo de la losa](https://franpiaggio.github.io/visualizador/losa/codigo/#0) · [El shader](dune.glsl) · [Losa, la pieza original](../NOTAS.md) · [Volver al proyecto](../../)
+[Abrir](https://franpiaggio.github.io/demos/losa/codigo/) · [Desde abajo de la losa](https://franpiaggio.github.io/demos/losa/codigo/#0) · [El shader](dune.glsl) · [Losa, la pieza original](../NOTAS.md) · [Volver al proyecto](../../)
 
-[<img src="cover.jpg" alt="El desierto de pilares con los colores de las normales, la tormenta al fondo y el código del shader en la esquina" width="100%">](https://franpiaggio.github.io/visualizador/losa/codigo/)
+[<img src="cover.jpg" alt="El desierto de pilares con los colores de las normales, la tormenta al fondo y el código del shader en la esquina" width="100%">](https://franpiaggio.github.io/demos/losa/codigo/)
 
 Losa con su propio código en pantalla. Abajo a la derecha sube el fragmento que dibuja lo que se está viendo, con algunos valores en vivo. Arranca saliendo al desierto, con la tormenta al fondo. A los tres segundos la imagen se abre por capas, y después se vuelve a armar.
 

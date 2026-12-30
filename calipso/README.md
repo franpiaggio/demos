@@ -1,6 +1,6 @@
 # Calipso · Comparador de capas
 
-[Abrir el comparador](https://franpiaggio.github.io/visualizador/demos/calipso/) · [Ver el paso a paso](../anillos/docs/calipso.md)
+[Abrir el comparador](https://franpiaggio.github.io/demos/calipso/) · [Ver el paso a paso](../anillos/docs/calipso.md)
 
 Este comparador separa la imagen de un gigante gaseoso en seis etapas para ver qué aporta cada capa de luz, color y movimiento.
 

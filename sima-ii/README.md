@@ -1,8 +1,8 @@
 # Sima II · Conjunción
 
-[Abrir la demo](https://franpiaggio.github.io/visualizador/demos/sima-ii/) · [Detenerse en el cruce](https://franpiaggio.github.io/visualizador/demos/sima-ii/#t=18.85&pause) · [Ver el shader](sima-ii.glsl)
+[Abrir la demo](https://franpiaggio.github.io/demos/sima-ii/) · [Detenerse en el cruce](https://franpiaggio.github.io/demos/sima-ii/#t=18.85&pause) · [Ver el shader](sima-ii.glsl)
 
-[![Sima II · Conjunción](portada.webp)](https://franpiaggio.github.io/visualizador/demos/sima-ii/)
+[![Sima II · Conjunción](portada.webp)](https://franpiaggio.github.io/demos/sima-ii/)
 
 Cinco lunas rodean el eclipse. Detrás, un cubo se desarma en ocho piezas y deja a la vista una serie de anillos.
 

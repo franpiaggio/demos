@@ -1,6 +1,6 @@
 # Umbral en vivo
 
-[Reproducir](https://franpiaggio.github.io/visualizador/umbral/live/) · [Ver las 15 escenas](../shadertoy/NOTAS.md#escenas) · [Volver a Umbral](../)
+[Reproducir](https://franpiaggio.github.io/demos/umbral/live/) · [Ver las 15 escenas](../shadertoy/NOTAS.md#escenas) · [Volver a Umbral](../)
 
 La pieza completa está en [`index.html`](index.html). El navegador dibuja la secuencia en WebGL 2 sin descargar videos, texturas ni audio. Si WebGL 2 falla, el botón de reproducción lleva a la primera edición en video.
 

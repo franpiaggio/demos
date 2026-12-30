@@ -1,8 +1,8 @@
 # Limbo
 
-[Abrir](https://franpiaggio.github.io/visualizador/space/limbo/) · [La tormenta](https://franpiaggio.github.io/visualizador/space/limbo/#16) · [La luna](https://franpiaggio.github.io/visualizador/space/limbo/#38) · [Las torres](https://franpiaggio.github.io/visualizador/space/limbo/#61) · [El eclipse](https://franpiaggio.github.io/visualizador/space/limbo/#71) · [Volver a Space](../)
+[Abrir](https://franpiaggio.github.io/demos/space/limbo/) · [La tormenta](https://franpiaggio.github.io/demos/space/limbo/#16) · [La luna](https://franpiaggio.github.io/demos/space/limbo/#38) · [Las torres](https://franpiaggio.github.io/demos/space/limbo/#61) · [El eclipse](https://franpiaggio.github.io/demos/space/limbo/#71) · [Volver a Space](../)
 
-[<img src="cover.jpg" alt="Un planeta de nubes a contraluz, casi todo en sombra. Un anillo de cientos de hilos le pasa por delante y se corta donde cae la sombra del planeta" width="100%">](https://franpiaggio.github.io/visualizador/space/limbo/)
+[<img src="cover.jpg" alt="Un planeta de nubes a contraluz, casi todo en sombra. Un anillo de cientos de hilos le pasa por delante y se corta donde cae la sombra del planeta" width="100%">](https://franpiaggio.github.io/demos/space/limbo/)
 
 En astronomía el limbo es el borde visible de un planeta. Casi todo pasa ahí: donde la luz llega rasante, las nubes tienen volumen y el aire se tiñe.
 

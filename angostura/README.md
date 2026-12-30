@@ -1,8 +1,8 @@
 # Quetrihué · Villa La Angostura
 
-[Ver el vuelo](https://franpiaggio.github.io/visualizador/demos/angostura/?v=3) · [Las dos bahías](https://franpiaggio.github.io/visualizador/demos/angostura/?v=3#t=14.5&pause) · [Abrir las capas](https://franpiaggio.github.io/visualizador/demos/angostura/?v=3#t=17&pause&debug) · [Seguir al velero](https://franpiaggio.github.io/visualizador/demos/angostura/?v=3#t=32)
+[Ver el vuelo](https://franpiaggio.github.io/demos/angostura/?v=3) · [Las dos bahías](https://franpiaggio.github.io/demos/angostura/?v=3#t=14.5&pause) · [Abrir las capas](https://franpiaggio.github.io/demos/angostura/?v=3#t=17&pause&debug) · [Seguir al velero](https://franpiaggio.github.io/demos/angostura/?v=3#t=32)
 
-[![Vista aérea del istmo de Quetrihué entre Bahía Brava y Bahía Mansa](portada.webp)](https://franpiaggio.github.io/visualizador/demos/angostura/?v=3)
+[![Vista aérea del istmo de Quetrihué entre Bahía Brava y Bahía Mansa](portada.webp)](https://franpiaggio.github.io/demos/angostura/?v=3)
 
 En [Bandurrias](../bandurrias/) el vuelo se orientaba por los techos de San Martín de los Andes. Acá la referencia es la estrecha franja de bosque que le dio nombre a Villa La Angostura. El giro deja ver las dos orillas del mismo lago sin entrar al centro.
 
@@ -10,10 +10,10 @@ En [Bandurrias](../bandurrias/) el vuelo se orientaba por los techos de San Mart
 
 | Tiempo | Qué se ve |
 | --- | --- |
-| [0–9 s](https://franpiaggio.github.io/visualizador/demos/angostura/?v=3#t=0) | El mirador Bahía Mansa, las rocas y el bosque de la península de Quetrihué. |
-| [9–21 s](https://franpiaggio.github.io/visualizador/demos/angostura/?v=3#t=9) | La cámara gana altura. El muelle largo de Bahía Brava queda a la izquierda. El muelle Modesta Victoria entra por la derecha, sobre Bahía Mansa. La isla Fray Menéndez aparece detrás. |
-| [21–32 s](https://franpiaggio.github.io/visualizador/demos/angostura/?v=3#t=21) | El giro hacia el este deja entrever El Messidor, entre los árboles de la ladera. La cámara baja sobre los amarres. |
-| [32–60 s](https://franpiaggio.github.io/visualizador/demos/angostura/?v=3#t=32) | El velero sale hacia el sudeste. La cámara alcanza su estela, baja a menos de dos metros del agua y lo acompaña de costado. |
+| [0–9 s](https://franpiaggio.github.io/demos/angostura/?v=3#t=0) | El mirador Bahía Mansa, las rocas y el bosque de la península de Quetrihué. |
+| [9–21 s](https://franpiaggio.github.io/demos/angostura/?v=3#t=9) | La cámara gana altura. El muelle largo de Bahía Brava queda a la izquierda. El muelle Modesta Victoria entra por la derecha, sobre Bahía Mansa. La isla Fray Menéndez aparece detrás. |
+| [21–32 s](https://franpiaggio.github.io/demos/angostura/?v=3#t=21) | El giro hacia el este deja entrever El Messidor, entre los árboles de la ladera. La cámara baja sobre los amarres. |
+| [32–60 s](https://franpiaggio.github.io/demos/angostura/?v=3#t=32) | El velero sale hacia el sudeste. La cámara alcanza su estela, baja a menos de dos metros del agua y lo acompaña de costado. |
 
 ![Mapa con la trayectoria de la cámara en rojo y el rumbo del velero en amarillo](recorrido.webp)
 

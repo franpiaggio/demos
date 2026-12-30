@@ -1,6 +1,6 @@
 # Tacto
 
-[Tocar las láminas](https://franpiaggio.github.io/visualizador/tornasol/tacto/) · [Volver a Tornasol](../)
+[Tocar las láminas](https://franpiaggio.github.io/demos/tornasol/tacto/) · [Volver a Tornasol](../)
 
 Las cincuenta láminas de [Láminas](../laminas/), para tocar. Son el mismo shader 2D y las mismas composiciones, en las mismas ocho familias, y cada familia responde al dedo a su manera. Al soltar, todo vuelve solo a su lugar. No tiene sonido.
 

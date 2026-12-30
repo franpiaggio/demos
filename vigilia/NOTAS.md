@@ -1,8 +1,8 @@
 # Vigilia
 
-[Abrir](https://franpiaggio.github.io/visualizador/vigilia/) · [La oscuridad](https://franpiaggio.github.io/visualizador/vigilia/#22.5) · [Los faroles desde arriba](https://franpiaggio.github.io/visualizador/vigilia/#42) · [El primer rayo](https://franpiaggio.github.io/visualizador/vigilia/#65.5) · [Los haces de costado](https://franpiaggio.github.io/visualizador/vigilia/#99) · [Volver al proyecto](../)
+[Abrir](https://franpiaggio.github.io/demos/vigilia/) · [La oscuridad](https://franpiaggio.github.io/demos/vigilia/#22.5) · [Los faroles desde arriba](https://franpiaggio.github.io/demos/vigilia/#42) · [El primer rayo](https://franpiaggio.github.io/demos/vigilia/#65.5) · [Los haces de costado](https://franpiaggio.github.io/demos/vigilia/#99) · [Volver al proyecto](../)
 
-[<img src="cover.jpg" alt="Vigilia, dos alas de hormigón con tres anillos entre la bruma, y un haz de luz que cae sobre una multitud" width="100%">](https://franpiaggio.github.io/visualizador/vigilia/)
+[<img src="cover.jpg" alt="Vigilia, dos alas de hormigón con tres anillos entre la bruma, y un haz de luz que cae sobre una multitud" width="100%">](https://franpiaggio.github.io/demos/vigilia/)
 
 Dos alas de hormigón sostienen tres anillos macizos, apoyados uno sobre el otro. La más alta pasa los 1.200 metros y el anillo grande mide más de 700. La luz pasa por los huecos, cruza la bruma y cae sobre casi 25.000 personas que esperan un eclipse. Cuando el sol se tapa, más de la mitad enciende un farol, y desde arriba se ve qué forman: el dibujo de la luz que las iluminaba. Hay una sola persona afuera. El diseño es propio y no copia un monumento real.
 

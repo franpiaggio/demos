@@ -1,8 +1,8 @@
 # Mole
 
-[Abrir](https://franpiaggio.github.io/visualizador/mole/) · [En el muro](https://franpiaggio.github.io/visualizador/mole/#28) · [En el pozo](https://franpiaggio.github.io/visualizador/mole/#62) · [Volver al proyecto](../)
+[Abrir](https://franpiaggio.github.io/demos/mole/) · [En el muro](https://franpiaggio.github.io/demos/mole/#28) · [En el pozo](https://franpiaggio.github.io/demos/mole/#62) · [Volver al proyecto](../)
 
-[<img src="cover.jpg" alt="Mole, cuchillas de hormigón en arco sobre agua negra y un ojo de luz al fondo" width="100%">](https://franpiaggio.github.io/visualizador/mole/)
+[<img src="cover.jpg" alt="Mole, cuchillas de hormigón en arco sobre agua negra y un ojo de luz al fondo" width="100%">](https://franpiaggio.github.io/demos/mole/)
 
 Una toma continua por un memorial de hormigón que no existe. Las cuchillas miden 400 metros y el muro no se termina de ver. Una persona parada al lado de un farol da la medida. La referencia son los memoriales yugoslavos de los sesenta y setenta: aletas radiales, facetas, muros partidos. Ninguna forma copia un monumento real.
 

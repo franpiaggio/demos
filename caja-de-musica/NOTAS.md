@@ -1,6 +1,6 @@
 # Caja de música
 
-[Abrir Caja de música](https://franpiaggio.github.io/visualizador/caja-de-musica/) · [Partitura](compo.strudel) · [Todas las demos](../)
+[Abrir Caja de música](https://franpiaggio.github.io/demos/caja-de-musica/) · [Partitura](compo.strudel) · [Todas las demos](../)
 
 La [composición de Sonar](../sonar/compo.strudel) se convierte en el mecanismo de una caja de música. Sobre una mesa de nogal, a la luz de una lámpara, cada púa representa una nota de la partitura.
 

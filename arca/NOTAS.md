@@ -1,16 +1,16 @@
 # Arca
 
-[Abrir](https://franpiaggio.github.io/visualizador/arca/) · [Making of](https://franpiaggio.github.io/visualizador/arca/?making=1) · [Esfera armilar](https://franpiaggio.github.io/visualizador/arca/?edificio=1#46) · [Pirámides](https://franpiaggio.github.io/visualizador/arca/?edificio=2#46) · [Losas](https://franpiaggio.github.io/visualizador/arca/?edificio=3#46) · [Hormigón](../hormigon/)
+[Abrir](https://franpiaggio.github.io/demos/arca/) · [Making of](https://franpiaggio.github.io/demos/arca/?making=1) · [Esfera armilar](https://franpiaggio.github.io/demos/arca/?edificio=1#46) · [Pirámides](https://franpiaggio.github.io/demos/arca/?edificio=2#46) · [Losas](https://franpiaggio.github.io/demos/arca/?edificio=3#46) · [Hormigón](../hormigon/)
 
-[<img src="cover.jpg" alt="Una esfera de aros dorados suspendida entre galerías de hormigón, frente a once pórticos circulares" width="100%">](https://franpiaggio.github.io/visualizador/arca/)
+[<img src="cover.jpg" alt="Una esfera de aros dorados suspendida entre galerías de hormigón, frente a once pórticos circulares" width="100%">](https://franpiaggio.github.io/demos/arca/)
 
 A 2,3 kilómetros de la entrada se ve una rendija entre dos torres. La cámara sigue el puente en línea recta y cruza la compuerta a los diez segundos. Adentro, el recorrido cambia con cada edificio.
 
 | Edificio | Recorrido |
 | --- | --- |
-| [I · Círculo](https://franpiaggio.github.io/visualizador/arca/?edificio=1) | La cámara vira a la derecha para rodear una esfera armilar y vuelve al eje entre arcos. Al fondo giran once coronas de hormigón. |
-| [II · Triángulo](https://franpiaggio.github.io/visualizador/arca/?edificio=2) | Baja hacia la izquierda junto a dos pirámides que giran en sentidos opuestos. Los pórticos triangulares se alinean y dejan ver el tercer edificio. |
-| [III · Cuadrado](https://franpiaggio.github.io/visualizador/arca/?edificio=3) | Sube por encima de once losas suspendidas. Al atravesar los últimos marcos vuelve a aparecer el círculo del primer edificio. |
+| [I · Círculo](https://franpiaggio.github.io/demos/arca/?edificio=1) | La cámara vira a la derecha para rodear una esfera armilar y vuelve al eje entre arcos. Al fondo giran once coronas de hormigón. |
+| [II · Triángulo](https://franpiaggio.github.io/demos/arca/?edificio=2) | Baja hacia la izquierda junto a dos pirámides que giran en sentidos opuestos. Los pórticos triangulares se alinean y dejan ver el tercer edificio. |
+| [III · Cuadrado](https://franpiaggio.github.io/demos/arca/?edificio=3) | Sube por encima de once losas suspendidas. Al atravesar los últimos marcos vuelve a aparecer el círculo del primer edificio. |
 
 Cada edificio dura **46 segundos**. A los **2 min 18 s** empieza el making of de **54 segundos**. A los **3 min 12 s** la cámara vuelve al inicio. Todo corre en [un HTML](index.html) con WebGL 2 y Web Audio. Arranca en silencio.
 
@@ -22,17 +22,17 @@ Cada edificio dura **46 segundos**. A los **2 min 18 s** empieza el making of de
 | `←` y `→` | Saltar entre las nueve partes de cada edificio. En el making of, saltar entre las etapas del shader. |
 | `B` | Abrir el making of o volver al inicio del recorrido. |
 | `C` o `</>` | Mostrar u ocultar el código en el making of. |
-| [`?making=0`](https://franpiaggio.github.io/visualizador/arca/?making=0) | Repetir únicamente el recorrido por los tres edificios. |
-| [`#49`](https://franpiaggio.github.io/visualizador/arca/#49) | Ir al marcador 49, en la sala de galerías. |
-| [`?ritmo=1.5`](https://franpiaggio.github.io/visualizador/arca/?ritmo=1.5) | Acelerar la toma. Admite valores entre 0.25 y 3. |
+| [`?making=0`](https://franpiaggio.github.io/demos/arca/?making=0) | Repetir únicamente el recorrido por los tres edificios. |
+| [`#49`](https://franpiaggio.github.io/demos/arca/#49) | Ir al marcador 49, en la sala de galerías. |
+| [`?ritmo=1.5`](https://franpiaggio.github.io/demos/arca/?ritmo=1.5) | Acelerar la toma. Admite valores entre 0.25 y 3. |
 
 Con movimiento reducido, un toque pone en marcha la cámara.
 
 ## Making of
 
-Al salir del tercer edificio, la cámara vuelve a acercarse al primero. El shader muestra las [normales](https://franpiaggio.github.io/visualizador/arca/#making-4.4) y la [cantidad de pasos por rayo](https://franpiaggio.github.io/visualizador/arca/#making-7.8). En la [vista en planta](https://franpiaggio.github.io/visualizador/arca/#making-12.6), cada círculo indica cuánto puede avanzar un rayo antes de volver a consultar la distancia a la estructura. El plano usa la misma función `map` de la escena. Los siete pasos de ese rayo se calcularon de antemano para la posición de la cámara frente a la entrada.
+Al salir del tercer edificio, la cámara vuelve a acercarse al primero. El shader muestra las [normales](https://franpiaggio.github.io/demos/arca/#making-4.4) y la [cantidad de pasos por rayo](https://franpiaggio.github.io/demos/arca/#making-7.8). En la [vista en planta](https://franpiaggio.github.io/demos/arca/#making-12.6), cada círculo indica cuánto puede avanzar un rayo antes de volver a consultar la distancia a la estructura. El plano usa la misma función `map` de la escena. Los siete pasos de ese rayo se calcularon de antemano para la posición de la cámara frente a la entrada.
 
-Al cruzar la compuerta se ven la [profundidad](https://franpiaggio.github.io/visualizador/arca/#making-18), la [oclusión ambiental](https://franpiaggio.github.io/visualizador/arca/#making-21.3), el [color del material](https://franpiaggio.github.io/visualizador/arca/#making-25), la [iluminación](https://franpiaggio.github.io/visualizador/arca/#making-28) y el [resplandor](https://franpiaggio.github.io/visualizador/arca/#making-30.8). Las capas vuelven a juntarse frente a la esfera armilar.
+Al cruzar la compuerta se ven la [profundidad](https://franpiaggio.github.io/demos/arca/#making-18), la [oclusión ambiental](https://franpiaggio.github.io/demos/arca/#making-21.3), el [color del material](https://franpiaggio.github.io/demos/arca/#making-25), la [iluminación](https://franpiaggio.github.io/demos/arca/#making-28) y el [resplandor](https://franpiaggio.github.io/demos/arca/#making-30.8). Las capas vuelven a juntarse frente a la esfera armilar.
 
 Tocá una miniatura para fijar esa capa mientras la cámara avanza. **Auto** retoma la secuencia y **Full** muestra la imagen terminada. El botón de salto vuelve al comienzo del recorrido.
 

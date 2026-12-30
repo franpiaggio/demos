@@ -1,8 +1,8 @@
 # Vela
 
-[Abrir](https://franpiaggio.github.io/visualizador/vela/) · [El farol](https://franpiaggio.github.io/visualizador/vela/#26) · [Una sola luz, desde arriba](https://franpiaggio.github.io/visualizador/vela/#43) · [El primer rayo](https://franpiaggio.github.io/visualizador/vela/#65.5) · [La sombra](https://franpiaggio.github.io/visualizador/vela/#97) · [La estructura otra vez](https://franpiaggio.github.io/visualizador/vela/#106.5) · [Volver al proyecto](../)
+[Abrir](https://franpiaggio.github.io/demos/vela/) · [El farol](https://franpiaggio.github.io/demos/vela/#26) · [Una sola luz, desde arriba](https://franpiaggio.github.io/demos/vela/#43) · [El primer rayo](https://franpiaggio.github.io/demos/vela/#65.5) · [La sombra](https://franpiaggio.github.io/demos/vela/#97) · [La estructura otra vez](https://franpiaggio.github.io/demos/vela/#106.5) · [Volver al proyecto](../)
 
-[<img src="cover.jpg" alt="Vela, una persona con un farol, a lo lejos, frente a tres anillos de hormigón y un sol eclipsado" width="100%">](https://franpiaggio.github.io/visualizador/vela/)
+[<img src="cover.jpg" alt="Vela, una persona con un farol, a lo lejos, frente a tres anillos de hormigón y un sol eclipsado" width="100%">](https://franpiaggio.github.io/demos/vela/)
 
 La estructura de [Vigilia](../vigilia/NOTAS.md), sin la multitud. Queda una sola persona, siempre a lo lejos: la cámara nunca se le acerca a menos de 57 metros. Camina sobre cemento mojado hasta donde cae la luz, mira el eclipse y enciende el único farol. Cuando vuelve el día lo apaga y se va, y a mitad de camino se da vuelta. El diseño es propio y no copia un monumento real.
 

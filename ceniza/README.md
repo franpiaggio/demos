@@ -2,7 +2,7 @@
 
 Un plano secuencia de 43 segundos en WebGL 2 y GLSL explora el salto de escala entre una calle y los anillos del planeta que la rodean.
 
-[Ver desde el comienzo](https://franpiaggio.github.io/visualizador/demos/ceniza/) · [Órbita](https://franpiaggio.github.io/visualizador/demos/ceniza/#orbita) · [Final](https://franpiaggio.github.io/visualizador/demos/ceniza/#final)
+[Ver desde el comienzo](https://franpiaggio.github.io/demos/ceniza/) · [Órbita](https://franpiaggio.github.io/demos/ceniza/#orbita) · [Final](https://franpiaggio.github.io/demos/ceniza/#final)
 
 ## Controles
 

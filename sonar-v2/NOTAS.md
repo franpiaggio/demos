@@ -1,6 +1,6 @@
 # Sonar v2
 
-[Abrir Sonar v2](https://franpiaggio.github.io/visualizador/sonar-v2/) · [Partitura](compo.strudel) · [Todas las demos](../)
+[Abrir Sonar v2](https://franpiaggio.github.io/demos/sonar-v2/) · [Partitura](compo.strudel) · [Todas las demos](../)
 
 Segunda versión de [Sonar](../sonar/NOTAS.md). Misma composición y mismo sistema (pilares, orbe central, código dibujado en la escena, teclado), con estos cambios:
 

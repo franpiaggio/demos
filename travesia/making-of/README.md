@@ -1,20 +1,20 @@
 # Travesía · Making of
 
-[Ver desde el comienzo](https://franpiaggio.github.io/visualizador/demos/travesia/making-of/) · [Volver al barco](https://franpiaggio.github.io/visualizador/demos/travesia/making-of/#t=28) · [Corto original](../)
+[Ver desde el comienzo](https://franpiaggio.github.io/demos/travesia/making-of/) · [Volver al barco](https://franpiaggio.github.io/demos/travesia/making-of/#t=28) · [Corto original](../)
 
 La pasada completa dura 28 segundos. La cámara vuelve al velero mientras el barco sigue su rumbo. Las capas se retiran hasta llegar al degradado de coordenadas. El recorrido dura 55 segundos.
 
 | Tiempo | Qué se ve |
 | --- | --- |
-| [00:00](https://franpiaggio.github.io/visualizador/demos/travesia/making-of/) | El lago y el velero con bruma baja |
-| [00:28](https://franpiaggio.github.io/visualizador/demos/travesia/making-of/#t=28) | Regreso de la cámara |
-| [00:35](https://franpiaggio.github.io/visualizador/demos/travesia/making-of/#t=35) | Se retira la luz que dispersa la bruma |
-| [00:38](https://franpiaggio.github.io/visualizador/demos/travesia/making-of/#t=38) | Se ven las normales de las olas y el reflejo liso |
-| [00:40](https://franpiaggio.github.io/visualizador/demos/travesia/making-of/#t=40) | El plano de agua vuelve a ser una cuadrícula |
-| [00:42](https://franpiaggio.github.io/visualizador/demos/travesia/making-of/#t=42) | Se retiran el cielo de atardecer, el bosque y los materiales |
-| [00:44](https://franpiaggio.github.io/visualizador/demos/travesia/making-of/#t=44) | Desaparecen las velas, el aparejo y el casco |
-| [00:48](https://franpiaggio.github.io/visualizador/demos/travesia/making-of/#t=48) | Curvas de nivel y relieve |
-| [00:52](https://franpiaggio.github.io/visualizador/demos/travesia/making-of/#t=52) | El degradado inicial, con rojo en el eje horizontal y verde en el vertical |
+| [00:00](https://franpiaggio.github.io/demos/travesia/making-of/) | El lago y el velero con bruma baja |
+| [00:28](https://franpiaggio.github.io/demos/travesia/making-of/#t=28) | Regreso de la cámara |
+| [00:35](https://franpiaggio.github.io/demos/travesia/making-of/#t=35) | Se retira la luz que dispersa la bruma |
+| [00:38](https://franpiaggio.github.io/demos/travesia/making-of/#t=38) | Se ven las normales de las olas y el reflejo liso |
+| [00:40](https://franpiaggio.github.io/demos/travesia/making-of/#t=40) | El plano de agua vuelve a ser una cuadrícula |
+| [00:42](https://franpiaggio.github.io/demos/travesia/making-of/#t=42) | Se retiran el cielo de atardecer, el bosque y los materiales |
+| [00:44](https://franpiaggio.github.io/demos/travesia/making-of/#t=44) | Desaparecen las velas, el aparejo y el casco |
+| [00:48](https://franpiaggio.github.io/demos/travesia/making-of/#t=48) | Curvas de nivel y relieve |
+| [00:52](https://franpiaggio.github.io/demos/travesia/making-of/#t=52) | El degradado inicial, con rojo en el eje horizontal y verde en el vertical |
 
 ## Controles
 

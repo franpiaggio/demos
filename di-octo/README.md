@@ -1,8 +1,8 @@
 # Di-Octo
 
-[<img src="cover.jpg" alt="Treinta y seis brazos curvos de acero se pliegan en el patio de una torre de hormigón" width="100%">](https://franpiaggio.github.io/visualizador/di-octo/)
+[<img src="cover.jpg" alt="Treinta y seis brazos curvos de acero se pliegan en el patio de una torre de hormigón" width="100%">](https://franpiaggio.github.io/demos/di-octo/)
 
-[Recorrido](https://franpiaggio.github.io/visualizador/di-octo/) · [Vista oblicua en pausa](https://franpiaggio.github.io/visualizador/di-octo/?vista=foto&pausa=1) · [Frente](https://franpiaggio.github.io/visualizador/di-octo/?vista=frente) · [Perfil](https://franpiaggio.github.io/visualizador/di-octo/?vista=perfil) · [Capas y GLSL](https://franpiaggio.github.io/visualizador/di-octo/?making=1)
+[Recorrido](https://franpiaggio.github.io/demos/di-octo/) · [Vista oblicua en pausa](https://franpiaggio.github.io/demos/di-octo/?vista=foto&pausa=1) · [Frente](https://franpiaggio.github.io/demos/di-octo/?vista=frente) · [Perfil](https://franpiaggio.github.io/demos/di-octo/?vista=perfil) · [Capas y GLSL](https://franpiaggio.github.io/demos/di-octo/?making=1)
 
 Estudio independiente de **Di-Octo** (2015), obra cinética de **Anthony Howe**. La versión de Hormigón amplía la escultura hasta la escala de un edificio. El patio, la pasarela y las figuras son parte de esta puesta en escena.
 

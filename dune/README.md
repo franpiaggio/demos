@@ -1,10 +1,10 @@
 # Dune
 
-[Ver el corto](https://franpiaggio.github.io/visualizador/demos/dune/) · [Versión con un fragment shader y Three.js](https://franpiaggio.github.io/visualizador/demos/dune/three/) · [Código GLSL](three/dune.frag)
+[Ver el corto](https://franpiaggio.github.io/demos/dune/) · [Versión con un fragment shader y Three.js](https://franpiaggio.github.io/demos/dune/three/) · [Código GLSL](three/dune.frag)
 
 ¿Qué hace que una nave parezca enorme en medio del espacio vacío? Primero se ven unos puntos que salen de una abertura en sombra. Al seguirlos, la cámara revela que eran transportes enteros. Unos segundos después, ya en el desierto, algo muchísimo más grande asoma detrás de ellos.
 
-[![La flota sobre las dunas](portada.webp)](https://franpiaggio.github.io/visualizador/demos/dune/#desierto)
+[![La flota sobre las dunas](portada.webp)](https://franpiaggio.github.io/demos/dune/#desierto)
 
 ## Recorrer el plano
 
@@ -12,10 +12,10 @@ Tocá o presioná la barra espaciadora para pausar. Arrastrá sobre la imagen pa
 
 | Tecla | Tramo |
 | --- | --- |
-| 1 | [Salida del carguero](https://franpiaggio.github.io/visualizador/demos/dune/#salida) |
-| 2 | [Órbita](https://franpiaggio.github.io/visualizador/demos/dune/#orbita) |
-| 3 | [Descenso](https://franpiaggio.github.io/visualizador/demos/dune/#descenso) |
-| 4 | [Desierto](https://franpiaggio.github.io/visualizador/demos/dune/#desierto) |
+| 1 | [Salida del carguero](https://franpiaggio.github.io/demos/dune/#salida) |
+| 2 | [Órbita](https://franpiaggio.github.io/demos/dune/#orbita) |
+| 3 | [Descenso](https://franpiaggio.github.io/demos/dune/#descenso) |
+| 4 | [Desierto](https://franpiaggio.github.io/demos/dune/#desierto) |
 
 ## Dentro de la escena
 

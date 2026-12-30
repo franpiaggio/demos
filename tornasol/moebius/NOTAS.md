@@ -1,8 +1,8 @@
 # Möbius
 
-[Abrir la pieza](https://franpiaggio.github.io/visualizador/tornasol/moebius/?v=2#7) · [Ir al corte](https://franpiaggio.github.io/visualizador/tornasol/moebius/?desde=38&v=2#7) · [Volver a Tornasol](../)
+[Abrir la pieza](https://franpiaggio.github.io/demos/tornasol/moebius/?v=2#7) · [Ir al corte](https://franpiaggio.github.io/demos/tornasol/moebius/?desde=38&v=2#7) · [Volver a Tornasol](../)
 
-[<img src="cover.jpg?v=2" alt="El mar de luz rubí y turquesa se abre por el centro de la cinta de Möbius" width="100%">](https://franpiaggio.github.io/visualizador/tornasol/moebius/?desde=38&v=2#7)
+[<img src="cover.jpg?v=2" alt="El mar de luz rubí y turquesa se abre por el centro de la cinta de Möbius" width="100%">](https://franpiaggio.github.io/demos/tornasol/moebius/?desde=38&v=2#7)
 
 El vuelo empieza sobre las olas de [Órbita](../orbita/). Cuando la cámara se aleja, se ve la media vuelta que da la superficie antes de cerrarse. La cinta se abre a lo largo de su línea central. Las dos mitades siguen unidas por la torsión y forman un solo lazo del doble de largo.
 

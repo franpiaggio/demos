@@ -1,8 +1,8 @@
 # Atlas
 
-[Abrir](https://franpiaggio.github.io/visualizador/tornasol/atlas/) · [Con las formas de la portada](https://franpiaggio.github.io/visualizador/tornasol/atlas/#7) · [Volver a Tornasol](../)
+[Abrir](https://franpiaggio.github.io/demos/tornasol/atlas/) · [Con las formas de la portada](https://franpiaggio.github.io/demos/tornasol/atlas/#7) · [Volver a Tornasol](../)
 
-[<img src="cover.jpg" alt="Atlas, un mundo cubierto de curvas de nivel verdes, mares azules y costas de cobre, entre otras esferas unidas por bandas de luz" width="100%">](https://franpiaggio.github.io/visualizador/tornasol/atlas/#7)
+[<img src="cover.jpg" alt="Atlas, un mundo cubierto de curvas de nivel verdes, mares azules y costas de cobre, entre otras esferas unidas por bandas de luz" width="100%">](https://franpiaggio.github.io/demos/tornasol/atlas/#7)
 
 El recorrido de [Órbita](../orbita/) con otro dibujo. Acá la luz no son cintas: son curvas de nivel. Un mapa emerge desde su cima, curva por curva. La cámara se inclina y el mapa resulta ser un relieve: se vuela bajo sobre tierra, lagos y mar, hacia el sol. Después el vuelo frena y la cámara sube. Desde arriba vuelve a ser un mapa, y un zoom largo va mostrando sierras, continentes y, al final, la curva de un mundo unido a otros por bandas de luz. La cámara viaja a un vecino y le hace el mismo zoom al revés, hasta que su superficie vuelve a ser el mapa.
 

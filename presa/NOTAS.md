@@ -1,8 +1,8 @@
 # Presa
 
-[Abrir](https://franpiaggio.github.io/visualizador/presa/) · [En la calzada](https://franpiaggio.github.io/visualizador/presa/#15.5) · [Frente al muro](https://franpiaggio.github.io/visualizador/presa/#40) · [En el pozo](https://franpiaggio.github.io/visualizador/presa/#75) · [Volver al proyecto](../)
+[Abrir](https://franpiaggio.github.io/demos/presa/) · [En la calzada](https://franpiaggio.github.io/demos/presa/#15.5) · [Frente al muro](https://franpiaggio.github.io/demos/presa/#40) · [En el pozo](https://franpiaggio.github.io/demos/presa/#75) · [Volver al proyecto](../)
 
-[<img src="cover.jpg" alt="Presa, un muro de hormigón curvo con seis cascadas, torres encima y una puerta encendida en la base" width="100%">](https://franpiaggio.github.io/visualizador/presa/)
+[<img src="cover.jpg" alt="Presa, un muro de hormigón curvo con seis cascadas, torres encima y una puerta encendida en la base" width="100%">](https://franpiaggio.github.io/demos/presa/)
 
 Un lago negro con un campanario hundido y diez torres que se inclinan hacia el otro lado. Donde termina el agua no hay orilla: hay un muro de 900 metros. Una persona parada al lado de un farol da la medida. El diseño es propio y no copia una presa ni un monumento real.
 

@@ -1,8 +1,8 @@
 # Estallido
 
-[Abrir](https://franpiaggio.github.io/visualizador/tornasol/estallido/) · [Con las formas de la portada](https://franpiaggio.github.io/visualizador/tornasol/estallido/#7) · [Volver a Tornasol](../)
+[Abrir](https://franpiaggio.github.io/demos/tornasol/estallido/) · [Con las formas de la portada](https://franpiaggio.github.io/demos/tornasol/estallido/#7) · [Volver a Tornasol](../)
 
-[<img src="cover.jpg" alt="Estallido, cintas de luz plegadas en un túnel de ocho gajos" width="100%">](https://franpiaggio.github.io/visualizador/tornasol/estallido/#7)
+[<img src="cover.jpg" alt="Estallido, cintas de luz plegadas en un túnel de ocho gajos" width="100%">](https://franpiaggio.github.io/demos/tornasol/estallido/#7)
 
 La misma luz que [Hilo](../hilo/), con otro recorrido. Corre sola, sin gestos, y cada etapa empuja más que la anterior hasta un estallido. Dura 62 segundos y se repite. La pieza completa está en [`index.html`](index.html): un fragment shader en WebGL 2, una sola pasada, sin texturas. El sonido se genera en el navegador.
 

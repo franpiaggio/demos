@@ -1,8 +1,8 @@
 # Babel
 
-[Abrir](https://franpiaggio.github.io/visualizador/babel/) · [La torre](https://franpiaggio.github.io/visualizador/babel/#21) · [El mar de nubes](https://franpiaggio.github.io/visualizador/babel/#33) · [Los caminos de luz](https://franpiaggio.github.io/visualizador/babel/#47) · [La persona contra el sol](https://franpiaggio.github.io/visualizador/babel/#65) · [El pozo](https://franpiaggio.github.io/visualizador/babel/#78) · [La puerta](https://franpiaggio.github.io/visualizador/babel/#103) · [Volver al proyecto](../)
+[Abrir](https://franpiaggio.github.io/demos/babel/) · [La torre](https://franpiaggio.github.io/demos/babel/#21) · [El mar de nubes](https://franpiaggio.github.io/demos/babel/#33) · [Los caminos de luz](https://franpiaggio.github.io/demos/babel/#47) · [La persona contra el sol](https://franpiaggio.github.io/demos/babel/#65) · [El pozo](https://franpiaggio.github.io/demos/babel/#78) · [La puerta](https://franpiaggio.github.io/demos/babel/#103) · [Volver al proyecto](../)
 
-[<img src="cover.jpg" alt="Babel. Una torre redonda de hormigón sale de un mar de nubes y se pierde en otro, con el sol detrás y la luz que la atraviesa por ranuras" width="100%">](https://franpiaggio.github.io/visualizador/babel/)
+[<img src="cover.jpg" alt="Babel. Una torre redonda de hormigón sale de un mar de nubes y se pierde en otro, con el sol detrás y la luz que la atraviesa por ranuras" width="100%">](https://franpiaggio.github.io/demos/babel/)
 
 Una torre redonda y hueca de dos kilómetros de ancho. No se le ve ni la base ni la punta: sale de un mar de nubes y se mete en otro. La recorre una sola escalinata en espiral, con columnas de cien metros. El sol está siempre bajo y no se mueve. En cada vuelta la atraviesa de lado a lado por una ranura, sale por la cara en sombra y deja un camino de luz sobre las nubes. Adentro hay un pozo con un puente por vuelta, y en uno de esos puentes hay una sola persona.
 

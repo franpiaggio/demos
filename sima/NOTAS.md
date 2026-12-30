@@ -1,8 +1,8 @@
 # Sima
 
-[Abrir](https://franpiaggio.github.io/visualizador/sima/) · [El ojo](https://franpiaggio.github.io/visualizador/sima/#16) · [El sol entre los puentes](https://franpiaggio.github.io/visualizador/sima/#29) · [Las costillas y la puerta](https://franpiaggio.github.io/visualizador/sima/#43) · [La escalera](https://franpiaggio.github.io/visualizador/sima/#50) · [Los huecos de cerca](https://franpiaggio.github.io/visualizador/sima/#55) · [El borde](https://franpiaggio.github.io/visualizador/sima/#61) · [Volver al proyecto](../)
+[Abrir](https://franpiaggio.github.io/demos/sima/) · [El ojo](https://franpiaggio.github.io/demos/sima/#16) · [El sol entre los puentes](https://franpiaggio.github.io/demos/sima/#29) · [Las costillas y la puerta](https://franpiaggio.github.io/demos/sima/#43) · [La escalera](https://franpiaggio.github.io/demos/sima/#50) · [Los huecos de cerca](https://franpiaggio.github.io/demos/sima/#55) · [El borde](https://franpiaggio.github.io/demos/sima/#61) · [Volver al proyecto](../)
 
-[<img src="cover.jpg" alt="Sima. Un pozo de hormigón visto desde arriba, con un ojo redondo de anillos en la pared, un puente que entra en él y la misma estructura repetida más chica hacia el fondo" width="100%">](https://franpiaggio.github.io/visualizador/sima/)
+[<img src="cover.jpg" alt="Sima. Un pozo de hormigón visto desde arriba, con un ojo redondo de anillos en la pared, un puente que entra en él y la misma estructura repetida más chica hacia el fondo" width="100%">](https://franpiaggio.github.io/demos/sima/)
 
 Un pozo cuadrado de hormigón que no tiene fondo. Cada nivel es el de arriba, girado un cuarto de vuelta y 18% más chico, así que lo que abajo se ve diminuto es igual de gigante cuando la cámara llega. Las paredes tienen huecos que repiten el mismo dibujo adentro. En una hay un ojo de 380 metros, con anillos cada vez más chicos y más hondos, y un puente que entra en él. Una escalera con escalones de seis metros baja de terraza en terraza y tampoco termina.
 

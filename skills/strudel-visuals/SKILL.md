@@ -1,6 +1,6 @@
 ---
 name: strudel-visuals
-description: Vincular eventos de Strudel con una escena 2D o 3D de Visualizador. Usar al modificar la reacción a una nota, sus ecos, el resaltado de código o la sincronización de la partitura.
+description: Vincular eventos de Strudel con una escena 2D o 3D de Demos. Usar al modificar la reacción a una nota, sus ecos, el resaltado de código o la sincronización de la partitura.
 ---
 
 # De la partitura al dibujo

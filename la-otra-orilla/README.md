@@ -1,8 +1,8 @@
 # La otra orilla
 
-[Ver desde el principio](https://franpiaggio.github.io/visualizador/demos/la-otra-orilla/) · [La caída](https://franpiaggio.github.io/visualizador/demos/la-otra-orilla/#t=9) · [El reflejo](https://franpiaggio.github.io/visualizador/demos/la-otra-orilla/#t=17) · [La otra orilla](https://franpiaggio.github.io/visualizador/demos/la-otra-orilla/#t=31.72&pause)
+[Ver desde el principio](https://franpiaggio.github.io/demos/la-otra-orilla/) · [La caída](https://franpiaggio.github.io/demos/la-otra-orilla/#t=9) · [El reflejo](https://franpiaggio.github.io/demos/la-otra-orilla/#t=17) · [La otra orilla](https://franpiaggio.github.io/demos/la-otra-orilla/#t=31.72&pause)
 
-[![Una onda de luz rodea un velero en el Lácar](portada.webp)](https://franpiaggio.github.io/visualizador/demos/la-otra-orilla/)
+[![Una onda de luz rodea un velero en el Lácar](portada.webp)](https://franpiaggio.github.io/demos/la-otra-orilla/)
 
 El mismo velero de [Travesía](../travesia/) cruza el lago Lácar al atardecer. Una estrella cae cerca de la proa. Por unos segundos el lago refleja un cielo distinto del que tiene encima.
 

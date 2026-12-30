@@ -1,8 +1,8 @@
 # Escarcha
 
-[Abrir](https://franpiaggio.github.io/visualizador/tornasol/escarcha/) · [Con las formas de la portada](https://franpiaggio.github.io/visualizador/tornasol/escarcha/#7) · [Volver a Tornasol](../)
+[Abrir](https://franpiaggio.github.io/demos/tornasol/escarcha/) · [Con las formas de la portada](https://franpiaggio.github.io/demos/tornasol/escarcha/#7) · [Volver a Tornasol](../)
 
-[<img src="cover.jpg" alt="Escarcha, las cintas de luz vistas a través de facetas de cristal" width="100%">](https://franpiaggio.github.io/visualizador/tornasol/escarcha/#7)
+[<img src="cover.jpg" alt="Escarcha, las cintas de luz vistas a través de facetas de cristal" width="100%">](https://franpiaggio.github.io/demos/tornasol/escarcha/#7)
 
 Empieza en el degradado de siempre, sin hilo ni chispa. A los 4 segundos la escarcha nace sobre la cinta más brillante y se extiende de a poco: las cintas pasan a verse a través de facetas que giran y destellan como una gema. A los 27 segundos la cámara se inclina y cada faceta crece como una columna de cristal. Al final todo se quiebra y queda otra vez el degradado, así que el final empalma con el principio. Corre sola, sin gestos. Dura 52 segundos. La pieza completa está en [`index.html`](index.html): un fragment shader en WebGL 2, una sola pasada, sin texturas. El sonido se genera en el navegador.
 

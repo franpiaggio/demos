@@ -1,8 +1,8 @@
 # Sima
 
-[Abrir la demo](https://franpiaggio.github.io/visualizador/demos/sima/) · [Detenerse en el cruce](https://franpiaggio.github.io/visualizador/demos/sima/#t=17.5&pause) · [Ver el shader](sima.glsl)
+[Abrir la demo](https://franpiaggio.github.io/demos/sima-i/) · [Detenerse en el cruce](https://franpiaggio.github.io/demos/sima-i/#t=17.5&pause) · [Ver el shader](sima.glsl)
 
-[![Sima](portada.webp)](https://franpiaggio.github.io/visualizador/demos/sima/)
+[![Sima](portada.webp)](https://franpiaggio.github.io/demos/sima-i/)
 
 La grieta que divide un eclipse se abre lo justo para que pase la cámara.
 

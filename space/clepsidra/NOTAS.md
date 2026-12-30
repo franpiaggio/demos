@@ -1,8 +1,8 @@
 # Clepsidra
 
-[Abrir](https://franpiaggio.github.io/visualizador/space/clepsidra/) · [La estrella detrás de la columna](https://franpiaggio.github.io/visualizador/space/clepsidra/#6) · [La nave](https://franpiaggio.github.io/visualizador/space/clepsidra/#26) · [El huracán de arriba](https://franpiaggio.github.io/visualizador/space/clepsidra/#41) · [De día](https://franpiaggio.github.io/visualizador/space/clepsidra/#60) · [Volver a Space](../)
+[Abrir](https://franpiaggio.github.io/demos/space/clepsidra/) · [La estrella detrás de la columna](https://franpiaggio.github.io/demos/space/clepsidra/#6) · [La nave](https://franpiaggio.github.io/demos/space/clepsidra/#26) · [El huracán de arriba](https://franpiaggio.github.io/demos/space/clepsidra/#41) · [De día](https://franpiaggio.github.io/demos/space/clepsidra/#60) · [Volver a Space](../)
 
-[<img src="cover.jpg" alt="Dos planetas de nubes casi pegados. Una columna de vapor cae de uno al otro en el centro de un huracán, y una nave de carga chica pasa por delante" width="100%">](https://franpiaggio.github.io/visualizador/space/clepsidra/)
+[<img src="cover.jpg" alt="Dos planetas de nubes casi pegados. Una columna de vapor cae de uno al otro en el centro de un huracán, y una nave de carga chica pasa por delante" width="100%">](https://franpiaggio.github.io/demos/space/clepsidra/)
 
 Una clepsidra es un reloj de agua: el tiempo se mide por lo que pasa de un recipiente al otro. Acá los recipientes son dos planetas casi pegados, y lo que pasa son las nubes.
 

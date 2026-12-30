@@ -1,6 +1,6 @@
 # Cirro
 
-[Ver la demo](https://franpiaggio.github.io/visualizador/cirro/) · [Descargar el HTML](https://raw.githubusercontent.com/franpiaggio/visualizador/main/cirro/index.html)
+[Ver la demo](https://franpiaggio.github.io/demos/cirro/) · [Descargar el HTML](https://raw.githubusercontent.com/franpiaggio/demos/main/cirro/index.html)
 
 Dos golondrinas cruzan un mar de nubes. Al llegar al valle, una sube por la ladera nevada y la otra desciende hacia el lago. Cada vez que empieza el vuelo, la cámara elige una de las dos al azar.
 

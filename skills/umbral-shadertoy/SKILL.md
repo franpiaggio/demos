@@ -1,6 +1,6 @@
 ---
 name: umbral-shadertoy
-description: Adaptar, comparar o modificar escenas de Umbral entre el montaje WebGL 2 de Visualizador y los fragment shaders independientes de la galería para Shadertoy.
+description: Adaptar, comparar o modificar escenas de Umbral entre el montaje WebGL 2 de Demos y los fragment shaders independientes de la galería para Shadertoy.
 ---
 
 # De una toma de Umbral a un shader independiente

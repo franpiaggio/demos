@@ -1,8 +1,8 @@
 # Láminas
 
-[Abrir](https://franpiaggio.github.io/visualizador/tornasol/laminas/) · [Volver a Tornasol](../)
+[Abrir](https://franpiaggio.github.io/demos/tornasol/laminas/) · [Volver a Tornasol](../)
 
-[<img src="cover.jpg" alt="Láminas, ocho estudios de luz en mosaico, uno por familia" width="100%">](https://franpiaggio.github.io/visualizador/tornasol/laminas/)
+[<img src="cover.jpg" alt="Láminas, ocho estudios de luz en mosaico, uno por familia" width="100%">](https://franpiaggio.github.io/demos/tornasol/laminas/)
 
 Cincuenta estudios de luz en shader 2D, en ocho familias. Son composiciones propias: cada familia explora una técnica, con otra paleta, otra semilla y otros parámetros en cada lámina. Cada lámina es una plantilla con su color propio y puede llevar cualquiera de los colores de su familia. Se mueven apenas. El tiempo solo entra como un vaivén chico, así que respiran pero no cambian de composición.
 

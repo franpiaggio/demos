@@ -1,8 +1,8 @@
 # Geoda
 
-[Abrir](https://franpiaggio.github.io/visualizador/geoda/) · [La boca](https://franpiaggio.github.io/visualizador/geoda/#2) · [El rayo de sol](https://franpiaggio.github.io/visualizador/geoda/#6.5) · [El pasaje](https://franpiaggio.github.io/visualizador/geoda/#12.6) · [Los cubos](https://franpiaggio.github.io/visualizador/geoda/#17) · [El pozo](https://franpiaggio.github.io/visualizador/geoda/#22.6) · [La cámara](https://franpiaggio.github.io/visualizador/geoda/#24.2) · [La caída](https://franpiaggio.github.io/visualizador/geoda/#31) · [Volver al proyecto](../)
+[Abrir](https://franpiaggio.github.io/demos/geoda/) · [La boca](https://franpiaggio.github.io/demos/geoda/#2) · [El rayo de sol](https://franpiaggio.github.io/demos/geoda/#6.5) · [El pasaje](https://franpiaggio.github.io/demos/geoda/#12.6) · [Los cubos](https://franpiaggio.github.io/demos/geoda/#17) · [El pozo](https://franpiaggio.github.io/demos/geoda/#22.6) · [La cámara](https://franpiaggio.github.io/demos/geoda/#24.2) · [La caída](https://franpiaggio.github.io/demos/geoda/#31) · [Volver al proyecto](../)
 
-[<img src="cover.jpg" alt="Geoda. Un pozo oscuro lleno de huecos cuadrados se abre a una cámara blanca que se repite cada vez más chica hacia el fondo" width="100%">](https://franpiaggio.github.io/visualizador/geoda/)
+[<img src="cover.jpg" alt="Geoda. Un pozo oscuro lleno de huecos cuadrados se abre a una cámara blanca que se repite cada vez más chica hacia el fondo" width="100%">](https://franpiaggio.github.io/demos/geoda/)
 
 Una cueva que se va ordenando a medida que la cámara entra. Primero es roca, con estalactitas y un rayo de sol. Después la roca se parte en cubos, los cubos se llenan de huecos cuadrados y al final no queda nada irregular: es una cámara fractal de 162 metros de ancho. Ahí la cámara cae, y cae cada vez más rápido. Cada hueco en el que se mete es tres veces más chico que el anterior y adentro está todo otra vez.
 

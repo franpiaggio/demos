@@ -1,8 +1,8 @@
 # Travesía
 
-[Ver el corto](https://franpiaggio.github.io/visualizador/demos/travesia/) · [Making of](https://franpiaggio.github.io/visualizador/demos/travesia/making-of/) · [Cruce del sol](https://franpiaggio.github.io/visualizador/demos/travesia/#t=6.5) · [La estela](https://franpiaggio.github.io/visualizador/demos/travesia/#t=13) · [La bahía](https://franpiaggio.github.io/visualizador/demos/travesia/#t=22) · [Galería](https://franpiaggio.github.io/visualizador/demos/)
+[Ver el corto](https://franpiaggio.github.io/demos/travesia/) · [Making of](https://franpiaggio.github.io/demos/travesia/making-of/) · [Cruce del sol](https://franpiaggio.github.io/demos/travesia/#t=6.5) · [La estela](https://franpiaggio.github.io/demos/travesia/#t=13) · [La bahía](https://franpiaggio.github.io/demos/travesia/#t=22) · [Galería](https://franpiaggio.github.io/demos/cortos/)
 
-[![Un velero a contraluz en el Lácar](portada.webp)](https://franpiaggio.github.io/visualizador/demos/travesia/)
+[![Un velero a contraluz en el Lácar](portada.webp)](https://franpiaggio.github.io/demos/travesia/)
 
 Un plano secuencia de 28 segundos en el lago Lácar. A un metro y medio del agua, la cámara sigue un velero que se cruza con el sol. El punto de vista pasa por detrás de la popa, sube y se aleja. Recién entonces aparecen las luces de San Martín de los Andes.
 

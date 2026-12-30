@@ -1,8 +1,8 @@
 # Bandurrias
 
-[Ver el vuelo](https://franpiaggio.github.io/visualizador/demos/bandurrias/?v=7.2) · [Abrir capas](https://franpiaggio.github.io/visualizador/demos/bandurrias/?v=7.2#t=10.2&pause&debug) · [El bosque](https://franpiaggio.github.io/visualizador/demos/bandurrias/?v=7.2#t=10.2&pause) · [El pueblo](https://franpiaggio.github.io/visualizador/demos/bandurrias/?v=7.2#t=16) · [El velero](https://franpiaggio.github.io/visualizador/demos/bandurrias/?v=7.2#t=34) · [A contraluz](https://franpiaggio.github.io/visualizador/demos/bandurrias/?v=7.2#t=47&pause)
+[Ver el vuelo](https://franpiaggio.github.io/demos/bandurrias/?v=7.2) · [Abrir capas](https://franpiaggio.github.io/demos/bandurrias/?v=7.2#t=10.2&pause&debug) · [El bosque](https://franpiaggio.github.io/demos/bandurrias/?v=7.2#t=10.2&pause) · [El pueblo](https://franpiaggio.github.io/demos/bandurrias/?v=7.2#t=16) · [El velero](https://franpiaggio.github.io/demos/bandurrias/?v=7.2#t=34) · [A contraluz](https://franpiaggio.github.io/demos/bandurrias/?v=7.2#t=47&pause)
 
-[![Lago Lácar desde las rocas del mirador Bandurrias](portada.webp)](https://franpiaggio.github.io/visualizador/demos/bandurrias/)
+[![Lago Lácar desde las rocas del mirador Bandurrias](portada.webp)](https://franpiaggio.github.io/demos/bandurrias/)
 
 Desde las rocas de Bandurrias se ve el sol bajo sobre el Lácar. La cámara se eleva sobre el bosque y gira hacia los techos de San Martín de los Andes. Desde ahí baja hasta la estela del velero de [Travesía](../travesia/) y lo acompaña a ras del agua.
 

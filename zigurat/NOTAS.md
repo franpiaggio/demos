@@ -1,8 +1,8 @@
 # Zigurat
 
-[Abrir](https://franpiaggio.github.io/visualizador/zigurat/) · [La rampa de luz](https://franpiaggio.github.io/visualizador/zigurat/#24) · [La ciudad](https://franpiaggio.github.io/visualizador/zigurat/#40) · [La escalera](https://franpiaggio.github.io/visualizador/zigurat/#56) · [La sala](https://franpiaggio.github.io/visualizador/zigurat/#70) · [El pozo](https://franpiaggio.github.io/visualizador/zigurat/#96) · [Volver al proyecto](../)
+[Abrir](https://franpiaggio.github.io/demos/zigurat/) · [La rampa de luz](https://franpiaggio.github.io/demos/zigurat/#24) · [La ciudad](https://franpiaggio.github.io/demos/zigurat/#40) · [La escalera](https://franpiaggio.github.io/demos/zigurat/#56) · [La sala](https://franpiaggio.github.io/demos/zigurat/#70) · [El pozo](https://franpiaggio.github.io/demos/zigurat/#96) · [Volver al proyecto](../)
 
-[<img src="cover.jpg" alt="Zigurat. Una persona camina por una avenida de arena hacia dos zigurats enfrentados, uno al revés sobre el otro, y el sol pasa por la ranura que los separa" width="100%">](https://franpiaggio.github.io/visualizador/zigurat/)
+[<img src="cover.jpg" alt="Zigurat. Una persona camina por una avenida de arena hacia dos zigurats enfrentados, uno al revés sobre el otro, y el sol pasa por la ranura que los separa" width="100%">](https://franpiaggio.github.io/demos/zigurat/)
 
 Dos zigurats de hormigón y piedra, de 1.150 metros en total: uno parado y otro invertido encima. Los separa una sala de columnas de 84 metros de alto. Al atardecer el sol pasa por esa ranura y baja una rampa de luz sobre una ciudad de casas bajas, hasta una sola persona. La cámara cruza la ciudad, sube la escalera, entra en la sala y termina en un pozo escalonado con agua, donde la noche pasa en el reflejo.
 

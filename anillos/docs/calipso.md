@@ -1,4 +1,4 @@
-[← Workflow](../WORKFLOW.md) · [Abrir la toma en el visor](https://franpiaggio.github.io/visualizador/demos/anillos/#calipso?t=3.5&k=3.5&pause&m) · [GLSL completo](../shaders/calipso.glsl)
+[← Workflow](../WORKFLOW.md) · [Abrir la toma en el visor](https://franpiaggio.github.io/demos/anillos/#calipso?t=3.5&k=3.5&pause&m) · [GLSL completo](../shaders/calipso.glsl)
 
 # De una esfera a un gigante gaseoso
 
@@ -164,6 +164,6 @@ Las siguientes vistas muestran un valor por vez, sin el mapeo de tono final. Los
 | ![Color sin iluminación](img/albedo.jpg) | **`preparar_etapa albedo`** · Si el ojo se ve acá pero desaparece en el render final, revisá la intensidad de la luz y la exposición. |
 | ![Transmisión de luz solar](img/sombra.jpg) | **`preparar_etapa sombra`** · Blanco significa luz sin obstrucción. Los surcos del hemisferio sur tienen que coincidir con las franjas vistas desde el Sol. |
 
-Para comparar versiones, guardá el mismo cuadro con **S** y repetí la prueba [con la cámara inclinada](https://franpiaggio.github.io/visualizador/demos/anillos/#calipso?t=3.5&k=3.5&pause&m&x=0.46&y=0.24&z=0.21). Con **Espacio** podés ver qué detalles se mantienen estables al animar el material.
+Para comparar versiones, guardá el mismo cuadro con **S** y repetí la prueba [con la cámara inclinada](https://franpiaggio.github.io/demos/anillos/#calipso?t=3.5&k=3.5&pause&m&x=0.46&y=0.24&z=0.21). Con **Espacio** podés ver qué detalles se mantienen estables al animar el material.
 
 Para revisar la variante en WebGPU, ejecutá `node "$demo/compile.mjs"` con Naga disponible después de cada cambio de etapa. Reiniciá el servidor y abrí [el visor con estadísticas](http://127.0.0.1:8000/?stats=1#calipso?t=3.5&k=3.5&pause&m). Confirmá el motor indicado antes de comparar. El visor puede pasar a WebGL 2 si WebGPU no está disponible.

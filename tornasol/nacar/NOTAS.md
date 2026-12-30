@@ -1,8 +1,8 @@
 # Nácar
 
-[Abrir la pieza](https://franpiaggio.github.io/visualizador/tornasol/nacar/#7) · [Tocar el capullo](https://franpiaggio.github.io/visualizador/tornasol/nacar/?desde=22#7) · [Volver a Tornasol](../)
+[Abrir la pieza](https://franpiaggio.github.io/demos/tornasol/nacar/#7) · [Tocar el capullo](https://franpiaggio.github.io/demos/tornasol/nacar/?desde=22#7) · [Volver a Tornasol](../)
 
-[<img src="cover.jpg" alt="Pétalos iridiscentes alrededor de un centro de polen dorado" width="100%">](https://franpiaggio.github.io/visualizador/tornasol/nacar/#7)
+[<img src="cover.jpg" alt="Pétalos iridiscentes alrededor de un centro de polen dorado" width="100%">](https://franpiaggio.github.io/demos/tornasol/nacar/#7)
 
 Una perla cae al agua. La onda se abre en colores y, al volver, forma diez pliegues. De cada pliegue sale un pétalo. La flor se abre en tres tiempos, suelta el polen y deja otra perla suspendida sobre el agua. La cámara la sigue hasta el lugar donde empezó la caída.
 

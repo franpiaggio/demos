@@ -1,6 +1,6 @@
 # Celajes
 
-[Ver los celajes](https://franpiaggio.github.io/visualizador/tornasol/celajes/) · [Volver a Tornasol](../)
+[Ver los celajes](https://franpiaggio.github.io/demos/tornasol/celajes/) · [Volver a Tornasol](../)
 
 Veintidós cielos de aerógrafo en WebGL 2, sin texturas de imagen y sin sonido. Son cinco familias, y cada lámina puede llevar cualquiera de ocho colores. Se mueven apenas: las nubes respiran, las hebras de lluvia bajan despacio y la brillantina titila, pero la composición no cambia.
 

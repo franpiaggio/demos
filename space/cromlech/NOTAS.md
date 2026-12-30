@@ -1,8 +1,8 @@
 # Crómlech
 
-[Abrir](https://franpiaggio.github.io/visualizador/space/cromlech/) · [El generador](https://franpiaggio.github.io/visualizador/space/cromlech/#9) · [La pared](https://franpiaggio.github.io/visualizador/space/cromlech/#18) · [El hueco entre dos losas](https://franpiaggio.github.io/visualizador/space/cromlech/#38) · [Desde arriba](https://franpiaggio.github.io/visualizador/space/cromlech/#49) · [Volver a Space](../)
+[Abrir](https://franpiaggio.github.io/demos/space/cromlech/) · [El generador](https://franpiaggio.github.io/demos/space/cromlech/#9) · [La pared](https://franpiaggio.github.io/demos/space/cromlech/#18) · [El hueco entre dos losas](https://franpiaggio.github.io/demos/space/cromlech/#38) · [Desde arriba](https://franpiaggio.github.io/demos/space/cromlech/#49) · [Volver a Space](../)
 
-[<img src="cover.jpg" alt="Veinte losas negras paradas en círculo alrededor de un agujero negro, con la luz que sale entre ellas y sombras largas sobre el polvo" width="100%">](https://franpiaggio.github.io/visualizador/space/cromlech/#48)
+[<img src="cover.jpg" alt="Veinte losas negras paradas en círculo alrededor de un agujero negro, con la luz que sale entre ellas y sombras largas sobre el polvo" width="100%">](https://franpiaggio.github.io/demos/space/cromlech/#48)
 
 Un crómlech es un círculo de piedras paradas, como Stonehenge. Acá son veinte losas alrededor de un agujero negro, cada una cien veces más alta que la sala del generador. Juntan la luz del disco y la mandan a los generadores que tienen adentro. La toma empieza en el núcleo de uno de ellos.
 

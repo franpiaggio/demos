@@ -1,8 +1,8 @@
 # Oleaje
 
-[Abrir](https://franpiaggio.github.io/visualizador/tornasol/oleaje/) · [Con las formas de la portada](https://franpiaggio.github.io/visualizador/tornasol/oleaje/#7) · [Volver a Tornasol](../)
+[Abrir](https://franpiaggio.github.io/demos/tornasol/oleaje/) · [Con las formas de la portada](https://franpiaggio.github.io/demos/tornasol/oleaje/#7) · [Volver a Tornasol](../)
 
-[<img src="cover.jpg" alt="Oleaje, olas de luz naranja y lila bajo un sol en el horizonte" width="100%">](https://franpiaggio.github.io/visualizador/tornasol/oleaje/#7)
+[<img src="cover.jpg" alt="Oleaje, olas de luz naranja y lila bajo un sol en el horizonte" width="100%">](https://franpiaggio.github.io/demos/tornasol/oleaje/#7)
 
 Las mismas cintas que [Hilo](../hilo/), con otra técnica en la segunda mitad. Empiezan planas, vistas desde arriba. A los 12 segundos la cámara se inclina, el plano se vuelve un mar con relieve y el vuelo acelera hacia el sol. Corre sola, sin gestos. Dura 58 segundos y se repite. La pieza completa está en [`index.html`](index.html): un fragment shader en WebGL 2, una sola pasada, sin texturas. El sonido se genera en el navegador.
 

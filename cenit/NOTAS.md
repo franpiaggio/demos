@@ -1,8 +1,8 @@
 # Cenit
 
-[Abrir](https://franpiaggio.github.io/visualizador/cenit/) · [La noche](https://franpiaggio.github.io/visualizador/cenit/#28) · [El tajo](https://franpiaggio.github.io/visualizador/cenit/#38) · [El primer rayo](https://franpiaggio.github.io/visualizador/cenit/#58) · [Los rayos se cruzan](https://franpiaggio.github.io/visualizador/cenit/#65) · [El mediodía](https://franpiaggio.github.io/visualizador/cenit/#84) · [La salida](https://franpiaggio.github.io/visualizador/cenit/#97) · [Volver al proyecto](../)
+[Abrir](https://franpiaggio.github.io/demos/cenit/) · [La noche](https://franpiaggio.github.io/demos/cenit/#28) · [El tajo](https://franpiaggio.github.io/demos/cenit/#38) · [El primer rayo](https://franpiaggio.github.io/demos/cenit/#58) · [Los rayos se cruzan](https://franpiaggio.github.io/demos/cenit/#65) · [El mediodía](https://franpiaggio.github.io/demos/cenit/#84) · [La salida](https://franpiaggio.github.io/demos/cenit/#97) · [Volver al proyecto](../)
 
-[<img src="cover.jpg" alt="Cenit. Una persona en el centro de un disco de piedra, adentro de una columna de luz, bajo una bóveda de hormigón con agujeros que parecen estrellas" width="100%">](https://franpiaggio.github.io/visualizador/cenit/)
+[<img src="cover.jpg" alt="Cenit. Una persona en el centro de un disco de piedra, adentro de una columna de luz, bajo una bóveda de hormigón con agujeros que parecen estrellas" width="100%">](https://franpiaggio.github.io/demos/cenit/)
 
 Una esfera de hormigón de dos kilómetros y medio, enterrada hasta la mitad en el desierto. Se entra por un tajo de 900 metros de alto. Adentro es de noche aunque afuera sea de día: casi 250 agujeros hacen de estrellas y el piso es agua negra que las duplica. Cada agujero apunta al centro exacto, así que el sol solo pasa cuando queda alineado con uno, y todos los rayos cruzan el mismo punto. Ahí hay una sola persona. La esfera es un reloj, y al mediodía la luz baja por el óculo en una columna.
 

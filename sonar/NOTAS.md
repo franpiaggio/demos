@@ -1,6 +1,6 @@
 # Sonar
 
-[Abrir Sonar](https://franpiaggio.github.io/visualizador/sonar/) · [Partitura](compo.strudel) · [Todas las demos](../)
+[Abrir Sonar](https://franpiaggio.github.io/demos/sonar/) · [Partitura](compo.strudel) · [Todas las demos](../)
 
 Visualizador 3D para una composición ambient en Strudel (Mi menor, 38 ciclos por minuto, 10 capas).
 

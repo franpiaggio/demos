@@ -1,8 +1,8 @@
 # Sima III · Vorágine
 
-[Abrir la demo](https://franpiaggio.github.io/visualizador/demos/sima-iii/) · [Ver el nudo](https://franpiaggio.github.io/visualizador/demos/sima-iii/#t=17.7&pause) · [Ver el shader](sima-iii.glsl)
+[Abrir la demo](https://franpiaggio.github.io/demos/sima-iii/) · [Ver el nudo](https://franpiaggio.github.io/demos/sima-iii/#t=17.7&pause) · [Ver el shader](sima-iii.glsl)
 
-[![Sima III · Vorágine](portada.webp)](https://franpiaggio.github.io/visualizador/demos/sima-iii/)
+[![Sima III · Vorágine](portada.webp)](https://franpiaggio.github.io/demos/sima-iii/)
 
 Una espiral de piedra y cobre se enrosca sobre sí misma. A medida que se cierra, cada vuelta revela otra espiral más chica.
 

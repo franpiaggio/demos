@@ -1,6 +1,6 @@
 # Pleamar
 
-[Ver la demo](https://franpiaggio.github.io/visualizador/demos/pleamar/) · WebGL 2 · 18 s
+[Ver la demo](https://franpiaggio.github.io/demos/pleamar/) · WebGL 2 · 18 s
 
 Una ballena salta frente al sol. El experimento consiste en hacer que el mar anuncie su peso antes de que se vea el cuerpo y que la espuma siga moviéndose cuando ya volvió a sumergirse.
 

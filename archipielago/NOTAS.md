@@ -1,6 +1,6 @@
 # Archipiélago
 
-[Abrir Archipiélago](https://franpiaggio.github.io/visualizador/archipielago/) · [Partitura](compo.strudel) · [Todas las demos](../)
+[Abrir Archipiélago](https://franpiaggio.github.io/demos/archipielago/) · [Partitura](compo.strudel) · [Todas las demos](../)
 
 Archipiélago lleva la [composición de Sonar](../sonar/compo.strudel) a un mapa en Canvas 2D. Conserva la tonalidad de mi menor y el pulso de 38 ciclos por minuto.
 

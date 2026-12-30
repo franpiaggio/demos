@@ -1,8 +1,8 @@
 # Lácar
 
-[Ver la demo](https://franpiaggio.github.io/visualizador/demos/lacar/?v=4) · [Hostería](https://franpiaggio.github.io/visualizador/demos/lacar/?v=4#t=7.5) · [Velero](https://franpiaggio.github.io/visualizador/demos/lacar/?v=4#t=12.5) · [Bahía](https://franpiaggio.github.io/visualizador/demos/lacar/?v=4#t=21) · [Galería](https://franpiaggio.github.io/visualizador/demos/)
+[Ver la demo](https://franpiaggio.github.io/demos/lacar/?v=4) · [Hostería](https://franpiaggio.github.io/demos/lacar/?v=4#t=7.5) · [Velero](https://franpiaggio.github.io/demos/lacar/?v=4#t=12.5) · [Bahía](https://franpiaggio.github.io/demos/lacar/?v=4#t=21) · [Galería](https://franpiaggio.github.io/demos/cortos/)
 
-[![El perfil de los cerros al atardecer, entre los techos de la costanera](portada.webp)](https://franpiaggio.github.io/visualizador/demos/lacar/?v=4)
+[![El perfil de los cerros al atardecer, entre los techos de la costanera](portada.webp)](https://franpiaggio.github.io/demos/lacar/?v=4)
 
 Un vuelo de 24 segundos sobre San Martín de los Andes al atardecer. La cámara baja entre los techos, pasa frente a una hostería de madera y sale al lago. Desde la proa de un velero se alcanza a ver el muelle, y al tomar altura aparece la curva de la bahía.
 

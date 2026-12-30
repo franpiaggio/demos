@@ -1,8 +1,8 @@
 # Corona
 
-[Abrir](https://franpiaggio.github.io/visualizador/corona/) · [Arriba de las nubes](https://franpiaggio.github.io/visualizador/corona/#44) · [En el remolino](https://franpiaggio.github.io/visualizador/corona/#62) · [Volver al proyecto](../)
+[Abrir](https://franpiaggio.github.io/demos/corona/) · [Arriba de las nubes](https://franpiaggio.github.io/demos/corona/#44) · [En el remolino](https://franpiaggio.github.io/demos/corona/#62) · [Volver al proyecto](../)
 
-[<img src="cover.jpg" alt="Corona, veinte cuchillas de hormigón unidas por un anillo sobre un mar de nubes, con la luna y su halo detrás" width="100%">](https://franpiaggio.github.io/visualizador/corona/)
+[<img src="cover.jpg" alt="Corona, veinte cuchillas de hormigón unidas por un anillo sobre un mar de nubes, con la luna y su halo detrás" width="100%">](https://franpiaggio.github.io/demos/corona/)
 
 Veinte cuchillas de hormigón, las más altas de un kilómetro, unidas por un anillo que desde el piso no se ve. Abajo hay tormenta y parecen torres sueltas. Arriba de las nubes son una sola pieza. Una persona parada frente a una puerta da la medida. El diseño es propio y no copia un monumento real.
 

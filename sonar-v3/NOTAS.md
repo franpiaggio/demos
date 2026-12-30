@@ -1,6 +1,6 @@
 # Sonar v3
 
-[Abrir Sonar v3](https://franpiaggio.github.io/visualizador/sonar-v3/) · [Partitura](compo.strudel) · [Todas las demos](../)
+[Abrir Sonar v3](https://franpiaggio.github.io/demos/sonar-v3/) · [Partitura](compo.strudel) · [Todas las demos](../)
 
 Tercera versión de [Sonar](../sonar/NOTAS.md), sobre [Sonar v2](../sonar-v2/NOTAS.md). Misma escena (pilares, orbe, faro, luna, vía láctea, código en escena); cambia la ballena y se limpia la pantalla:
 
@@ -13,7 +13,7 @@ Tercera versión de [Sonar](../sonar/NOTAS.md), sobre [Sonar v2](../sonar-v2/NOT
 
 Para mirarla de cerca desde la consola: `SCENE.tune.follow = true; SCENE.tune.dist = 8; SCENE.whale.path.debugY = 5`.
 
-Para comparar el perfil y el movimiento, abrí [Sonar v2](https://franpiaggio.github.io/visualizador/sonar-v2/) y [Sonar v3](https://franpiaggio.github.io/visualizador/sonar-v3/) y seguí la cola durante un giro.
+Para comparar el perfil y el movimiento, abrí [Sonar v2](https://franpiaggio.github.io/demos/sonar-v2/) y [Sonar v3](https://franpiaggio.github.io/demos/sonar-v3/) y seguí la cola durante un giro.
 
 ## Probar en local
 

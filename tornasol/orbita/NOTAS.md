@@ -1,8 +1,8 @@
 # Órbita
 
-[Abrir](https://franpiaggio.github.io/visualizador/tornasol/orbita/) · [Con las formas de la portada](https://franpiaggio.github.io/visualizador/tornasol/orbita/#7) · [Volver a Tornasol](../)
+[Abrir](https://franpiaggio.github.io/demos/tornasol/orbita/) · [Con las formas de la portada](https://franpiaggio.github.io/demos/tornasol/orbita/#7) · [Volver a Tornasol](../)
 
-[<img src="cover.jpg" alt="Órbita, esferas oscuras envueltas en cintas de luz y unidas por hilos naranjas y lilas" width="100%">](https://franpiaggio.github.io/visualizador/tornasol/orbita/#7)
+[<img src="cover.jpg" alt="Órbita, esferas oscuras envueltas en cintas de luz y unidas por hilos naranjas y lilas" width="100%">](https://franpiaggio.github.io/demos/tornasol/orbita/#7)
 
 [Oleaje](../oleaje/) sigue de largo. Hasta el segundo 26 es la misma pieza, cuadro por cuadro. Ahí el vuelo frena y la cámara sube. Visto desde arriba el suelo parece plano. Un zoom largo lo aleja y la propia perspectiva va mostrando que era una esfera enorme, unida a otras por bandas de luz. La cámara viaja a una vecina y le hace el mismo zoom al revés, hasta que su superficie vuelve a ser el suelo de cintas. Corre sola, sin gestos. La primera pasada dura 55 segundos. Las siguientes arrancan en el segundo 12, con las cintas ya abiertas, y duran 43: cada vuelta es otro mar en otra esfera. Nada se funde ni se borra para cerrar el ciclo. La pieza completa está en [`index.html`](index.html): un fragment shader en WebGL 2, una sola pasada, sin texturas. El sonido se genera en el navegador.
 

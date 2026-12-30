@@ -1,6 +1,6 @@
 # Bosque
 
-[Abrir Bosque](https://franpiaggio.github.io/visualizador/bosque/) · [Partitura](compo.strudel) · [Todas las demos](../)
+[Abrir Bosque](https://franpiaggio.github.io/demos/bosque/) · [Partitura](compo.strudel) · [Todas las demos](../)
 
 En esta versión de la [composición de Sonar](../sonar/compo.strudel), el código está plantado en la tierra.
 

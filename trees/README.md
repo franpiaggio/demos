@@ -1,23 +1,23 @@
-# [Trees](https://franpiaggio.github.io/visualizador/trees/escenas/)
+# [Trees](https://franpiaggio.github.io/demos/trees/escenas/)
 
-**[Cuenca](https://franpiaggio.github.io/visualizador/trees/cuenca/)** · Desde las ramas de un lapacho hasta la confluencia de tres ríos. Una toma continua de 44 segundos. [Código y controles](cuenca/)
+**[Cuenca](https://franpiaggio.github.io/demos/trees/cuenca/)** · Desde las ramas de un lapacho hasta la confluencia de tres ríos. Una toma continua de 44 segundos. [Código y controles](cuenca/)
 
-## [Radial](https://franpiaggio.github.io/visualizador/trees/)
+## [Radial](https://franpiaggio.github.io/demos/trees/)
 
-[![Lapacho rosado visto desde abajo, con ramas radiales](cover.jpg?v=5)](https://franpiaggio.github.io/visualizador/trees/)
+[![Lapacho rosado visto desde abajo, con ramas radiales](cover.jpg?v=5)](https://franpiaggio.github.io/demos/trees/)
 
-**[Iniciar la demo](https://franpiaggio.github.io/visualizador/trees/?demo=1)** · [Lapacho rosa](https://franpiaggio.github.io/visualizador/trees/?vista=boveda&color=rosa&demo=1) · [Jacarandá](https://franpiaggio.github.io/visualizador/trees/?vista=radial&color=lila&demo=1) · [Brisa, primer plano con cámara fija (11 s)](https://franpiaggio.github.io/visualizador/trees/Trees-Brisa.mp4)
+**[Iniciar la demo](https://franpiaggio.github.io/demos/trees/?demo=1)** · [Lapacho rosa](https://franpiaggio.github.io/demos/trees/?vista=boveda&color=rosa&demo=1) · [Jacarandá](https://franpiaggio.github.io/demos/trees/?vista=radial&color=lila&demo=1) · [Brisa, primer plano con cámara fija (11 s)](https://franpiaggio.github.io/demos/trees/Trees-Brisa.mp4)
 
 La demo abre en **Radial** con el color **Lapacho rosa**. Hay seis vistas desde el pie del árbol. El encuadre de **Oro** sigue la primera imagen del [carrusel de @earthfever](https://www.instagram.com/p/Dg5Me66CLmu/), que acredita las imágenes a @mandalaexpert.
 
 | Vista | Encuadre |
 | --- | --- |
-| [Oro](https://franpiaggio.github.io/visualizador/trees/?vista=oro&color=oro) | La copa entera sobre el cielo azul. |
-| [Bóveda](https://franpiaggio.github.io/visualizador/trees/?vista=boveda) | Las ramas se cruzan por encima de la cámara y salen del cuadro. |
-| [Radial](https://franpiaggio.github.io/visualizador/trees/?vista=radial) | Tronco liso en primer plano y quince ramas que se abren desde la misma altura. |
-| [Racimos](https://franpiaggio.github.io/visualizador/trees/?vista=racimos) | Flores agrupadas en las puntas de tallos largos. |
-| [Contraluz](https://franpiaggio.github.io/visualizador/trees/?vista=contraluz) | El sol asoma entre las ramas a la derecha. |
-| [Brote](https://franpiaggio.github.io/visualizador/trees/?vista=brote) | Hojas nuevas por delante de la floración. |
+| [Oro](https://franpiaggio.github.io/demos/trees/?vista=oro&color=oro) | La copa entera sobre el cielo azul. |
+| [Bóveda](https://franpiaggio.github.io/demos/trees/?vista=boveda) | Las ramas se cruzan por encima de la cámara y salen del cuadro. |
+| [Radial](https://franpiaggio.github.io/demos/trees/?vista=radial) | Tronco liso en primer plano y quince ramas que se abren desde la misma altura. |
+| [Racimos](https://franpiaggio.github.io/demos/trees/?vista=racimos) | Flores agrupadas en las puntas de tallos largos. |
+| [Contraluz](https://franpiaggio.github.io/demos/trees/?vista=contraluz) | El sol asoma entre las ramas a la derecha. |
+| [Brote](https://franpiaggio.github.io/demos/trees/?vista=brote) | Hojas nuevas por delante de la floración. |
 
 ## Controles
 
@@ -37,6 +37,6 @@ La escena arranca sin texto ni controles visibles. Tocá una vez para iniciar el
 
 [main.js](main.js) ajusta la resolución durante el movimiento. WebGL 2 genera la escena sin modelos, fotos ni texturas externas. Si el navegador carece de WebGL 2, [backup.js](backup.js) muestra una imagen de cada vista y reproduce la órbita de Radial en la vista inicial y la de Oro en las demás vistas al tocar la pantalla. En este modo las paletas se aplican sobre el render y el control de capas queda oculto. El video se descarga solo al iniciar el recorrido en ese modo.
 
-Para correrlo en local, ejecutá `python3 -m http.server 8000` en la raíz del repositorio y abrí [localhost:8000/trees/](http://localhost:8000/trees/). Para inspeccionar un ángulo en WebGL 2, fijá [vista, color, tiempo en segundos y pausa](https://franpiaggio.github.io/visualizador/trees/?vista=racimos&color=rojo&t=14&pausa=1).
+Para correrlo en local, ejecutá `python3 -m http.server 8000` en la raíz del repositorio y abrí [localhost:8000/trees/](http://localhost:8000/trees/). Para inspeccionar un ángulo en WebGL 2, fijá [vista, color, tiempo en segundos y pausa](https://franpiaggio.github.io/demos/trees/?vista=racimos&color=rojo&t=14&pausa=1).
 
 Para comprobar las uniones, la longitud de cada rama y el cierre del ciclo en las seis vistas, ejecutá `node --test trees/wind.test.mjs` desde la raíz con Node 22.7 o posterior.

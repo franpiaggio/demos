@@ -1,14 +1,14 @@
-# [Space](https://franpiaggio.github.io/visualizador/space/)
+# [Space](https://franpiaggio.github.io/demos/space/)
 
 Una nave cruza los tres planos. Buscá el punto de luz azul que se aleja del planeta hacia la espiral. Vuelve a aparecer por encima de los anillos y frente al agujero negro.
 
-[Ver los tres planos seguidos · 1 min 12 s](https://franpiaggio.github.io/visualizador/space/viaje/)
+[Ver los tres planos seguidos · 1 min 12 s](https://franpiaggio.github.io/demos/space/viaje/)
 
 | Plano | Cómo se forma la imagen | Capas |
 | --- | --- | --- |
-| [Espira](https://franpiaggio.github.io/visualizador/space/viaje/?plano=espira) | El borde del planeta sale por la esquina inferior derecha. La cámara mira un disco inclinado a través de varias capas de estrellas y polvo. Los brazos cercanos ocultan parte del núcleo. | [Núcleo, brazos, polvo y estrellas](https://franpiaggio.github.io/visualizador/space/viaje/?plano=espira&making=1) |
-| [Roche](https://franpiaggio.github.io/visualizador/space/viaje/?plano=roche) | Los anillos pasan por delante del planeta y desaparecen detrás de él. Las intersecciones de cada rayo con la esfera y los anillos determinan qué queda en sombra. | [Esfera, anillos, bandas y atmósfera](https://franpiaggio.github.io/visualizador/space/viaje/?plano=roche&making=1) |
-| [Horizonte](https://franpiaggio.github.io/visualizador/space/viaje/?plano=horizonte) | La cámara retrocede hasta mostrar cómo la luz del disco llega por dos caminos. El shader integra los rayos en una geometría de Schwarzschild. El fondo estelar y el resplandor son aproximaciones visuales. | [Captura, lente, disco y resplandor](https://franpiaggio.github.io/visualizador/space/viaje/?plano=horizonte&making=1) |
+| [Espira](https://franpiaggio.github.io/demos/space/viaje/?plano=espira) | El borde del planeta sale por la esquina inferior derecha. La cámara mira un disco inclinado a través de varias capas de estrellas y polvo. Los brazos cercanos ocultan parte del núcleo. | [Núcleo, brazos, polvo y estrellas](https://franpiaggio.github.io/demos/space/viaje/?plano=espira&making=1) |
+| [Roche](https://franpiaggio.github.io/demos/space/viaje/?plano=roche) | Los anillos pasan por delante del planeta y desaparecen detrás de él. Las intersecciones de cada rayo con la esfera y los anillos determinan qué queda en sombra. | [Esfera, anillos, bandas y atmósfera](https://franpiaggio.github.io/demos/space/viaje/?plano=roche&making=1) |
+| [Horizonte](https://franpiaggio.github.io/demos/space/viaje/?plano=horizonte) | La cámara retrocede hasta mostrar cómo la luz del disco llega por dos caminos. El shader integra los rayos en una geometría de Schwarzschild. El fondo estelar y el resplandor son aproximaciones visuales. | [Captura, lente, disco y resplandor](https://franpiaggio.github.io/demos/space/viaje/?plano=horizonte&making=1) |
 
 Cada plano dura 24 segundos. El recorrido usa cortes directos. Las posiciones y las escalas son decisiones de encuadre.
 
@@ -21,7 +21,7 @@ Tocá la pantalla o mové el mouse para ver la barra. Arrastrá para cambiar el 
 - 1, 2 y 3 para repetir un plano. 0 para volver al recorrido.
 - M para explorar las capas con las flechas de la barra. F para pantalla completa si el navegador lo permite.
 
-Podés abrir [la galaxia en pausa](https://franpiaggio.github.io/visualizador/space/viaje/?plano=espira&t=14&pausa=1). El parámetro `t` indica segundos desde el comienzo del plano elegido o del recorrido completo.
+Podés abrir [la galaxia en pausa](https://franpiaggio.github.io/demos/space/viaje/?plano=espira&t=14&pausa=1). El parámetro `t` indica segundos desde el comienzo del plano elegido o del recorrido completo.
 
 ## Código
 
@@ -33,24 +33,24 @@ Si WebGL 2 está desactivado, el visor reproduce una versión horizontal en vide
 
 ## Crómlech
 
-[<img src="cromlech/cover.jpg" alt="Veinte losas negras paradas en círculo alrededor de un agujero negro, con la luz que sale entre ellas y sombras largas sobre el polvo" width="100%">](https://franpiaggio.github.io/visualizador/space/cromlech/)
+[<img src="cromlech/cover.jpg" alt="Veinte losas negras paradas en círculo alrededor de un agujero negro, con la luz que sale entre ellas y sombras largas sobre el polvo" width="100%">](https://franpiaggio.github.io/demos/space/cromlech/)
 
-[Crómlech](https://franpiaggio.github.io/visualizador/space/cromlech/) es una pieza aparte, de 80 segundos y con sonido. Una sola toma que siempre se aleja: el núcleo de un generador, la pared con ciudades que lo tiene adentro, y esa pared es una de veinte losas alrededor de un agujero negro. El recorrido, los gestos y cómo está hecha están en [sus notas](cromlech/NOTAS.md).
+[Crómlech](https://franpiaggio.github.io/demos/space/cromlech/) es una pieza aparte, de 80 segundos y con sonido. Una sola toma que siempre se aleja: el núcleo de un generador, la pared con ciudades que lo tiene adentro, y esa pared es una de veinte losas alrededor de un agujero negro. El recorrido, los gestos y cómo está hecha están en [sus notas](cromlech/NOTAS.md).
 
 ## Gnomon
 
-[<img src="gnomon/cover.jpg" alt="Una torre negra partida al medio con una estrella justo arriba de la punta. Su sombra cae hacia adelante, entre dos losas con ciudades prendidas" width="100%">](https://franpiaggio.github.io/visualizador/space/gnomon/)
+[<img src="gnomon/cover.jpg" alt="Una torre negra partida al medio con una estrella justo arriba de la punta. Su sombra cae hacia adelante, entre dos losas con ciudades prendidas" width="100%">](https://franpiaggio.github.io/demos/space/gnomon/)
 
-[Gnomon](https://franpiaggio.github.io/visualizador/space/gnomon/) también es una sola toma de 80 segundos que siempre se aleja, con sonido. Empieza en el farol de alguien que camina en una fila, sobre una línea de luz. La línea sale de una torre partida, la torre es la aguja de un reloj de sol y el reloj es uno de cientos alrededor de una estrella. El recorrido, los gestos y cómo está hecha están en [sus notas](gnomon/NOTAS.md).
+[Gnomon](https://franpiaggio.github.io/demos/space/gnomon/) también es una sola toma de 80 segundos que siempre se aleja, con sonido. Empieza en el farol de alguien que camina en una fila, sobre una línea de luz. La línea sale de una torre partida, la torre es la aguja de un reloj de sol y el reloj es uno de cientos alrededor de una estrella. El recorrido, los gestos y cómo está hecha están en [sus notas](gnomon/NOTAS.md).
 
 ## Limbo
 
-[<img src="limbo/cover.jpg" alt="Un planeta de nubes a contraluz, casi todo en sombra. Un anillo de cientos de hilos le pasa por delante y se corta donde cae la sombra del planeta" width="100%">](https://franpiaggio.github.io/visualizador/space/limbo/)
+[<img src="limbo/cover.jpg" alt="Un planeta de nubes a contraluz, casi todo en sombra. Un anillo de cientos de hilos le pasa por delante y se corta donde cae la sombra del planeta" width="100%">](https://franpiaggio.github.io/demos/space/limbo/)
 
-[Limbo](https://franpiaggio.github.io/visualizador/space/limbo/) son siete planos lentos de un gigante de nubes con anillos, casi todos de lejos: el anillo de canto que se abre, una tormenta, la cara de noche, una luna que barre un hueco, torres a contraluz y un eclipse. Dura 80 segundos. Los gestos y cómo está hecha están en [sus notas](limbo/NOTAS.md).
+[Limbo](https://franpiaggio.github.io/demos/space/limbo/) son siete planos lentos de un gigante de nubes con anillos, casi todos de lejos: el anillo de canto que se abre, una tormenta, la cara de noche, una luna que barre un hueco, torres a contraluz y un eclipse. Dura 80 segundos. Los gestos y cómo está hecha están en [sus notas](limbo/NOTAS.md).
 
 ## Clepsidra
 
-[<img src="clepsidra/cover.jpg" alt="Dos planetas de nubes casi pegados. Una columna de vapor cae de uno al otro en el centro de un huracán, y una nave de carga chica pasa por delante" width="100%">](https://franpiaggio.github.io/visualizador/space/clepsidra/)
+[<img src="clepsidra/cover.jpg" alt="Dos planetas de nubes casi pegados. Una columna de vapor cae de uno al otro en el centro de un huracán, y una nave de carga chica pasa por delante" width="100%">](https://franpiaggio.github.io/demos/space/clepsidra/)
 
-[Clepsidra](https://franpiaggio.github.io/visualizador/space/clepsidra/) es una sola toma de 96 segundos. Dos planetas casi se tocan y las nubes de uno caen en el otro por una columna que gira. La estrella cruza justo por detrás, la cámara se mete entre los dos huracanes y al alejarse se ven pasar las fases. Los gestos y cómo está hecha están en [sus notas](clepsidra/NOTAS.md).
+[Clepsidra](https://franpiaggio.github.io/demos/space/clepsidra/) es una sola toma de 96 segundos. Dos planetas casi se tocan y las nubes de uno caen en el otro por una columna que gira. La estrella cruza justo por detrás, la cámara se mete entre los dos huracanes y al alejarse se ven pasar las fases. Los gestos y cómo está hecha están en [sus notas](clepsidra/NOTAS.md).

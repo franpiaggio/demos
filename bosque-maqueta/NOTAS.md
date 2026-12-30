@@ -1,6 +1,6 @@
 # Bosque maqueta
 
-[Abrir Bosque maqueta](https://franpiaggio.github.io/visualizador/bosque-maqueta/) · [Partitura](compo.strudel) · [Todas las demos](../)
+[Abrir Bosque maqueta](https://franpiaggio.github.io/demos/bosque-maqueta/) · [Partitura](compo.strudel) · [Todas las demos](../)
 
 Una variante de [Bosque](../bosque/NOTAS.md) fotografiada como una **maqueta de tren a escala**. Acá el código ya no está escrito: la partitura es una **instalación de objetos que suenan**.
 

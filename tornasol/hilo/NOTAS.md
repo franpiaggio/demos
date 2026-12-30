@@ -1,8 +1,8 @@
 # Hilo
 
-[Abrir](https://franpiaggio.github.io/visualizador/tornasol/hilo/) · [Ritmo 1,5×](https://franpiaggio.github.io/visualizador/tornasol/hilo/?ritmo=1.5) · [Con las formas de la portada](https://franpiaggio.github.io/visualizador/tornasol/hilo/#7) · [Volver a Tornasol](../)
+[Abrir](https://franpiaggio.github.io/demos/tornasol/hilo/) · [Ritmo 1,5×](https://franpiaggio.github.io/demos/tornasol/hilo/?ritmo=1.5) · [Con las formas de la portada](https://franpiaggio.github.io/demos/tornasol/hilo/#7) · [Volver a Tornasol](../)
 
-[<img src="cover.jpg" alt="Hilo, cintas de luz coral, amarilla y azul sobre fondo oscuro" width="100%">](https://franpiaggio.github.io/visualizador/tornasol/hilo/#7)
+[<img src="cover.jpg" alt="Hilo, cintas de luz coral, amarilla y azul sobre fondo oscuro" width="100%">](https://franpiaggio.github.io/demos/tornasol/hilo/#7)
 
 Un hilo de luz blanca cruza la oscuridad. Un pliegue lo abre en colores, cada color toma su camino, después se trenzan y vuelven a ser un solo hilo. El recorrido dura 80 segundos y se repite. La pieza completa está en [`index.html`](index.html): un fragment shader en WebGL 2, una sola pasada, sin texturas. El sonido se genera en el navegador.
 

@@ -1,6 +1,6 @@
 # Falla
 
-[Ver la demo](https://franpiaggio.github.io/visualizador/demos/falla/) · WebGL 2 · 24 s
+[Ver la demo](https://franpiaggio.github.io/demos/falla/) · WebGL 2 · 24 s
 
 La cámara avanza por una grieta, atraviesa un túnel de fibras y se aleja hasta que el paisaje parece una estructura orbital. La exploración consiste en ocultar el cambio de escala dentro del movimiento de cámara.
 

@@ -1,8 +1,8 @@
 # Gnomon
 
-[Abrir](https://franpiaggio.github.io/visualizador/space/gnomon/) · [La fila](https://franpiaggio.github.io/visualizador/space/gnomon/#13) · [La torre](https://franpiaggio.github.io/visualizador/space/gnomon/#29) · [La estrella](https://franpiaggio.github.io/visualizador/space/gnomon/#44) · [El reloj](https://franpiaggio.github.io/visualizador/space/gnomon/#50) · [Volver a Space](../)
+[Abrir](https://franpiaggio.github.io/demos/space/gnomon/) · [La fila](https://franpiaggio.github.io/demos/space/gnomon/#13) · [La torre](https://franpiaggio.github.io/demos/space/gnomon/#29) · [La estrella](https://franpiaggio.github.io/demos/space/gnomon/#44) · [El reloj](https://franpiaggio.github.io/demos/space/gnomon/#50) · [Volver a Space](../)
 
-[<img src="cover.jpg" alt="Una torre negra partida al medio con una estrella justo arriba de la punta. Su sombra cae hacia adelante, entre dos losas con ciudades prendidas" width="100%">](https://franpiaggio.github.io/visualizador/space/gnomon/#44)
+[<img src="cover.jpg" alt="Una torre negra partida al medio con una estrella justo arriba de la punta. Su sombra cae hacia adelante, entre dos losas con ciudades prendidas" width="100%">](https://franpiaggio.github.io/demos/space/gnomon/#44)
 
 El gnomon es la pieza de un reloj de sol que hace la sombra. Acá es una torre de catorce kilómetros partida al medio, parada sobre un disco de sesenta. La luz de la estrella pasa por la ranura y marca una línea en el suelo. Por esa línea camina una fila de gente con faroles, y la toma empieza adentro de uno.
 
