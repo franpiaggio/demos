@@ -15,6 +15,10 @@
 </tr>
 <tr>
 <td width="50%" align="center"><a href="https://franpiaggio.github.io/demos/cirro/"><img src="cirro/cover.jpg" alt="Dos golondrinas sobre un lago de montaña al atardecer" width="100%"></a><br>Cirro</td>
+<td width="50%" align="center"><a href="https://franpiaggio.github.io/demos/fanal/"><img src="fanal/cover.jpg" alt="Un faro altísimo sobre una isla de basalto, en medio de una tormenta. Adelante, un barco chico entre las olas" width="100%"></a><br>Fanal</td>
+</tr>
+<tr>
+<td width="50%" align="center"><a href="https://franpiaggio.github.io/demos/velador/"><img src="velador/cover.jpg" alt="La luna llena sobre un edificio de noche, con algunas ventanas encendidas" width="100%"></a><br>Velador</td>
 <td width="50%" align="center"><a href="https://franpiaggio.github.io/demos/musica/"><img src="bosque-expreso/cover.jpg" alt="Un tren a vapor cruza un viaducto entre árboles de otoño" width="100%"></a><br>Música</td>
 </tr>
 <tr>

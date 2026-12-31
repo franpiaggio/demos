@@ -1,0 +1,58 @@
+# Velador
+
+[Abrir](https://franpiaggio.github.io/demos/velador/) · [Los balcones](https://franpiaggio.github.io/demos/velador/#9) · [La pieza](https://franpiaggio.github.io/demos/velador/#18) · [La mesa](https://franpiaggio.github.io/demos/velador/#31) · [La plaza](https://franpiaggio.github.io/demos/velador/#40.8) · [Todas las demos](../)
+
+[<img src="cover.jpg" alt="La luna llena sobre un edificio de noche, con algunas ventanas encendidas" width="100%">](https://franpiaggio.github.io/demos/velador/)
+
+La luna llena sobre un edificio, de noche. La cámara sube por los balcones, entra en una pieza del séptimo piso y ahí se entiende: sobre la mesa hay una maqueta de ese mismo edificio, y la luna es el velador que la alumbra.
+
+Después se acerca a la maqueta, baja a la plaza y mira para arriba. La luna está otra vez en el cielo.
+
+Es una sola toma de 44 segundos, en bucle, sin personas y sin sonido. No es un fragment shader como [Fanal](../fanal/): son mallas con la luz calculada de antemano. La primera vez baja unos 17 MB.
+
+| Gesto o tecla | Acción |
+| --- | --- |
+| Toque | Pausar o seguir. |
+| Mantener apretado | Frenar mientras dura. |
+| Arrastrar | Mirar alrededor. Al soltar, la cámara vuelve a su lugar. |
+| `←` y `→` | Saltar de un momento a otro. |
+| `Espacio` | Pausar o seguir. |
+| `#31` en la dirección | Empezar en ese segundo. |
+| `?ritmo=1.5` | Acelerar el recorrido. |
+
+## La toma
+
+| Segundo | Qué se ve |
+| --- | --- |
+| 2 | La luna sola, arriba del edificio. Acá empieza. |
+| 9 | Los balcones, uno por uno. |
+| 14 | Una puerta abierta en el séptimo. |
+| 18 | La pieza: la biblioteca, el ventilador y una mesa contra la ventana. |
+| 24 | La luz de la mesa es una luna con pie. |
+| 31 | La maqueta es el mismo edificio, cien veces más chico. |
+| 37 | La vara sale de cuadro y la maqueta pasa a ser una ciudad. |
+| 41 | La plaza, a la altura de la calle. |
+| 44 | La cámara mira para arriba y vuelve a estar la luna. |
+
+## Cómo está hecha
+
+1. **La pieza está adentro de la maqueta.** La maqueta es 1:100 y en su séptimo piso está la misma pieza, con la misma mesa. Al terminar la vuelta, la cámara quedó en el mismo lugar, cien veces más cerca. El último cuadro es igual al primero.
+2. **La noche está en el infinito.** El cielo y la ciudad del fondo dependen solo de hacia dónde se mira. Se ven igual a cualquier escala, así que no hace falta fundir nada para repetir.
+3. **El truco de la luna.** Desde la calle no se dibujan la vara ni la pieza de afuera, queda el globo solo. El cambio pasa en la plaza, con la lámpara fuera de cuadro. La luna está puesta como se ve desde Buenos Aires, con el sur arriba.
+4. **La luz.** Los rebotes y las sombras suaves se calcularon antes, con un trazador de rayos, y viajan guardados en las mallas. La luz directa del globo y sus brillos se calculan en vivo, como los de una esfera.
+5. **Los reflejos.** Al abrir se guarda cómo se ve la pieza en todas las direcciones, desde el medio y desde la mesa. Cada reflejo sale de ahí, corregido por la distancia a las paredes.
+6. **El foco.** Cada punto se desenfoca según qué tan lejos está de donde mira la lente. En la calle la lente está más cerrada y en la mesa más abierta, como en una foto de cerca. Las luces del fondo son círculos.
+7. **Lo que se mueve.** El ventilador, las cortinas, las hojas y el vapor de la taza. Todo da una cantidad entera de vueltas por bucle.
+8. **Sin titileo.** Cada cuadro se dibuja corrido una fracción de píxel y se suma a los anteriores, buscando dónde estaba cada punto antes de que se moviera la cámara.
+9. **Tamaño justo.** Al abrir se prueban dos momentos para ver cuánto tarda la placa de ese equipo. La resolución baja un poco antes de que haga falta y se corrige mientras corre.
+
+## De dónde salen las cosas
+
+El edificio, la calle, la pieza, la mesa de trabajo, la lámpara, los libros, los planos, la alfombra y la ciudad del fondo están hechos con código para esta pieza.
+
+Los demás objetos y las texturas son de [Poly Haven](https://polyhaven.com/), con [licencia CC0](https://polyhaven.com/license), simplificados y con menos resolución:
+
+- **Modelos:** `Camera_01`, `anthurium_botany_01`, `binder_notebook`, `calathea_orbifolia_01`, `ceiling_fan`, `ceramic_vase_01`, `covered_car`, `exterior_aircon_unit`, `fern_02`, `grass_medium_01`, `hanging_picture_frame_01`, `measuring_tape_01`, `metal_stool_02`, `mid_century_lounge_chair`, `modern_arm_chair_01`, `modern_ceiling_lamp_01`, `modern_coffee_table_01`, `modern_wooden_cabinet`, `modified_thermos`, `modular_street_seating`, `outdoor_table_chair_set_01`, `pachira_aquatica_01`, `painted_wooden_chair_02`, `planter_pot_clay`, `potted_plant_02`, `potted_plant_04`, `rollershutter_door`, `round_spectacles`, `shrub_03`, `sofa_02`, `stationery_supplies`, `tea_set_01`, `throw_pillows_01`, `tree_small_02`, `wooden_table_02`.
+- **Texturas:** `asphalt_02`, `bitumen`, `brick_wall_006`, `brown_leather`, `concrete_pavement`, `concrete_wall_004`, `concrete_wall_008`, `granite_tile`, `grass_ground`, `grey_plaster`, `herringbone_parquet`, `leafy_grass`, `oak_veneer_01`, `painted_metal_shutter`, `painted_plaster_wall`, `red_brick_pavers`, `rough_linen`, `terrazzo_tiles`, `walnut_veneer`, `white_plaster_02`, `white_stucco`.
+
+La luna usa el mapa de color del [CGI Moon Kit](https://svs.gsfc.nasa.gov/4720/), del Scientific Visualization Studio de la NASA, hecho con fotos de la sonda LRO.

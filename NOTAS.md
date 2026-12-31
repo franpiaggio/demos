@@ -18,6 +18,18 @@ En Géminis, pausá la animación y arrastrá para ver cómo se cruzan los anill
 
 Un plano de 48 segundos, dos recorridos posibles. La cámara puede seguir a una golondrina sobre la montaña o bajar con la otra hasta el lago. El paisaje y la música se generan en el navegador. Si el vuelo arranca en silencio, tocá la pantalla.
 
+## Fanal
+
+[Ver la pieza](https://franpiaggio.github.io/demos/fanal/) · [Guía y código](fanal/)
+
+Un faro de setecientos metros en medio de una tormenta. La cámara pasa al lado de un barco, sube por la torre y entra en la lámpara. Adentro del vidrio hay otro mar con otro faro igual, y ahí vuelve a empezar. 56 segundos, sin sonido.
+
+## Velador
+
+[Ver la pieza](https://franpiaggio.github.io/demos/velador/) · [Guía y código](velador/)
+
+La luna llena sobre un edificio, de noche. La cámara sube por los balcones, entra en una pieza y ahí se entiende de dónde viene esa luz. 44 segundos, sin sonido. Está hecha con mallas y luz calculada de antemano, y la primera vez baja unos 17 MB.
+
 ## Umbral
 
 El recorrido empieza entre pólipos bioluminiscentes y termina al borde de un agujero negro. Cada escena dura seis segundos. Para mirar una de cerca, pausá con un toque y arrastrá sobre la imagen.
