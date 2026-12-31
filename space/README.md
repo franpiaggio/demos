@@ -54,3 +54,9 @@ Si WebGL 2 está desactivado, el visor reproduce una versión horizontal en vide
 [<img src="clepsidra/cover.jpg" alt="Dos planetas de nubes casi pegados. Una columna de vapor cae de uno al otro en el centro de un huracán, y una nave de carga chica pasa por delante" width="100%">](https://franpiaggio.github.io/demos/space/clepsidra/)
 
 [Clepsidra](https://franpiaggio.github.io/demos/space/clepsidra/) es una sola toma de 96 segundos. Dos planetas casi se tocan y las nubes de uno caen en el otro por una columna que gira. La estrella cruza justo por detrás, la cámara se mete entre los dos huracanes y al alejarse se ven pasar las fases. Los gestos y cómo está hecha están en [sus notas](clepsidra/NOTAS.md).
+
+## Péndola
+
+[<img src="pendola/cover.jpg" alt="Un peso de hormigón colgado de ocho tensores sobre un desierto cruzado por cañones curvos. En el medio del dibujo hay una ciudad redonda" width="100%">](https://franpiaggio.github.io/demos/space/pendola/)
+
+[Péndola](https://franpiaggio.github.io/demos/space/pendola/) es una sola toma de 54 segundos. Un peso de hormigón del tamaño de una montaña va y viene colgado de un cable, y su punta deja cañones en un desierto de sal. Al subir se ve el dibujo entero, con una ciudad en el medio. Arriba del peso hay otro desierto igual, 48 veces más chico, y la cámara baja ahí para volver a empezar. Los gestos y cómo está hecha están en [sus notas](pendola/NOTAS.md).
