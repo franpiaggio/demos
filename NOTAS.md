@@ -32,9 +32,9 @@ La luna llena sobre un edificio, de noche. La cámara sube por los balcones, ent
 
 ## Fractales
 
-[Ver Dovela](https://franpiaggio.github.io/demos/fractales/) · [Shader para Shadertoy](fractales/dovela.glsl) · [Controles y notas](fractales/NOTAS.md)
+[Ver Dovela · Vértigo](https://franpiaggio.github.io/demos/fractales/?v=2) · [Shader para Shadertoy](fractales/dovela.glsl) · [Controles y notas](fractales/NOTAS.md)
 
-La cámara cae por una grieta de piedra violeta. En el borde de cada arco hay una hilera de arcos más chicos. Tocá para pausar y arrastrá para mirar desde otro ángulo. Una vuelta dura ocho segundos.
+Dentro de cada esfera hay otra, con una abertura que apunta en otra dirección. La cámara cae en espiral y atraviesa cuatro en 12 segundos. Tocá para pausar y arrastrá para mirar alrededor.
 
 ## Umbral
 
