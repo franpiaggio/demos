@@ -258,13 +258,13 @@ const SV=[0,0,0];function seve(v,c,r,des,min=1.2){const d=SV,e=v.esc,R=r*e;for(l
 let cuenta=0;const CERO=[0,0,0],CUATRO=[0,0,0,0],DOS=[0,0];
 function grupo(v,g,des,amb,op){
  const base={uVP:v.vp,uCam:v.cam,uEsc:v.esc,uDes:des,uSem:v.sem||0,uCajA:amb.caja[0],uCajB:amb.caja[1],uCubo:amb.pos,uCubE:op.sin?0:amb.k,uLam:amb.lam,uLamC:CAB_.lamp,uMx:CAB_.grupos[g],uMxL:amb.mapa?amb.mapa[1]:1,uDir:1,tA:0,tB:1,tLuz:2,tCub:3,tLuna:4,tNoc:5,uReal:op.real||0};atar(4,LUN);atar(5,NOC);if(amb.mapa)atar(2,amb.mapa[0]);if(!op.sin)atar(3,amb.cubo,gl.TEXTURE_CUBE_MAP);
- let pr=null,tx=-2,mm=null;for(const l of (POR[g]||[])){if(!seve(v,l.c,l.r,des,op.min)||op.sin&&l.nom==='papel'||op.solo&&l.nom!=='opalo')continue;const o=Pr[l.k];if(o!==pr){usa(o,base);pr=o;tx=-2;mm=null}const m=l.m;if(m.t!==tx&&m.t>=0){atar(0,TEXS[m.t][0]);atar(1,TEXS[m.t][1]);tx=m.t}
+ let pr=null,tx=-2,mm=null;for(const l of (POR[g]||[])){if(!seve(v,l.c,l.r,des,op.min)||op.sin&&l.nom==='papel')continue;const o=Pr[l.k];if(o!==pr){usa(o,base);pr=o;tx=-2;mm=null}const m=l.m;if(m.t!==tx&&m.t>=0){atar(0,TEXS[m.t][0]);atar(1,TEXS[m.t][1]);tx=m.t}
   const u=o.u;gl.uniform3fv(u.uLo[0],l.lo);gl.uniform3fv(u.uTa[0],l.ta);u.uUv&&gl.uniform4fv(u.uUv[0],l.uv);
   if(mm!==l.id){mm=l.id;const luna=l.nom==='opalo';pon(o,{uGir:g==='aspas'?[0,2.95,op.gir||0,1]:CUATRO,uAire:l.nom==='lino'&&g==='pieza'?[op.u||0,1]:DOS,uTin:m.c,uRug:m.r,uMet:m.m,uNor:m.n,uTra:m.s,uDob:l.db?1:0,uEmi:luna?(op.sin?CERO:op.luna):m.e||CERO,uBrE:luna?0:op.emi??1,uLuna:luna?1:0})}
   gl.bindVertexArray(l.v);gl.drawElements(gl.TRIANGLES,l.n,l.t,0);cuenta+=l.n/3}
 }
 function ramas(v,amb,op){const o=Pr.THR,m=RAM.m;if(!seve(v,RAM.lo.map((a,i)=>a+RAM.ta[i]/2),Math.hypot(...RAM.ta)/2,CERO))return;usa(o,{uVP:v.vp,uCam:v.cam,uEsc:v.esc,uDes:CERO,uSem:v.sem||0,uCajA:amb.caja[0],uCajB:amb.caja[1],uCubo:amb.pos,uCubE:op.sin?0:amb.k,uLam:amb.lam,uLamC:CAB_.lamp,uMx:RAM.mx,uDir:1,tA:0,tB:1,tLuz:2,tCub:3,tLuna:4,uLo:RAM.lo,uTa:RAM.ta,uTin:m.c,uRug:m.r,uMet:0,uNor:m.n,uTra:m.s,uDob:1,uEmi:CERO,uBrE:0,uLuna:0,uSeg:op.seg||0,uGr:RAM.gr});atar(0,TEXS[m.t][0]);atar(1,TEXS[m.t][1]);if(!op.sin)atar(3,amb.cubo,gl.TEXTURE_CUBE_MAP);gl.bindVertexArray(RAM.v);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,6,RAM.n);cuenta+=RAM.n*4}
-function vidrios(v,g,des,amb,op){let ya=false;for(const l of (VID_[g]||[])){if(!seve(v,l.c,l.r,des))continue;if(!ya){ya=true;usa(VID,{uVP:v.vp,uCam:v.cam,uEsc:v.esc,uDes:des,uCajA:amb.caja[0],uCajB:amb.caja[1],uCubo:amb.pos,uCubE:amb.k,uLam:amb.lam,uLamC:op.luna,uMx:1,tCub:3,uFza:op.vid??1,uLun:1});atar(3,amb.cubo,gl.TEXTURE_CUBE_MAP)}pon(VID,{uLo:l.lo,uTa:l.ta,uUv:l.uv});gl.bindVertexArray(l.v);gl.drawElements(gl.TRIANGLES,l.n,l.t,0)}}
+function vidrios(v,g,des,amb,op){let ya=false;for(const l of (VID_[g]||[])){if(!seve(v,l.c,l.r,des))continue;if(!ya){ya=true;usa(VID,{uVP:v.vp,uCam:v.cam,uEsc:v.esc,uDes:des,uCajA:amb.caja[0],uCajB:amb.caja[1],uCubo:amb.pos,uCubE:amb.k,uLam:amb.lam,uLamC:op.luna,uMx:1,tCub:3,uFza:1,uLun:1});atar(3,amb.cubo,gl.TEXTURE_CUBE_MAP)}pon(VID,{uLo:l.lo,uTa:l.ta,uUv:l.uv});gl.bindVertexArray(l.v);gl.drawElements(gl.TRIANGLES,l.n,l.t,0)}}
 const vistaEn=(v,j)=>{let c=v.cam,e=v.esc;for(let i=0;i<j;i++){c=aM(c);e/=KE}for(let i=0;i>j;i--){c=deM(c);e*=KE}return {...v,cam:c,esc:e}};
 let AMB={};
 function ambientes(){AMB.pieza={caja:CAJA,pos:[0,1.45,2.9],lam:[...GLOBO,RG],k:1,mapa:MAPS[0],cubo:cubos[0]};const q=[0,1.02,.80];AMB.ciudad={caja:[aM(CAJA[0]),aM(CAJA[1])],pos:aM(q),lam:[...aM(GLOBO),RG*KE],k:1,mapa:MAPS[1],cubo:cubos[1]};AMB.tipo={caja:[[-9,-3,0],[9,6,9]],pos:[0,1,3],lam:[0,0,0,0],k:.0,mapa:MAPS[1],cubo:cubos[1]}}
@@ -278,12 +278,12 @@ function reflejos(N=256){
 }
 function vista(cam,der,arr,atr,fx,fy,W,H,jit,ce,le){const a=(le+ce)/(ce-le),b=2*le*ce/(ce-le),X=2*fx/W,Y=2*fy/H,jx=2*jit[0]/W,jy=2*jit[1]/H,vp=new Float32Array(16);for(let i=0;i<3;i++){vp[i*4]=X*der[i]-jx*atr[i];vp[i*4+1]=Y*arr[i]-jy*atr[i];vp[i*4+2]=a*atr[i];vp[i*4+3]=-atr[i]}vp[14]=b;const tx=W/2/fx,ty=H/2/fy,lx=Math.hypot(1,tx),ly=Math.hypot(1,ty);return {vp,cam,esc:1,der,arr,atr,cx:1/lx,sx:tx/lx,cy:1/ly,sy:ty/ly,px:fx,W,H,fx,fy,jit,M:[...der,...arr,...atr]}}
 // ---- la toma: posiciones en metros de la pieza de adentro. Al final está cien veces más cerca del mismo punto y es el mismo cuadro
-const sua=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t)},LOOP=44,SOLA=.953,RUTA=[ // u, posición, hacia dónde (un punto, o rumbo y altura en grados), foco (punto), exposición, apertura
- [0,[2.0,-14.4,35.0],[-9,24.5],[0,0,6.7],2.3,.0034],
- [.040,[2.65,-11.8,33.8],[-11.5,38],[0,5,3],2.2,.0026],
- [.070,[2.5,-11.0,31.6],[-11,37.2],[0,5,3],2.25,.0026],
- [.112,[1.75,-10.0,27.6],[-8.5,31.8],[0,2,6.7],2.4,.0029],
- [.156,[.65,-8.7,23.4],[-5.2,26.5],[0,0,7],2.5,.0032],
+const sua=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t)},LOOP=44,SOLA=.930,RUTA=[ // u, posición, hacia dónde (un punto, o rumbo y altura en grados), foco (punto), exposición, apertura
+ [0,[2.0,-14.4,35.0],[-8,20],[0,0,6.7],2.3,.0034],
+ [.040,[2.65,-11.8,33.8],[-10,26],[0,5,3],2.2,.0026],
+ [.070,[2.5,-11.0,31.6],[-9.5,27],[0,5,3],2.25,.0026],
+ [.112,[1.75,-10.0,27.6],[-7.5,27],[0,2,6.7],2.4,.0029],
+ [.156,[.65,-8.7,23.4],[-5,25.6],[0,0,7],2.5,.0032],
  [.202,[-.45,-7.0,19.8],[-.8,-.5,5.6],[0,-1,7.5],2.6,.0034],
  [.268,[-1.0,-2.2,14.6],[-.5,.5,6.0],[0,.6,8],2.55,.0038],
  [.338,[-.66,1.05,11.0],[-.10,1.25,4],[0,1,6.6],2.5,.0044],
@@ -301,7 +301,16 @@ function cerrada(t,Y){const n=t.length,h=t.map((v,i)=>(i<n-1?t[i+1]:t[0]+1)-v),A
  return x=>{x-=Math.floor(x);let i=n-1;while(i>0&&t[i]>x)i--;const j=(i+1)%n,a=(t[i]+h[i]-x)/h[i],b=1-a;return a*Y[i]+b*Y[j]+((a*a*a-a)*m[i]+(b*b*b-b)*m[j])*h[i]*h[i]/6}}
 const TS=RUTA.map(r=>r[0]),pol=(p,q)=>{const d=res(q,p);return [Math.atan2(d[0],-d[2]),Math.atan2(d[1],Math.hypot(d[0],d[2]))]};
 const Cu=[0,1,2].map(i=>cerrada(TS,RUTA.map(r=>(r[1][i]-FIJO[i])*Math.pow(KE,r[0])))),Cg=[0,1].map(i=>cerrada(TS,RUTA.map(r=>r[2].length<3?r[2][i]*Math.PI/180:pol(r[1],r[2])[i]))),Cf=cerrada(TS,RUTA.map(r=>Math.log(Math.hypot(...res(r[3],r[1]))*Math.pow(KE,r[0])))),Cx=cerrada(TS,RUTA.map(r=>Math.log(r[4]))),Ca=cerrada(TS,RUTA.map(r=>Math.log(r[5])));
-function estado(T,f){const u=T/LOOP,s=Math.pow(KE,-u),cam=[0,1,2].map(i=>FIJO[i]+Cu[i](u)*s),F=Math.exp(Cf(u))*s;return {T,u,cam,yaw:Cg[0](u),pit:Cg[1](u),F,Ap:F*Math.exp(Ca(u)),Bo:.017,x:1.12*Math.exp(Cx(u)),esc:s,f,solo:u>=SOLA,vid:1-sua(SOLA-.045,SOLA-.004,u),real:u>.5?sua(SOLA-.03,SOLA,u):1-sua(.26,.36,u)}}
+// El arranque se encuadra con la luna: queda apoyada en el borde de arriba, y la vara y la ventana caen afuera del cuadro. Es una cuenta por cada forma de pantalla
+let FORMA=.5625;
+function encuadre(cam,f){
+ const a=FORMA,q=f/(1+(a+1/a)/(64*f*f)),tx=.5*Math.sqrt(a)/q,ty=.5/Math.sqrt(a)/q,D=res(aM(GLOBO),cam),d=Math.hypot(...D),r=100*RG/d,mx=-LADO(a),
+  bor=(x,y)=>(1+.125*(x*x+y*y))/(1+.125*(tx*tx+ty*ty)),h=1-1.06*r/ty+CORTE*r/ty,k=bor(mx*tx,h*ty),X=mx*tx*k,Y=h*ty*k,n=Math.sqrt(1+X*X+Y*Y),pit=Math.asin(Math.min(1,D[1]/d*n/Math.sqrt(1+Y*Y)))-Math.atan(Y);
+ return [Math.atan2(D[0],-D[2])-Math.atan2(X,Math.cos(pit)-Y*Math.sin(pit)),pit];
+}
+const CORTE=.24,LADO=a=>.47+.07*sua(.6,.9,a),ZUM=a=>.54*sua(.95,1.70,a)+.16*(1-sua(.42,.60,a))+.2*(1-sua(.34,.44,a)); // en pantallas muy anchas o muy altas la lente además se cierra un poco, de a poco
+function estado(T,f){const u=T/LOOP,s=Math.pow(KE,-u),cam=[0,1,2].map(i=>FIJO[i]+Cu[i](u)*s),F=Math.exp(Cf(u))*s,p=u-Math.round(u),w=p<.03?sua(-.105+.025*sua(.6,1.3,FORMA),.026,p):1-sua(.075,.19,p),g=f*(1+ZUM(FORMA)*(p<.03?sua(-.17,.010,p):1-sua(.085,.37,p))),c=w>0?encuadre(u>.5?aM(cam):cam,g):[0,0];
+ return {T,u,cam,yaw:Cg[0](u)*(1-w)+c[0]*w,pit:Cg[1](u)*(1-w)+c[1]*w,F,Ap:F*Math.exp(Ca(u)),Bo:.017,x:1.12*Math.exp(Cx(u)),esc:s,f:g,real:u>.5?sua(SOLA-.042,SOLA,u):1-sua(.26,.36,u)}}
 function ejes(yaw,pit){const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pit),sp=Math.sin(pit),ad=[sy*cp,sp,-cy*cp],der=[cy,0,sy],arr=cruz(der,ad);return [der,arr,ad.map(v=>-v)]}
 // ---- un cuadro
 const luz=lienzo(gl.RGBA16F,gl.NEAREST),paso=[lienzo(gl.RGBA16F),lienzo(gl.RGBA16F)],medio=lienzo(gl.RGBA16F,gl.LINEAR,true),bor=lienzo(gl.RGBA16F),bor2=lienzo(gl.RGBA16F),brillo=lienzo(gl.getExtension('EXT_color_buffer_float')?gl.R11F_G11F_B10F:gl.RGBA16F,gl.LINEAR,true);
@@ -311,12 +320,12 @@ function fondo(v,bo){gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);usa(CIE,{uM:
 function mundo(v,e){ // e.adentro: 1 cuando la cámara ya está en la pieza
  const op={luna:LUNA,seg:e.u,u:e.u,gir:e.u*2*Math.PI*20,real:e.real};gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);const z=v.cam[2],dentro=z<6.75&&Math.abs(v.cam[0])<2.6&&v.cam[1]>0&&v.cam[1]<2.72,tr=[];
  const nivel=(j,ci,pi)=>{const w=vistaEn(v,j),lj=Math.hypot(w.cam[0],w.cam[1]-1,w.cam[2]-6.5);if(ci){grupo(w,'ciudad',CERO,AMB.ciudad,op);ramas(w,AMB.ciudad,op);const lejos=[];for(const [t,x,y] of CAB_.tipos){if(!seve(w,[0,1.4,4],4.2,[x,y,0],0))continue;const D=Math.hypot(x-w.cam[0],y+1.5-w.cam[1],6.5-w.cam[2])*w.esc;if(3*w.esc/D*v.px>6)grupo(w,t,[x,y,0],AMB.tipo,{...op,min:1.5});else lejos.push([x,y+(t==='local'?.45:x?.9:0),t==='hall'?3.2:t==='local'?5.1:x?2:3.4,t==='local'?2.4:t==='hall'?2.95:x?1.45:2.35,CAB_.rad[t]])}
-  if(!pi)lejos.push([0,0,3.4,2.35,CAB_.rad.yo]);if(lejos.length){usa(TAR,{uVP:v.vp,uCam:w.cam,uEsc:w.esc});gl.bindVertexArray(vacio);for(const [x,y,a,h,c] of lejos){pon(TAR,{uPie:[x,y,6.3],uTam:[a,h],uCol:c});gl.drawArrays(gl.TRIANGLE_STRIP,0,4)}}}if(pi===2)grupo(w,'pieza',CERO,AMB.pieza,{...op,solo:1});else if(pi){const o={...op,min:j>=0&&w.cam[2]>7?Math.min(7,1.2+lj*.12):1.2};grupo(w,'pieza',CERO,AMB.pieza,o);grupo(w,'aspas',CERO,AMB.pieza,op)}tr.push([w,ci,pi===1])};
- if(!dentro){nivel(0,1,1);nivel(-1,0,2);if(z<31)nivel(1,1,0)}else{nivel(0,z>4.5,e.solo?2:1);nivel(1,1,v.cam[2]<2.7)}
+  if(!pi)lejos.push([0,0,3.4,2.35,CAB_.rad.yo]);if(lejos.length){usa(TAR,{uVP:v.vp,uCam:w.cam,uEsc:w.esc});gl.bindVertexArray(vacio);for(const [x,y,a,h,c] of lejos){pon(TAR,{uPie:[x,y,6.3],uTam:[a,h],uCol:c});gl.drawArrays(gl.TRIANGLE_STRIP,0,4)}}}if(pi){const o={...op,min:j>=0&&w.cam[2]>7?Math.min(7,1.2+lj*.12):1.2};grupo(w,'pieza',CERO,AMB.pieza,o);grupo(w,'aspas',CERO,AMB.pieza,op)}tr.push([w,ci,pi])};
+ if(!dentro){nivel(0,1,1);nivel(-1,0,1);if(z<31)nivel(1,1,0)}else{nivel(0,z>4.5,1);nivel(1,1,v.cam[2]<2.7)}
  // luces de afuera, contra lo ya dibujado
  gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);gl.depthMask(false);gl.colorMask(true,true,true,false);usa(LUZ,{uVP:v.vp,uRes:[v.W,v.H],uBor:Math.max(1.6,e.Bo*v.fx),uSeg:e.u});gl.bindVertexArray(LUCES.v);gl.drawArrays(gl.POINTS,0,LUCES.n);
  for(const [w,,pi] of tr){if(!pi)continue;const D=Math.hypot(w.cam[0],w.cam[1]-.8,w.cam[2]-.7);if(D>6)continue;gl.bindVertexArray(vacio);for(const [x,y,z,a,h,k] of [[-.52,.807,.80,.10,.21,1],[.505,.846,.60,.05,.12,.5]]){const d=nor([w.cam[2]-z,0,-(w.cam[0]-x)]);usa(VAP,{uVP:v.vp,uCam:w.cam,uEsc:w.esc,uPie:[x,y,z],uDer:d,uTam:[a,h],uSeg:e.u,uFza:.20*k*Math.min(1,(6-D)*.7),uCol:[1,.80,.60]});gl.drawArrays(gl.TRIANGLE_STRIP,0,4)}}
- gl.blendFuncSeparate(gl.ONE,gl.ONE_MINUS_SRC_ALPHA,gl.ZERO,gl.ONE);tr.sort((a,b)=>b[0].esc-a[0].esc);for(const [w,ci,pi] of tr){if(pi)vidrios(w,'pieza',CERO,AMB.pieza,{...op,vid:e.vid});if(ci)vidrios(w,'ciudad',CERO,AMB.ciudad,op)}
+ gl.blendFuncSeparate(gl.ONE,gl.ONE_MINUS_SRC_ALPHA,gl.ZERO,gl.ONE);tr.sort((a,b)=>b[0].esc-a[0].esc);for(const [w,ci,pi] of tr){if(pi)vidrios(w,'pieza',CERO,AMB.pieza,op);if(ci)vidrios(w,'ciudad',CERO,AMB.ciudad,op)}
  gl.colorMask(true,true,true,true);gl.depthMask(true);gl.disable(gl.BLEND);gl.disable(gl.DEPTH_TEST);
 }
 function dibujar(e,W,H,cuadro,nuevo){
@@ -351,7 +360,7 @@ function preguntar(T,z){
  const ve=()=>{if(gl.isContextLost())return;const ya=gl.getSyncParameter(f,gl.SYNC_STATUS)===gl.SIGNALED;if(ya||n==2){gl.deleteSync(f);anotar(T,z,ya?[4.5,9,12.5][n]*q:Math.max(18*q,d*.95))}else setTimeout(ve,[5,4][n++]*q)};setTimeout(ve,5*q);
 }
 function tamano(){const cw=canvas.clientWidth,ch=canvas.clientHeight,r=Math.min(devicePixelRatio||1,3,Math.sqrt(MAX/Math.max(1,cw*ch))),W=Math.max(2,Math.round(cw*r)),H=Math.max(2,Math.round(ch*r));if(canvas.width!==W||canvas.height!==H){canvas.width=W;canvas.height=H}return [W,H]}
-const alto=(W,H)=>(1.12-.20*sua(.75,1.6,W/H))*Math.sqrt(Math.max(1,W/H/1.78));
+const alto=(W,H)=>{FORMA=W/H;return (1.12-.20*sua(.75,1.6,FORMA))*Math.sqrt(Math.max(1,FORMA/1.78))};
 function pintar(T,ms,entera){
  const [W,H]=tamano(),z=escalaEn(T),nuevo=!escala||Math.abs(T-ultT)>1&&Math.abs(T-ultT)<LOOP-1;escala=nuevo?z:escala+(z-escala)*(z<escala?.25:.06);ultT=T;
  let w=entera||escala>.985?W:Math.round(W*escala/8)*8;if(w<W&&ancho<W&&Math.abs(w-ancho)<=8)w=ancho;ancho=w;
