@@ -1,11 +1,11 @@
 <!doctype html>
-<html lang="es">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#000000">
 <title>Velador</title>
-<meta name="description" content="La luna llena sobre un edificio, de noche. La cámara sube por los balcones, entra en una pieza y ahí se entiende de dónde viene esa luz. Una sola toma de 44 segundos en WebGL 2, en bucle.">
+<meta name="description" content="A full moon over a building at night. The camera climbs past the balconies, enters a room, and there you see where that light comes from. A single 44 second take in WebGL 2, on a loop.">
 <meta property="og:image" content="https://franpiaggio.github.io/demos/velador/cover.jpg">
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
@@ -18,16 +18,16 @@ p[hidden]{display:none}
 </style>
 </head>
 <body>
-<canvas aria-label="Velador. Corre sola. Un toque pausa y otro sigue. Arrastrá para mirar alrededor."></canvas><i></i>
-<p hidden>WebGL 2 no está disponible en este navegador.</p>
+<canvas aria-label="Velador. It plays on its own. Tap to pause, tap again to go on. Drag to look around."></canvas><i></i>
+<p hidden>WebGL 2 is not available in this browser.</p>
 <script id="malla_v" type="x-shader/x-glsl">
-// Mallas guardadas en 16 bits: cada tanda tiene su caja
+// Meshes stored in 16 bits: each batch has its own box
 layout(location=0) in vec3 aP; layout(location=1) in vec2 aN; layout(location=2) in vec2 aU; layout(location=3) in vec4 aL;
 uniform mat4 uVP; uniform vec3 uCam,uLo,uTa,uDes; uniform float uEsc,uMx; uniform vec4 uUv,uGir; uniform vec2 uAire;
 out vec3 vP,vN; out vec2 vU; out vec4 vL;
 vec3 deo(vec2 e){ vec3 n=vec3(e,1.-abs(e.x)-abs(e.y)); float t=max(-n.z,0.); n.x+=n.x>=0.?-t:t; n.y+=n.y>=0.?-t:t; return normalize(n); }
 void main(){ vec3 p=uLo+aP*uTa; vN=deo(aN*1.0019264);
- // las aspas giran y las cortinas se mueven apenas
+ // the fan turns and the curtains barely move
  if(uGir.w!=0.){ vec2 q=p.xz-uGir.xy; float c=cos(uGir.z),s=sin(uGir.z); p.xz=uGir.xy+vec2(c*q.x-s*q.y,s*q.x+c*q.y); vN.xz=vec2(c*vN.x-s*vN.z,s*vN.x+c*vN.z); }
  if(uAire.y>0.){ float k=pow(clamp(1.-p.y/2.5,0.,1.),1.4)*uAire.y,a=uAire.x*6.2831853; p.z+=k*(.045*sin(a*5.+p.x*2.1)+.020*sin(a*11.+p.x*6.3+p.y*1.7)); p.x+=k*.018*sin(a*7.+p.x*3.+p.y); }
  vP=p; vU=uUv.xy+aU*uUv.zw;
@@ -39,7 +39,7 @@ void main(){ vec3 p=uLo+aP*uTa; vN=deo(aN*1.0019264);
  gl_Position=uVP*vec4((p+uDes-uCam)*uEsc,1.); }
 </script>
 <script id="ramas_v" type="x-shader/x-glsl">
-// Ramitas: una hoja doblada repetida miles de veces, cada una con su luz
+// Twigs: one folded leaf repeated thousands of times, each with its own light
 layout(location=0) in vec3 aP; layout(location=1) in vec4 aQ; layout(location=2) in vec4 aL; layout(location=3) in float aT;
 uniform mat4 uVP; uniform vec3 uCam,uLo,uTa,uDes; uniform float uEsc,uMx,uSeg,uGr;
 out vec3 vP,vN; out vec2 vU; out vec4 vL;
@@ -49,7 +49,7 @@ void main(){ int k=gl_VertexID; float x=float(k&1)*2.-1.,y=float(k>>1)*.5; vec4 
  vec3 p=c+gira(q,l); vP=p; vN=gira(q,normalize(vec3(x*.12,.2*f,1.))); vU=vec2(mix(.558,.862,float(k&1)),mix(.662,.043,y)); vL=vec4(pow(aL.rgb,vec3(2.4))*uMx,aL.a); gl_Position=uVP*vec4((p+uDes-uCam)*uEsc,1.); }
 </script>
 <script id="luz" type="x-shader/x-glsl">
-// Lámpara esférica: luz pareja sobre una superficie y brillo sobre materiales lisos
+// Spherical lamp: even light on a surface and highlights on smooth materials
 const float PI=3.14159265;
 float esf(float c,float s){ return c>=s?c:c<=-s?0.:(c+s)*(c+s)/(4.*s); }
 vec2 amb(float r,float c){ vec4 k=r*vec4(-1.,-.0275,-.572,.022)+vec4(1.,.0425,1.04,-.04); float a=min(k.x*k.x,exp2(-9.28*c))*k.x+k.y; return vec2(-1.04,1.04)*a+k.zw; }
@@ -59,7 +59,7 @@ float ggx(vec3 n,vec3 v,vec3 l,float a){ vec3 h=normalize(v+l); float nh=max(dot
 in vec3 vP,vN; in vec2 vU; in vec4 vL; out vec4 oC;
 uniform sampler2D tA,tB,tLuz,tLuna,tNoc; uniform samplerCube tCub; uniform vec3 uCam,uTin,uEmi,uLamC,uCajA,uCajB,uCubo,uDes; uniform vec2 uRug; uniform vec4 uLam; uniform float uMet,uNor,uTra,uMxL,uEsc,uCubE,uDob,uSem,uLuna,uBrE,uDir,uReal;
 #ifdef VER
-// las vistas del modo debug. uCap: texturas y luz calculada
+// the views of the debug mode. uCap: textures and baked light
 uniform int uVer; uniform vec4 uCol; uniform vec2 uCap; uniform float uFoc;
 vec3 ver(vec3 N,vec3 V,float d){
  if(uVer==1) return uCol.rgb*.022;
@@ -75,8 +75,8 @@ void main(){
 #ifdef VER
  if(uVer>0&&uLuna>.5){ oC=vec4(ver(N,V,d),d); return; }
 #endif
- if(uLuna>.5){ // el globo es un velador con forma de luna
-  float c=max(dot(N,V),0.); vec3 m=uReal>.5?vec3(dot(N,vec3(-.9456,0.,.3263)),dot(N,vec3(-.246,-.656,-.713)),dot(N,vec3(.2146,-.754,.622))):vec3(-N.x,-.995*N.y-.10*N.z,.995*N.z-.10*N.y); // dada vuelta, como se ve desde Buenos Aires
+ if(uLuna>.5){ // the globe is a lamp shaped like a moon
+  float c=max(dot(N,V),0.); vec3 m=uReal>.5?vec3(dot(N,vec3(-.9456,0.,.3263)),dot(N,vec3(-.246,-.656,-.713)),dot(N,vec3(.2146,-.754,.622))):vec3(-N.x,-.995*N.y-.10*N.z,.995*N.z-.10*N.y); // upside down, as seen from Buenos Aires
    vec2 q=vec2(atan(m.x,m.z)/6.2831853+.5,acos(clamp(m.y,-1.,1.))/3.14159265); float t=textureGrad(tLuna,q,dFdx(q)*step(abs(dFdx(q.x)),.5),dFdy(q)*step(abs(dFdy(q.x)),.5)).r; float b=mix(.36,1.22,smoothstep(.10,.80,t))*mix(.60,1.,pow(c,.5)); vec3 e=uEmi*b*mix(vec3(1.,.93,.84),vec3(1.),smoothstep(.3,.9,b));
   if(uReal>0.){ float k=textureLod(tNoc,vec2(atan(-V.x,abs(V.z))/3.14159265+.5,(1.41372-asin(clamp(-V.y,-1.,1.)))/1.67552),1.).a; float r=clamp(mix(.13,.50,smoothstep(.10,.86,t))+(t-textureLod(tLuna,q,4.5).r)*1.1,.06,.72); e=mix(e,mix(uEmi*r*vec3(.95,.98,1.05),uEmi*vec3(.17,.19,.24),.85*k),uReal); }
   oC=vec4(e,d); return; }
@@ -123,7 +123,7 @@ void main(){
 }
 </script>
 <script id="vidrio_f" type="x-shader/x-glsl">
-// Vidrio: deja pasar casi todo y devuelve la pieza y el globo de la lámpara
+// Glass: lets almost everything through and gives back the room and the lamp
 in vec3 vP,vN; in vec2 vU; in vec4 vL; out vec4 oC;
 uniform samplerCube tCub; uniform vec3 uCam,uLamC,uCajA,uCajB,uCubo,uDes; uniform vec4 uLam; uniform float uEsc,uCubE,uFza,uLun;
 void main(){ vec3 V=normalize(uCam-uDes-vP),N=normalize(vN); if(dot(N,V)<0.)N=-N; float c=dot(N,V),F=.045+.955*pow(1.-c,5.); F=2.*F/(1.+F); vec3 R=reflect(-V,N),p=vP+uDes; vec3 i=1./(abs(R)+1e-5)*sign(R+1e-9),t=max((uCajA-p)*i,(uCajB-p)*i); float k=min(t.x,min(t.y,t.z)); vec3 D=p+R*max(k,0.)-uCubo; vec3 col=textureLod(tCub,D,4.2).rgb*uCubE; col*=1./(1.+max(col.r,max(col.g,col.b))*5.);
@@ -131,13 +131,13 @@ void main(){ vec3 V=normalize(uCam-uDes-vP),N=normalize(vN); if(dot(N,V)<0.)N=-N
  oC=vec4(col*F*uFza,F*uFza*.6); }
 </script>
 <script id="cielo_f" type="x-shader/x-glsl">
-// La noche de afuera está en el infinito: por eso es la misma a cualquier escala
+// The night outside is at infinity, so it is the same at any scale
 out vec4 oC; uniform mat3 uM; uniform vec2 uRes,uFoc,uJit; uniform sampler2D tNoc; uniform float uBor;
 void main(){ vec2 q=(gl_FragCoord.xy-uJit-.5*uRes)/uFoc; vec3 d=normalize(uM*vec3(q,-1.)); float at=d.z>-.02?smoothstep(.2,.45,d.y):1.; if(at<=0.){ oC=vec4(vec3(.010,.007,.0045),4e4); return; }
  float az=atan(d.x,abs(d.z)),el=asin(clamp(d.y,-1.,1.)); vec2 uv=vec2(az/3.14159265+.5,(1.41372-el)/1.67552); vec2 s=vec2(textureSize(tNoc,0)); float lod=log2(max(uBor*s.x/3.14159265,1.))-.6; vec3 c=textureLod(tNoc,clamp(uv,vec2(.002),vec2(.998)),max(lod,0.)).rgb; c=mix(vec3(.010,.007,.0045),c*c*.42,at); oC=vec4(c,4e4); }
 </script>
 <script id="luces_v" type="x-shader/x-glsl">
-// Luces de la ciudad lejana: círculos de desenfoque, como en una foto
+// Lights of the far city: circles of blur, as in a photo
 layout(location=0) in vec4 aD; layout(location=1) in vec4 aC; uniform mat4 uVP; uniform vec2 uRes; uniform float uBor,uSeg; out vec3 vC; out float vR;
 void main(){ vec3 d=vec3(sin(aD.x)*cos(aD.y),sin(aD.y),-cos(aD.x)*cos(aD.y)); vec4 p=uVP*vec4(d,0.); p.z=p.w*.9999995; gl_Position=p; float r=max(uBor*.5,.8+aD.z*uRes.y*.0004); vR=r; float t=1.+.25*sin(uSeg*6.2831853*floor(8.+aD.w*26.)+aD.w*40.)*step(.72,aD.w); vC=aC.rgb*aC.a*t/(r*r)*uRes.y*uRes.y*2e-6; gl_PointSize=min(2.*r+2.,120.); }
 </script>
@@ -145,7 +145,7 @@ void main(){ vec3 d=vec3(sin(aD.x)*cos(aD.y),sin(aD.y),-cos(aD.x)*cos(aD.y)); ve
 in vec3 vC; in float vR; out vec4 oC; void main(){ vec2 q=(gl_PointCoord-.5)*(min(2.*vR+2.,120.)); float r=length(q),a=1.-smoothstep(vR-.7,vR+.7,r); a*=.90+.16*smoothstep(.60,.97,r/vR); if(a<.002)discard; oC=vec4(vC*a,0.); }
 </script>
 <script id="tarjeta_v" type="x-shader/x-glsl">
-// Ventanas que se ven de muy lejos: un paño con la luz promedio del cuarto
+// Windows seen from very far: a flat pane with the average light of the room
 uniform mat4 uVP; uniform vec3 uCam,uPie; uniform float uEsc; uniform vec2 uTam; out float vD;
 void main(){ vec3 p=(uPie+vec3((float(gl_VertexID&1)-.5)*uTam.x,float(gl_VertexID>>1)*uTam.y,0.)-uCam)*uEsc; vD=length(p); gl_Position=uVP*vec4(p,1.); }
 </script>
@@ -153,7 +153,7 @@ void main(){ vec3 p=(uPie+vec3((float(gl_VertexID&1)-.5)*uTam.x,float(gl_VertexI
 in float vD; uniform vec3 uCol; out vec4 oC; void main(){ oC=vec4(uCol,vD); }
 </script>
 <script id="vapor_v" type="x-shader/x-glsl">
-// Vapor del café y del mate: un velo que siempre mira a la cámara
+// Steam from the coffee and the mate: a veil that always faces the camera
 uniform mat4 uVP; uniform vec3 uCam,uPie,uDer; uniform float uEsc; uniform vec2 uTam; out vec2 vU; out float vD;
 void main(){ vec2 q=vec2(float(gl_VertexID&1),float(gl_VertexID>>1)); vU=q; vec3 p=uPie+uDer*(q.x-.5)*uTam.x+vec3(0.,q.y*uTam.y,0.); vD=length(p-uCam); gl_Position=uVP*vec4((p-uCam)*uEsc,1.); }
 </script>
@@ -167,7 +167,7 @@ void main(){ float y=vU.y,t=uSeg; float x=(vU.x-.5)*2.; x+=(nn(vec2(3.7,y*3.-t*3
 void main(){ gl_Position=vec4(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.,.9999999,1.); }
 </script>
 <script id="tiempo_f" type="x-shader/x-glsl">
-// Cada cuadro se dibuja corrido una fracción de píxel y se suma a los anteriores. En a va el desenfoque
+// Each frame is drawn shifted by a fraction of a pixel and added to the previous ones. The blur goes in a
 uniform sampler2D iLuz,iAntes; uniform vec2 uRes,uUso,uUsoA,uJit,uFoc,uFocA; uniform vec3 uMov; uniform mat3 uM,uMA; uniform float iPeso,iExp,iSuelta,uAp,uFo,uMaxC; out vec4 oC;
 vec3 com(vec3 c){ c=max(c,0.); return c/(1.+max(c.r,max(c.g,c.b))*iExp); } vec3 des(vec3 c){ return c/max(1.-max(c.r,max(c.g,c.b))*iExp,.002); }
 vec4 lee(vec2 p){ vec4 h=texture(iAntes,clamp(p,vec2(.5),uUsoA-.5)/vec2(textureSize(iAntes,0))); return vec4(com(h.rgb),h.a); }
@@ -183,19 +183,19 @@ void main(){
 }
 </script>
 <script id="baja_f" type="x-shader/x-glsl">
-// A media resolución, con cuidado de no mezclar lo nítido de atrás con lo borroso de adelante
+// At half resolution, careful not to mix what is sharp behind with what is blurred in front
 uniform sampler2D iLuz; uniform vec2 uUso; uniform float iExp; out vec4 oC;
 void main(){ ivec2 p=ivec2(gl_FragCoord.xy)*2,L=ivec2(uUso)-1; vec4 s=vec4(0); float w=0.,n=0.; for(int i=0;i<4;i++){ vec4 t=texelFetch(iLuz,min(p+ivec2(i&1,i>>1),L),0); float k=1./(1.+max(t.r,max(t.g,t.b))*iExp); s+=t*k; w+=k; n=min(n,t.a); } s/=w; oC=vec4(max(s.rgb,0.),n<-1.?n:s.a); }
 </script>
 <script id="borroso_f" type="x-shader/x-glsl">
-// Desenfoque de lente: 64 lecturas en espiral. Lo que está atrás no se derrama sobre lo nítido
+// Lens blur: 64 reads in a spiral. What is behind does not spill over what is sharp
 uniform sampler2D iLuz; uniform vec2 uUso; uniform float uMaxC; out vec4 oC;
 void main(){ vec2 s=vec2(textureSize(iLuz,0)),p=gl_FragCoord.xy; vec4 c=texelFetch(iLuz,ivec2(p),0); float a0=abs(c.a)*.5; vec3 t=c.rgb; float w=1.,cer=0.; float R=uMaxC*.5,lod=clamp(log2(R*.2216)-.6,0.,2.);
  const int N=64; for(int i=0;i<N;i++){ float r=sqrt((float(i)+.5)/float(N))*R,g=float(i)*2.39996323; vec4 q=textureLod(iLuz,clamp(p+vec2(cos(g),sin(g))*r,vec2(.5),uUso-.5-lod)/s,lod); float k=abs(q.a)*.5; if(q.a>c.a) k=min(k,a0*2.); float m=smoothstep(r-1.5,r+1.5,k); t+=mix(t/w,q.rgb,m); w+=1.; if(q.a<-1.&&q.a<c.a) cer+=m; }
  oC=vec4(t/w,max(a0,min(1.,cer*4./float(N))*R)); }
 </script>
 <script id="suave_f" type="x-shader/x-glsl">
-// Empareja lo que dejan los huecos entre lecturas, tanto más cuanto más borroso está
+// Evens out the gaps between reads, more where it is more blurred
 uniform sampler2D iLuz; uniform vec2 uUso; out vec4 oC;
 void main(){ vec2 s=vec2(textureSize(iLuz,0)),p=gl_FragCoord.xy; vec4 c=texelFetch(iLuz,ivec2(p),0); float d=clamp(c.a*.16,0.,1.9); vec4 t=c*2.; float w=2.; if(d>.15) for(int i=0;i<8;i++){ float g=float(i)*.7853982; vec2 o=vec2(cos(g),sin(g))*d*(i%2==0?1.:1.5); vec4 q=textureLod(iLuz,clamp(p+o,vec2(.5),uUso-.5)/s,0.); float k=clamp(q.a*.5,.0,1.); t+=q*k; w+=k; } oC=t/w; }
 </script>
@@ -206,7 +206,7 @@ void main(){ vec2 s=vec2(textureSize(iLuz,0)),uv=gl_FragCoord.xy/uRes,d=.25/uRes
 <script id="final_f" type="x-shader/x-glsl">
 uniform sampler2D iLuz,iBrillo,iBor; uniform float iExp,iCuadro,iNiebla; uniform vec2 uUso,uRes,uUsoB,uTan; out vec4 oC;
 #ifdef VER
-uniform float iTono; // las vistas pasan por la misma lente, sin foco ni resplandor
+uniform float iTono; // the views go through the same lens, without blur or bloom
 #endif
 float gr(vec2 p){ return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715)))); }
 vec3 curva(vec3 c){ c=max(c,0.); c=mat3(.90,.06,.04,.05,.90,.05,.04,.06,.90)*c; c=c*(c*2.55+.012)/(c*(c*2.43+.60)+.145); return pow(clamp(c,0.,1.),vec3(1./2.2)); }
@@ -214,7 +214,7 @@ vec4 lee4(vec2 p){ vec4 h=texture(iLuz,clamp(p,vec2(.5),uUso-.5)/vec2(textureSiz
 vec3 lee(vec2 p){ return lee4(p).rgb; }
 vec3 firme(vec2 p){ vec2 c=floor(p-.5)+.5,f=p-c,w0=f*(-.5+f*(1.-.5*f)),w1=1.+f*f*(-2.5+1.5*f),w2=f*(.5+f*(2.-1.5*f)),w3=f*f*(-.5+.5*f),w=w1+w2,m=c+w2/w,a=c-1.,b=c+2.; float s=w.x*w0.y+w0.x*w.y+w.x*w.y+w3.x*w.y+w.x*w3.y;
  vec3 r=max((lee(vec2(m.x,a.y))*w.x*w0.y+lee(vec2(a.x,m.y))*w0.x*w.y+lee(m)*w.x*w.y+lee(vec2(b.x,m.y))*w3.x*w.y+lee(vec2(m.x,b.y))*w.x*w3.y)/s,0.); return r/max(1.-max(r.r,max(r.g,r.b)),.004); }
-// u0 a uv: el barrilito de una lente angular
+// u0 to uv: the barrel of a wide lens
 void main(){
  vec2 u0=gl_FragCoord.xy/uRes-.5,qt=u0*2.*uTan,uv=.5+u0*(1.+.125*dot(qt,qt))/(1.+.125*dot(uTan,uTan)); vec3 c=firme(uv*uUso);
 #ifdef VER
@@ -238,27 +238,27 @@ if(!gl){nota.hidden=false;barra.remove();return}
 gl.getExtension('EXT_color_buffer_float')||gl.getExtension('EXT_color_buffer_half_float');gl.getExtension('OES_texture_float_linear');const aniso=gl.getExtension('EXT_texture_filter_anisotropic'),parallel=gl.getExtension('KHR_parallel_shader_compile');
 const src=n=>document.getElementById(n).textContent.trim(),CAB='#version 300 es\nprecision highp float;\nprecision highp int;\nprecision highp sampler2D;\nprecision highp samplerCube;\n',progs=[];
 function prog(v,f,n){const p=gl.createProgram(),S=[[gl.VERTEX_SHADER,v],[gl.FRAGMENT_SHADER,f]].map(([t,s])=>{const o=gl.createShader(t);gl.shaderSource(o,CAB+s);gl.compileShader(o);gl.attachShader(p,o);return o});gl.linkProgram(p);const o={p,S,n,u:null};progs.push(o);return o}
-// el modo debug se engancha acá. Sin él, vale null y no cambia nada
+// the debug mode hooks in here. Without it this is null and nothing changes
 let modo=null;
 function lista(o){if(o.u)return o;if(!gl.getProgramParameter(o.p,gl.LINK_STATUS))throw new Error(o.n+': '+o.S.map(s=>gl.getShaderInfoLog(s)).join('\n')+gl.getProgramInfoLog(o.p));o.u={};const c=gl.getProgramParameter(o.p,gl.ACTIVE_UNIFORMS);for(let i=0;i<c;i++){const a=gl.getActiveUniform(o.p,i),n=a.name.replace(/\[0\]$/,'');o.u[n]=[gl.getUniformLocation(o.p,a.name),a.type]}return o}
 const PON={[gl.FLOAT]:(l,v)=>gl.uniform1f(l,v),[gl.FLOAT_VEC2]:(l,v)=>gl.uniform2fv(l,v),[gl.FLOAT_VEC3]:(l,v)=>gl.uniform3fv(l,v),[gl.FLOAT_VEC4]:(l,v)=>gl.uniform4fv(l,v),[gl.FLOAT_MAT3]:(l,v)=>gl.uniformMatrix3fv(l,false,v),[gl.FLOAT_MAT4]:(l,v)=>gl.uniformMatrix4fv(l,false,v),[gl.INT]:(l,v)=>gl.uniform1i(l,v),[gl.SAMPLER_2D]:(l,v)=>gl.uniform1i(l,v),[gl.SAMPLER_CUBE]:(l,v)=>gl.uniform1i(l,v)};
 function pon(o,g){const u=o.u;for(const k in g){const a=u[k];if(a)PON[a[1]](a[0],g[k])}}
 function usa(o,g){gl.useProgram(o.p);if(g)pon(o,g)}
 const atar=(n,t,k=gl.TEXTURE_2D)=>{gl.activeTexture(gl.TEXTURE0+n);gl.bindTexture(k,t)};
-// lienzos intermedios
+// intermediate targets
 function lienzo(fmt,filtro=gl.LINEAR,mips=false){return {fmt,filtro,mips,w:0,h:0,tex:null,fb:null}}
 const FM={[gl.RGBA16F]:[gl.RGBA,gl.HALF_FLOAT],[gl.R11F_G11F_B10F]:[gl.RGB,gl.HALF_FLOAT]};
 function medida(l,w,h,z){if(l.w===w&&l.h===h)return;if(l.tex){gl.deleteTexture(l.tex);gl.deleteFramebuffer(l.fb)}l.w=w;l.h=h;l.tex=gl.createTexture();atar(15,l.tex);const n=l.mips?Math.floor(Math.log2(Math.max(w,h)))+1:1;gl.texStorage2D(gl.TEXTURE_2D,n,l.fmt,w,h);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,l.mips?gl.LINEAR_MIPMAP_LINEAR:l.filtro);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,l.filtro);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
  l.fb=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,l.fb);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,l.tex,0);if(z){if(l.z)gl.deleteRenderbuffer(l.z);l.z=gl.createRenderbuffer();gl.bindRenderbuffer(gl.RENDERBUFFER,l.z);gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT32F,w,h);gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,l.z)}}
 function hacia(l,w,h){gl.bindFramebuffer(gl.FRAMEBUFFER,l?l.fb:null);gl.viewport(0,0,w,h)}
 const vacio=gl.createVertexArray(),todo=()=>{gl.bindVertexArray(vacio);gl.drawArrays(gl.TRIANGLES,0,3)};
-// ---- datos: un archivo con las mallas y una imagen por textura
+// ---- data: one file with the meshes and one image per texture
 async function inflar(b){const s=new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate-raw'));return new Uint8Array(await new Response(s).arrayBuffer())}
 const DATOS='datos/';
-async function bajar(u,avance){const r=await fetch(DATOS+u);if(!r.ok)throw new Error('No llegó '+u);if(!r.body||!avance){const b=await r.arrayBuffer();avance&&avance(b.byteLength);return new Uint8Array(b)}const rd=r.body.getReader(),P=[];let n=0;for(;;){const {done,value}=await rd.read();if(done)break;P.push(value);n+=value.length;avance(value.length)}const o=new Uint8Array(n);let k=0;for(const p of P){o.set(p,k);k+=p.length}return o}
-// deshace la resta columna por columna y los bytes separados
+async function bajar(u,avance){const r=await fetch(DATOS+u);if(!r.ok)throw new Error('Missing '+u);if(!r.body||!avance){const b=await r.arrayBuffer();avance&&avance(b.byteLength);return new Uint8Array(b)}const rd=r.body.getReader(),P=[];let n=0;for(;;){const {done,value}=await rd.read();if(done)break;P.push(value);n+=value.length;avance(value.length)}const o=new Uint8Array(n);let k=0;for(const p of P){o.set(p,k);k+=p.length}return o}
+// undoes the deltas column by column and joins the split bytes
 function rehace(b,n,k,B){const N=n*k,o=B===2?new Uint16Array(N):B===4?new Uint32Array(N):new Uint8Array(N);for(let c=0;c<k;c++){let a=0;const f=c*B*n;for(let i=0;i<n;i++){let v=b[f+i];if(B>1)v|=b[f+n+i]<<8;if(B>2)v|=b[f+2*n+i]<<16|b[f+3*n+i]<<24;a=a+v;if(B===1)a&=255;else if(B===2)a&=65535;else a>>>=0;o[i*k+c]=a}}return o}
-// ---- mundo: la pieza (metros) y la ciudad (1 = 1 cm de la maqueta). Cada nivel entra en el anterior cien veces más chico
+// ---- world: the room (metres) and the city (1 = 1 cm of the model). Each level fits inside the previous one, a hundred times smaller
 const KE=100,OX=[0,.99,.36],GLOBO=[-.13,1.42,.25],RG=.085,FIJO=OX.map(v=>v*KE/(KE-1)),CAJA=[[-2.6,0,0],[2.6,2.72,6.4]],aM=p=>p.map((v,i)=>(v-OX[i])*KE),deM=p=>p.map((v,i)=>OX[i]+v/KE);
 const Pr={},VARS=['T','TM','','M','TH','THR'],variante=(k,T,mas='')=>T[k]=prog((k.includes('M')?'#define MAPA\n':'')+src(k.includes('R')?'ramas_v':'malla_v'),mas+(k.includes('T')?'#define TEX\n':'')+(k.includes('M')?'#define MAPA\n':'')+(k.includes('H')?'#define HOJA\n':'')+src('luz')+src('malla_f'),k);
 VARS.forEach(k=>variante(k,Pr));const VID=prog(src('malla_v'),src('vidrio_f'),'vidrio');
@@ -268,10 +268,10 @@ async function cargar(avance){
  let bajado=0,total=2e7;const suma=n=>{bajado+=n;avance(Math.min(1,bajado/total)*.92)};
  const J=JSON.parse(new TextDecoder().decode(await bajar('mallas.json',suma))),c=CAB_=J.cab,s=atob(J.b64),f=new Uint8Array(s.length);J.b64='';for(let i=0;i<s.length;i++)f[i]=s.charCodeAt(i);
  const trozo=i=>f.subarray(c.of[i][0],c.of[i][0]+c.of[i][1]),im=Object.values(c.im);total=bajado+im.reduce((a,b)=>a+b[1],0);suma(0);
- // en teléfonos, las texturas a la mitad
+ // on phones, textures at half size
  const O={premultiplyAlpha:'none',colorSpaceConversion:'none'},recorte=async(b,x,y,w,h)=>{if(coarse&&w>=512)try{return await createImageBitmap(b,x,y,w,h,{...O,resizeWidth:w>>1,resizeHeight:h>>1,resizeQuality:'high'})}catch(e){}return createImageBitmap(b,x,y,w,h,O)},archivo=async i=>new Blob([await bajar(c.im[i][0],suma)],{type:'image/webp'});
  const sube=async(i,...a)=>{const m=await createImageBitmap(await archivo(i),O),t=tex2(m,...a);m.close();return t};
- // cada imagen trae arriba el color y abajo el relieve con la aspereza. Se abren de a pocas, para no llenar la memoria del teléfono
+ // each image has the colour on top and the normals with the roughness below. They open a few at a time, to go easy on phone memory
  const fila=Array(coarse?2:6).fill(Promise.resolve());let nf=0;const turno=f=>{const k=nf++%fila.length,p=fila[k].then(f);fila[k]=p.catch(()=>{});return p};
  const par=async([i,w,h,w2,h2])=>{const b=await archivo(i);return turno(async()=>{const x=await recorte(b,0,0,w,h),a=tex2(x,true);x.close();const y=await recorte(b,0,h,w2,h2),r=tex2(y,false);y.close();return [a,r]})};
  const mapas=Promise.all(c.mapas.map(async([i,mx])=>[await sube(i,false,false),mx])),texs=Promise.all(c.tex.map(par)),cielo=Promise.all([sube(c.noche,false,false),sube(c.luna,false,true)]);
@@ -286,7 +286,7 @@ async function cargar(avance){
  avance(1);
 }
 const TARJ={};
-// dibuja una tanda de mallas. v = vista {vp, cam (en metros del nivel), esc, der, arr, atr, tx, ty, px}
+// draws a group of meshes. v = view {vp, cam (in metres of the level), esc, der, arr, atr, tx, ty, px}
 const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
 const SV=[0,0,0];function seve(v,c,r,des,min=1.2){const d=SV,e=v.esc,R=r*e;for(let i=0;i<3;i++)d[i]=(c[i]+des[i]-v.cam[i])*e;const z=-dot(d,v.atr);if(z<-R)return false;const D=Math.sqrt(dot(d,d));if(D>R&&R/D*v.px<min)return false;const l=dot(d,v.der),x=Math.abs(l),y=Math.abs(dot(d,v.arr));return x*v.cx-z*v.sx<R&&y*v.cy-z*v.sy<R&&!(v.iz&&l-z*v.iz[0]<-R*v.iz[1])}
 let cuenta=0;const CERO=[0,0,0],CUATRO=[0,0,0,0],DOS=[0,0];
@@ -302,7 +302,7 @@ function vidrios(v,g,des,amb,op){let ya=false;for(const l of (VID_[g]||[])){if(!
 const vistaEn=(v,j)=>{let c=v.cam,e=v.esc;for(let i=0;i<j;i++){c=aM(c);e/=KE}for(let i=0;i>j;i--){c=deM(c);e*=KE}return {...v,cam:c,esc:e}};
 let AMB={};
 function ambientes(){AMB.pieza={caja:CAJA,pos:[0,1.45,2.9],lam:[...GLOBO,RG],k:1,mapa:MAPS[0],cubo:cubos[0]};const q=[0,1.02,.80];AMB.ciudad={caja:[aM(CAJA[0]),aM(CAJA[1])],pos:aM(q),lam:[...aM(GLOBO),RG*KE],k:1,mapa:MAPS[1],cubo:cubos[1]};AMB.tipo={caja:[[-9,-3,0],[9,6,9]],pos:[0,1,3],lam:[0,0,0,0],k:.0,mapa:MAPS[1],cubo:cubos[1]}}
-// los reflejos generales: la pieza vista desde el medio y desde la maqueta, una sola vez al abrir
+// general reflections: the room seen from the middle and from the model, once at load
 function reflejos(N=256){
  cubos=[0,1].map(()=>{const t=gl.createTexture();atar(15,t,gl.TEXTURE_CUBE_MAP);gl.texStorage2D(gl.TEXTURE_CUBE_MAP,Math.log2(N)+1,gl.RGBA16F,N,N);for(const [a,b] of [[gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_CUBE_MAP,a,b);return t});ambientes();
  const fb=gl.createFramebuffer(),z=gl.createRenderbuffer();gl.bindRenderbuffer(gl.RENDERBUFFER,z);gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT32F,N,N);
@@ -311,8 +311,8 @@ function reflejos(N=256){
  cubos.forEach(t=>{atar(3,t,gl.TEXTURE_CUBE_MAP);gl.generateMipmap(gl.TEXTURE_CUBE_MAP)});gl.deleteFramebuffer(fb);gl.deleteRenderbuffer(z);
 }
 function vista(cam,der,arr,atr,fx,fy,W,H,jit,ce,le){const a=(le+ce)/(ce-le),b=2*le*ce/(ce-le),X=2*fx/W,Y=2*fy/H,jx=2*jit[0]/W,jy=2*jit[1]/H,vp=new Float32Array(16);for(let i=0;i<3;i++){vp[i*4]=X*der[i]-jx*atr[i];vp[i*4+1]=Y*arr[i]-jy*atr[i];vp[i*4+2]=a*atr[i];vp[i*4+3]=-atr[i]}vp[14]=b;const tx=W/2/fx,ty=H/2/fy,lx=Math.hypot(1,tx),ly=Math.hypot(1,ty);return {vp,cam,esc:1,der,arr,atr,cx:1/lx,sx:tx/lx,cy:1/ly,sy:ty/ly,px:fx,W,H,fx,fy,jit,M:[...der,...arr,...atr]}}
-// ---- la toma: posiciones en metros de la pieza de adentro. Al final está cien veces más cerca del mismo punto y es el mismo cuadro
-const sua=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t)},LOOP=44,SOLA=.930,RUTA=[ // u, posición, hacia dónde (un punto, o rumbo y altura en grados), foco (punto), exposición, apertura
+// ---- the take: positions in metres of the inner room. At the end it is a hundred times closer to the same point, and it is the same frame
+const sua=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t)},LOOP=44,SOLA=.930,RUTA=[ // u, position, where it looks (a point, or heading and tilt in degrees), focus (point), exposure, aperture
  [0,[2.0,-14.4,35.0],[-8,20],[0,0,6.7],2.3,.0034],
  [.040,[2.65,-11.8,33.8],[-10,26],[0,5,3],2.2,.0026],
  [.070,[2.5,-11.0,31.6],[-9.5,27],[0,5,3],2.25,.0026],
@@ -329,70 +329,70 @@ const sua=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*
  [.872,[.022,.935,.93],[-1.5,-1.5],[0,.93,.43],2.25,.0080],
  [.945,[.010,.822,.724],[-2,3],[0,.90,.43],2.35,.0054]];
 const res=(a,b)=>a.map((v,i)=>v-b[i]),nor=a=>{const l=Math.hypot(...a);return a.map(v=>v/l)},cruz=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
-// curva cúbica cerrada: pasa por los puntos y empalma con la vuelta siguiente sin quiebre
+// closed cubic curve: goes through the points and joins the next lap without a kink
 function cerrada(t,Y){const n=t.length,h=t.map((v,i)=>(i<n-1?t[i+1]:t[0]+1)-v),A=[],r=[];for(let i=0;i<n;i++){const p=(i+n-1)%n;A.push(Array(n).fill(0));A[i][p]+=h[p];A[i][i]+=2*(h[p]+h[i]);A[i][(i+1)%n]+=h[i];r.push(6*((Y[(i+1)%n]-Y[i])/h[i]-(Y[i]-Y[p])/h[p]))}
  for(let i=0;i<n;i++){let k=i;for(let j=i;j<n;j++)if(Math.abs(A[j][i])>Math.abs(A[k][i]))k=j;[A[i],A[k]]=[A[k],A[i]];[r[i],r[k]]=[r[k],r[i]];for(let j=i+1;j<n;j++){const f=A[j][i]/A[i][i];for(let c=i;c<n;c++)A[j][c]-=f*A[i][c];r[j]-=f*r[i]}}const m=Array(n);for(let i=n-1;i>=0;i--){let s=r[i];for(let c=i+1;c<n;c++)s-=A[i][c]*m[c];m[i]=s/A[i][i]}
  return x=>{x-=Math.floor(x);let i=n-1;while(i>0&&t[i]>x)i--;const j=(i+1)%n,a=(t[i]+h[i]-x)/h[i],b=1-a;return a*Y[i]+b*Y[j]+((a*a*a-a)*m[i]+(b*b*b-b)*m[j])*h[i]*h[i]/6}}
 const TS=RUTA.map(r=>r[0]),pol=(p,q)=>{const d=res(q,p);return [Math.atan2(d[0],-d[2]),Math.atan2(d[1],Math.hypot(d[0],d[2]))]};
 const Cu=[0,1,2].map(i=>cerrada(TS,RUTA.map(r=>(r[1][i]-FIJO[i])*Math.pow(KE,r[0])))),Cg=[0,1].map(i=>cerrada(TS,RUTA.map(r=>r[2].length<3?r[2][i]*Math.PI/180:pol(r[1],r[2])[i]))),Cf=cerrada(TS,RUTA.map(r=>Math.log(Math.hypot(...res(r[3],r[1]))*Math.pow(KE,r[0])))),Cx=cerrada(TS,RUTA.map(r=>Math.log(r[4]))),Ca=cerrada(TS,RUTA.map(r=>Math.log(r[5])));
-// El arranque se encuadra con la luna: queda apoyada en el borde de arriba, y la vara y la ventana caen afuera del cuadro. Es una cuenta por cada forma de pantalla
+// The opening is framed by the moon: it rests on the top edge, so the rod and the window stay out of the frame. Worked out for each screen shape
 let FORMA=.5625;
 function encuadre(cam,f){
  const a=FORMA,q=f/(1+(a+1/a)/(64*f*f)),tx=.5*Math.sqrt(a)/q,ty=.5/Math.sqrt(a)/q,D=res(aM(GLOBO),cam),d=Math.hypot(...D),r=100*RG/d,mx=-LADO(a),
   bor=(x,y)=>(1+.125*(x*x+y*y))/(1+.125*(tx*tx+ty*ty)),h=1-1.06*r/ty+CORTE*r/ty,k=bor(mx*tx,h*ty),X=mx*tx*k,Y=h*ty*k,n=Math.sqrt(1+X*X+Y*Y),pit=Math.asin(Math.min(1,D[1]/d*n/Math.sqrt(1+Y*Y)))-Math.atan(Y);
  return [Math.atan2(D[0],-D[2])-Math.atan2(X,Math.cos(pit)-Y*Math.sin(pit)),pit];
 }
-const CORTE=.24,LADO=a=>.47+.07*sua(.6,.9,a),ZUM=a=>.54*sua(.95,1.70,a)+.16*(1-sua(.42,.60,a))+.2*(1-sua(.34,.44,a)); // en pantallas muy anchas o muy altas la lente además se cierra un poco, de a poco
+const CORTE=.24,LADO=a=>.47+.07*sua(.6,.9,a),ZUM=a=>.54*sua(.95,1.70,a)+.16*(1-sua(.42,.60,a))+.2*(1-sua(.34,.44,a)); // on very wide or very tall screens the lens also closes a little, slowly
 function estado(T,f){const u=T/LOOP,s=Math.pow(KE,-u),cam=[0,1,2].map(i=>FIJO[i]+Cu[i](u)*s),F=Math.exp(Cf(u))*s,p=u-Math.round(u),w=p<.03?sua(-.105+.025*sua(.6,1.3,FORMA),.026,p):1-sua(.075,.19,p),g=f*(1+ZUM(FORMA)*(p<.03?sua(-.17,.010,p):1-sua(.085,.37,p))),c=w>0?encuadre(u>.5?aM(cam):cam,g):[0,0];
  return {T,u,cam,yaw:Cg[0](u)*(1-w)+c[0]*w,pit:Cg[1](u)*(1-w)+c[1]*w,F,Ap:F*Math.exp(Ca(u)),Bo:.017,x:1.12*Math.exp(Cx(u)),esc:s,f:g,real:u>.5?sua(SOLA-.042,SOLA,u):1-sua(.26,.36,u)}}
 function ejes(yaw,pit){const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pit),sp=Math.sin(pit),ad=[sy*cp,sp,-cy*cp],der=[cy,0,sy],arr=cruz(der,ad);return [der,arr,ad.map(v=>-v)]}
-// ---- un cuadro
+// ---- one frame
 const luz=lienzo(gl.RGBA16F,gl.NEAREST),serie=()=>({paso:[lienzo(gl.RGBA16F),lienzo(gl.RGBA16F)],antes:null,giro:0}),PRI=serie(),medio=lienzo(gl.RGBA16F,gl.LINEAR,true),bor=lienzo(gl.RGBA16F),bor2=lienzo(gl.RGBA16F),brillo=lienzo(gl.getExtension('EXT_color_buffer_float')?gl.R11F_G11F_B10F:gl.RGBA16F,gl.LINEAR,true);
 const PV=src('pant_v'),CIE=prog(PV,src('cielo_f'),'cielo'),LUZ=prog(src('luces_v'),src('luces_f'),'luces'),VAP=prog(src('vapor_v'),src('vapor_f'),'vapor'),TAR=prog(src('tarjeta_v'),src('tarjeta_f'),'tarjeta'),TIE=prog(PV,src('tiempo_f'),'tiempo'),BAJ=prog(PV,src('baja_f'),'baja'),BOR=prog(PV,src('borroso_f'),'borroso'),SUA=prog(PV,src('suave_f'),'suave'),BRI=prog(PV,src('brillo_f'),'brillo'),FIN=prog(PV,src('final_f'),'final');
 const azar2=(i,b)=>{let f=1,r=0;while(i>0){f/=b;r+=f*(i%b);i=Math.floor(i/b)}return r},LUNA=[.86,.71,.55];
 function fondo(v,bo){gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);usa(CIE,{uM:v.M,uRes:[v.W,v.H],uFoc:[v.fx,v.fy],uJit:v.jit,tNoc:0,uBor:bo});atar(0,NOC);todo();gl.clear(gl.DEPTH_BUFFER_BIT)}
-function mundo(v,e){ // e.adentro: 1 cuando la cámara ya está en la pieza
+function mundo(v,e){
  const op={luna:LUNA,seg:e.u,u:e.u,gir:e.u*2*Math.PI*20,real:e.real,...modo&&modo.op};gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);const z=v.cam[2],dentro=z<6.75&&Math.abs(v.cam[0])<2.6&&v.cam[1]>0&&v.cam[1]<2.72,tr=[];
  const nivel=(j,ci,pi)=>{const w=vistaEn(v,j),lj=Math.hypot(w.cam[0],w.cam[1]-1,w.cam[2]-6.5);if(ci){grupo(w,'ciudad',CERO,AMB.ciudad,op);ramas(w,AMB.ciudad,op);const lejos=[];for(const [t,x,y] of CAB_.tipos){if(!seve(w,[0,1.4,4],4.2,[x,y,0],0))continue;const D=Math.hypot(x-w.cam[0],y+1.5-w.cam[1],6.5-w.cam[2])*w.esc;if(3*w.esc/D*v.px>6)grupo(w,t,[x,y,0],AMB.tipo,{...op,min:1.5});else lejos.push([x,y+(t==='local'?.45:x?.9:0),t==='hall'?3.2:t==='local'?5.1:x?2:3.4,t==='local'?2.4:t==='hall'?2.95:x?1.45:2.35,CAB_.rad[t]])}
   if(!pi)lejos.push([0,0,3.4,2.35,CAB_.rad.yo]);if(lejos.length){usa(TAR,{uVP:v.vp,uCam:w.cam,uEsc:w.esc});gl.bindVertexArray(vacio);for(const [x,y,a,h,c] of lejos){pon(TAR,{uPie:[x,y,6.3],uTam:[a,h],uCol:modo&&modo.liso||c});gl.drawArrays(gl.TRIANGLE_STRIP,0,4)}}}if(pi){const o={...op,min:j>=0&&w.cam[2]>7?Math.min(7,1.2+lj*.12):1.2};grupo(w,'pieza',CERO,AMB.pieza,o);grupo(w,'aspas',CERO,AMB.pieza,op)}tr.push([w,ci,pi])};
  if(e.libre){nivel(0,1,1);nivel(-1,0,1);nivel(1,1,1)}else if(!dentro){nivel(0,1,1);nivel(-1,0,1);if(z<31)nivel(1,1,0)}else{nivel(0,z>4.5,1);nivel(1,1,v.cam[2]<2.7)}
  if(modo){modo.traza(v);if(modo.liso){gl.disable(gl.DEPTH_TEST);return}}
- // luces de afuera, contra lo ya dibujado
+ // the lights outside, against what is already drawn
  gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);gl.depthMask(false);gl.colorMask(true,true,true,false);usa(LUZ,{uVP:v.vp,uRes:[v.W,v.H],uBor:Math.max(1.6,e.Bo*v.fx),uSeg:e.u});gl.bindVertexArray(LUCES.v);gl.drawArrays(gl.POINTS,0,LUCES.n);
  for(const [w,,pi] of tr){if(!pi)continue;const D=Math.hypot(w.cam[0],w.cam[1]-.8,w.cam[2]-.7);if(D>6)continue;gl.bindVertexArray(vacio);for(const [x,y,z,a,h,k] of [[-.52,.807,.80,.10,.21,1],[.505,.846,.60,.05,.12,.5]]){const d=nor([w.cam[2]-z,0,-(w.cam[0]-x)]);usa(VAP,{uVP:v.vp,uCam:w.cam,uEsc:w.esc,uPie:[x,y,z],uDer:d,uTam:[a,h],uSeg:e.u,uFza:.20*k*Math.min(1,(6-D)*.7),uCol:[1,.80,.60]});gl.drawArrays(gl.TRIANGLE_STRIP,0,4)}}
  gl.blendFuncSeparate(gl.ONE,gl.ONE_MINUS_SRC_ALPHA,gl.ZERO,gl.ONE);tr.sort((a,b)=>b[0].esc-a[0].esc);for(const [w,ci,pi] of tr){if(pi)vidrios(w,'pieza',CERO,AMB.pieza,op);if(ci)vidrios(w,'ciudad',CERO,AMB.ciudad,op)}
  gl.colorMask(true,true,true,true);gl.depthMask(true);gl.disable(gl.BLEND);gl.disable(gl.DEPTH_TEST);
 }
-// la escena y su suma con los cuadros anteriores. S guarda los anteriores
+// the scene, added to the previous frames. S keeps the previous ones
 function escena(e,W,H,nuevo,S){
- const {paso}=S,giro=++S.giro;medida(luz,Math.max(W,canvas.width),Math.max(H,canvas.height),true);const look=e.look||[0,0],[der,arr,atr]=ejes(e.yaw+look[0],e.pit+look[1]),f=e.f*Math.sqrt(W*H)/(1+(W/H+H/W)/(64*e.f*e.f)),n=giro%16+1,jit=e.fijo?[0,0]:[azar2(n,2)-.5,azar2(n,3)-.5],v=vista(e.cam,der,arr,atr,f,f,W,H,jit,Math.min(.3,.012+.02*e.F),4e4);v.sem=giro%64;if(e.desde){const t=(e.desde-W/2)/f;v.iz=[t,Math.hypot(1,t)]}
+ const {paso}=S,giro=++S.giro;medida(luz,Math.max(W,canvas.width),Math.max(H,canvas.height),true);const look=e.look||[0,0],[der,arr,atr]=ejes(e.yaw+look[0],e.pit+look[1]),f=e.f*Math.sqrt(W*H)/(1+(W/H+H/W)/(64*e.f*e.f)),n=giro%16+1,jit=e.fijo?[0,0]:[azar2(n,2)-.5,azar2(n,3)-.5],v=vista(e.cam,der,arr,atr,f,f,W,H,jit,e.cerca||Math.min(.3,.012+.02*e.F),4e4);v.sem=giro%64;if(e.desde){const t=(e.desde-W/2)/f;v.iz=[t,Math.hypot(1,t)]}
  hacia(luz,W,H);if(modo&&modo.liso)modo.limpia();else fondo(v,e.Bo);mundo(v,e);
  const de=paso[giro&1],a=paso[giro&1^1];medida(a,luz.w,luz.h);a.uso=[W,H];hacia(a,W,H);const w=S.antes&&!nuevo&&de.w===a.w&&de.h===a.h?S.antes:null;let mov=[0,0,0];if(w){const p=w.u>e.u+.5&&!e.libre?aM(w.cam):w.cam;mov=res(e.cam,p)}const MC=Math.min(40,.022*Math.sqrt(W*H));
  usa(TIE,{iLuz:0,iAntes:1,uRes:[W,H],uUso:[W,H],uUsoA:w?w.uso:[W,H],uJit:jit,uFoc:[f,f],uFocA:w?[w.f,w.f]:[f,f],uMov:mov,uM:v.M,uMA:w?w.M:v.M,iPeso:w?(e.acum?1/(e.acum+1):.10):1,iExp:e.x,iSuelta:e.acum?1:0,uAp:e.Ap,uFo:e.F,uMaxC:MC});atar(0,luz.tex);atar(1,de.tex);todo();S.antes={M:v.M,f,cam:e.cam,u:e.u,uso:[W,H]};return {a,f,MC};
 }
 function dibujar(e,W,H,cuadro,nuevo){
  cuenta=0;const {a,f,MC}=escena(e,W,H,nuevo,PRI);
- // desenfoque a media resolución
+ // blur at half resolution
  const mw=W>>1,mh=H>>1;medida(medio,Math.max(2,luz.w>>1),Math.max(2,luz.h>>1));medida(bor,medio.w,medio.h);medida(bor2,medio.w,medio.h);hacia(medio,mw,mh);usa(BAJ,{iLuz:0,uUso:[W,H],iExp:e.x});atar(0,a.tex);todo();atar(0,medio.tex);gl.generateMipmap(gl.TEXTURE_2D);hacia(bor2,mw,mh);usa(BOR,{iLuz:0,uUso:[mw,mh],uMaxC:MC});atar(0,medio.tex);todo();hacia(bor,mw,mh);usa(SUA,{iLuz:0,uUso:[mw,mh]});atar(0,bor2.tex);todo();
  const bw=Math.max(2,canvas.width>>2),bh=Math.max(2,canvas.height>>2);medida(brillo,bw,bh);hacia(brillo,bw,bh);usa(BRI,{iLuz:0,uUso:[W,H],uRes:[bw,bh],iExp:e.x});atar(0,a.tex);todo();atar(1,brillo.tex);gl.generateMipmap(gl.TEXTURE_2D);
  const cw=canvas.width,ch=canvas.height;hacia(null,cw,ch);usa(FIN,{iLuz:0,iBrillo:1,iBor:2,uUso:[W,H],uUsoB:[mw,mh],uRes:[cw,ch],uTan:[W/2/f,H/2/f],iExp:e.x,iNiebla:e.niebla??.085,iCuadro:cuadro%64});atar(0,a.tex);atar(2,bor.tex);todo();
 }
-// ---- página: tamaño, ritmo, gestos
-const MAX=coarse?2.0e6:3.7e6,PISO=.45,FIJO_=.30,RITMO=Math.min(3,Math.max(.25,parseFloat(query.get('ritmo'))||1)),MOMENTOS=[2.1,8.5,14,18,23.5,31,36.5,40.8];
-let segundos=(parseFloat(location.hash.replace(/^#(t=)?/,''))||2.1)%LOOP, // arranca con la luna sola
+// ---- page: size, pace, gestures
+const MAX=coarse?2.0e6:3.7e6,PISO=.45,FIJO_=.30,RITMO=Math.min(3,Math.max(.25,parseFloat(query.get('speed')||query.get('ritmo'))||1)),MOMENTOS=[2.1,8.5,14,18,23.5,31,36.5,40.8];
+let segundos=(parseFloat(location.hash.replace(/^#(t=)?/,''))||2.1)%LOOP, // it opens on the moon alone
  pausa=matchMedia('(prefers-reduced-motion: reduce)').matches,ultimo=0,quieto=0,lento=false,cambio=-1e4,escala=0,ancho=0,holgura=1,tardo=16.7;
 let ultT=-9,mira=[0,0],meta=[0,0],dedo=null;
-// Lo que se calcula que tarda cada momento a tamaño completo, en milisegundos. Al abrir se ve cuánto más rápida o más lenta es la placa de este equipo,
-// y mientras corre se corrige con lo que tarda cada cuadro
+// What each moment should cost at full size, in milliseconds. At load it finds out how much faster or slower this GPU is,
+// and while it runs it is corrected with the cost of each frame
 const HITOS=[0,5.5,11,16.5,21,25.7,31,36.5,40.5,44],costos=[11,11,11,12,10,9,10,11,11,11],visto=HITOS.map(()=>false),entre=T=>{let i=1;while(i<HITOS.length-1&&HITOS[i]<T)i++;return [i-1,(T-HITOS[i-1])/(HITOS[i]-HITOS[i-1])]};
 const costoEn=T=>{const [i,u]=entre(T);return costos[i]+(costos[i+1]-costos[i])*u},parte=z=>FIJO_+(1-FIJO_)*z*z;
 const escalaEn=T=>{let c=0;for(let d=0;d<1.3;d+=.25)c=Math.max(c,costoEn((T+d)%LOOP));return Math.max(PISO,Math.min(1,Math.sqrt(Math.max(0,(lento?26:13)*holgura/c-FIJO_)/(1-FIJO_))))};
 function anotar(T,z,ms){const r=Math.min(1.7,Math.max(.6,ms/(costoEn(T)*parte(z)))),[i,u]=entre(T),f=Math.pow(r,r>1?.10:.05);costos.forEach((c,n)=>{const w=n===i?1-u:n===i+1?u:visto[n]?0:.4;costos[n]=Math.min(4e3,Math.max(.2,c*(1+(f-1)*w)))});visto[i]=visto[i+1]=true}
-// el reloj de la placa, si el navegador lo presta. Si no, se le pregunta tres veces si ya terminó
+// the GPU clock, if the browser lends it. If not, it is asked three times whether it has finished
 let reloj=gl.getExtension('EXT_disjoint_timer_query_webgl2'),nulos=0;const esperan=[];
 function leer(){
  while(esperan.length&&gl.getQueryParameter(esperan[0].q,gl.QUERY_RESULT_AVAILABLE)){const {q,T,z}=esperan.shift(),ms=gl.getQueryParameter(q,gl.QUERY_RESULT)/1e6;gl.deleteQuery(q);if(gl.getParameter(reloj.GPU_DISJOINT_EXT))continue;if(ms>.05){nulos=0;anotar(T,z,ms);if(modo)modo.midio(T,ms)}else nulos++}
- if(esperan.length>2)nulos++;if(nulos>60)reloj=null;   // hay navegadores que lo ofrecen y no contestan
+ if(esperan.length>2)nulos++;if(nulos>60)reloj=null;   // some browsers offer it and never answer
 }
 function preguntar(T,z){
  const f=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0),q=lento?2:1,d=tardo;let n=0;if(!f)return;gl.flush();
@@ -415,7 +415,7 @@ function medir(){
 function cuadro(ms){
  requestAnimationFrame(cuadro);if(document.hidden||gl.isContextLost())return;const pasa=ms-ultimo;if(ultimo&&pasa<(lento?29:10))return;if(reloj)leer();
  if(ultimo&&!pausa&&pasa<250){tardo=pasa;holgura=pasa>(lento?48:24)?Math.max(.6,holgura*.97):Math.min(1,holgura*1.0004);
-  // si ni con la resolución mínima llega, va a 30 cuadros parejos mientras dure esa parte
+  // if not even the lowest resolution is enough, it runs at a steady 30 frames through that part
   const m=costoEn(segundos)*parte(PISO);if(ms-cambio>2500&&(lento?m<12:m>17)){lento=!lento;cambio=ms}}
  const dt=ultimo?Math.min(.25,pasa/1000):0;ultimo=ms;let mueve=false;
  for(let i=0;i<2;i++){const d=meta[i]-mira[i];if(Math.abs(d)>1e-4){mira[i]+=d*(1-Math.exp(-dt/(dedo?.12:.7)));mueve=true}}
@@ -426,20 +426,20 @@ function gestos(){
  canvas.addEventListener('pointerdown',e=>{if(modo&&modo.toma(e)||!e.isPrimary)return;canvas.setPointerCapture(e.pointerId);const d=dedo={x:e.clientX,y:e.clientY,m:false,quieto:false,t:e.timeStamp};setTimeout(()=>{if(dedo===d&&!d.m)d.quieto=true},260)});
  canvas.addEventListener('pointermove',e=>{if(modo&&modo.toma(e)||!dedo||!e.isPrimary)return;const dx=e.clientX-dedo.x,dy=e.clientY-dedo.y;if(!dedo.m&&dx*dx+dy*dy<64)return;dedo.m=true;dedo.quieto=false;const s=Math.min(canvas.clientWidth,canvas.clientHeight);meta=[-.55*Math.tanh(dx/s*1.1),.34*Math.tanh(dy/s*1.1)]});
  const suelta=e=>{if(modo&&modo.toma(e)||!dedo)return;if(!dedo.m&&e.type==='pointerup'&&e.timeStamp-dedo.t<280){pausa=!pausa;quieto=0}dedo=null;meta=[0,0]};canvas.addEventListener('pointerup',suelta);canvas.addEventListener('pointercancel',suelta);
- addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey)return;if(e.key===' '){e.preventDefault();pausa=!pausa;quieto=0}if(e.key==='ArrowRight')saltar(1);if(e.key==='ArrowLeft')saltar(-1);if(e.key.toLowerCase()==='d'&&!modo)debug()});
+ addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey||modo&&modo.tecla(e))return;if(e.key===' '){e.preventDefault();pausa=!pausa;quieto=0}if(e.key==='ArrowRight')saltar(1);if(e.key==='ArrowLeft')saltar(-1);if(e.key.toLowerCase()==='d'&&!modo)debug()});
  addEventListener('resize',()=>{quieto=0});document.addEventListener('visibilitychange',()=>{ultimo=0;quieto=0});
  canvas.addEventListener('webglcontextlost',e=>e.preventDefault());canvas.addEventListener('webglcontextrestored',()=>location.reload());
 }
-// ---- modo debug: con ?debug en la dirección o con la tecla D. Va en un archivo aparte y se baja solo si hace falta
+// ---- debug mode: with ?debug in the address or with the D key. It lives in its own file and downloads only when needed
 let taller=null;
 async function debug(){
  taller=taller||import('./debug.js').then(m=>m.default({gl,canvas,src,prog,lista,usa,pon,atar,hacia,todo,vacio,variante,VARS,LOT,PV,PRI,serie,escena,vistaEn,estado,ejes,aM,deM,sua,LOOP,KE,FIJO,LUNA,MOMENTOS,LAMP:CAB_.lamp,DEBUG,
   lente:alto,activar:m=>{modo=m;quieto=0},repinta(){quieto=0},saltar,get T(){return segundos},set T(v){segundos=(v%LOOP+LOOP)%LOOP;quieto=0},get pausa(){return pausa},set pausa(v){pausa=v;quieto=0},get ancho(){return ancho},get alto(){return Math.round(ancho*canvas.height/canvas.width)},get reloj(){return !!reloj},get tardo(){return tardo},mira}));
- (await taller).abrir();
+ (await taller).open();
 }
-const falla=(e,t)=>{barra.remove();nota.textContent=t||'No se pudo iniciar la pieza en este equipo.';nota.hidden=false;console.error(e)};
+const falla=(e,t)=>{barra.remove();nota.textContent=t||'The piece could not start on this device.';nota.hidden=false;console.error(e)};
 async function abrir(){
- try{await cargar(x=>{barra.style.width=100*x+'px'})}catch(e){falla(e,'No se pudieron bajar los datos de la pieza. Probá recargar.');return}
+ try{await cargar(x=>{barra.style.width=100*x+'px'})}catch(e){falla(e,'The data could not be downloaded. Try reloading.');return}
  try{progs.forEach(lista);reflejos()}catch(e){falla(e);return}
  medir();barra.remove();canvas.className='on';gestos();requestAnimationFrame(cuadro);if(DEBUG)debug().catch(e=>console.error(e));
 }

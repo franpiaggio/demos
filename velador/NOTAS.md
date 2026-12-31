@@ -1,5 +1,7 @@
 # Velador
 
+[In English](NOTES.md)
+
 [Abrir](https://franpiaggio.github.io/demos/velador/) · [Los balcones](https://franpiaggio.github.io/demos/velador/#9) · [La pieza](https://franpiaggio.github.io/demos/velador/#18) · [La mesa](https://franpiaggio.github.io/demos/velador/#31) · [La plaza](https://franpiaggio.github.io/demos/velador/#40.8) · [Debug](https://franpiaggio.github.io/demos/velador/debug/) · [Todas las demos](../)
 
 [<img src="cover.jpg" alt="La luna llena sobre un edificio de noche, con algunas ventanas encendidas" width="100%">](https://franpiaggio.github.io/demos/velador/)
@@ -18,7 +20,7 @@ Es una sola toma de 44 segundos, en bucle, sin personas y sin sonido. No es un f
 | `←` y `→` | Saltar de un momento a otro. |
 | `Espacio` | Pausar o seguir. |
 | `#31` en la dirección | Empezar en ese segundo. |
-| `?ritmo=1.5` | Acelerar el recorrido. |
+| `?speed=1.5` | Acelerar el recorrido. |
 | `D` | Abrir el modo debug. |
 
 ## Modo debug
@@ -27,19 +29,24 @@ Es una sola toma de 44 segundos, en bucle, sin personas y sin sonido. No es un f
 
 [Abrir el modo debug](https://franpiaggio.github.io/demos/velador/debug/). También se abre con la tecla `D` o con `?debug` en la dirección. Está en [`debug.js`](debug.js), que se baja solo cuando hace falta.
 
-- **Vistas.** Malla, arcilla, normales, distancia y tandas, con un divisor para compararlas con el cuadro final. En la malla, lo dorado es la pieza y lo azul es la ciudad. En distancia, cada diez curvas la distancia se duplica, y la más clara es donde está el foco. En tandas, cada color es una llamada de dibujo.
-- **Cámara libre.** Se puede girar alrededor de lo que está en foco, acercarse y salir del recorrido, que queda dibujado como una línea. Si seguís alejándote, atravesás la fachada, salís a la calle y el edificio vuelve a ser la maqueta.
-- **Capas.** Texturas, relieve, luz calculada, luz de la luna, reflejos, foco, resplandor y suavizado, cada una se apaga por separado.
+El panel está en inglés.
+
+- **Vistas.** Wireframe, Clay, Normals, Depth y Draw calls, con un divisor para compararlas con el cuadro final. En la malla, lo dorado es la pieza y lo azul es la ciudad. En Depth, cada diez curvas la distancia se duplica, y la más clara es donde está el foco. En Draw calls, cada color es una llamada de dibujo.
+- **Free camera.** En primera persona y sin paredes. En el celular se camina con la palanca de la izquierda, se mira arrastrando en cualquier otro lado y hay dos botones para subir y bajar. En la computadora, con las teclas de abajo y el mouse: un clic lo captura y `Esc` lo suelta. La velocidad acompaña el tamaño del lugar, así que al acercarte a la maqueta te achicás con ella y podés entrar en su calle, subir al séptimo y encontrar otra maqueta en la mesa. El foco se ajusta solo a lo que tenés adelante, y el recorrido de la toma queda dibujado como una línea.
+- **Layers.** Texturas, relieve, luz calculada, luz de la luna, reflejos, foco, resplandor y suavizado, cada una se apaga por separado.
 - **Tiempos.** La línea de abajo guarda lo que tarda la placa en cada momento de la toma. Si el navegador no presta ese reloj, muestra el tiempo entre cuadros.
-- **Compartir.** El enlace guarda el momento, la vista, las capas y la cámara.
+- **Share.** El enlace guarda el momento, la vista, las capas y la cámara.
 
 | Tecla | Acción |
 | --- | --- |
 | `1` a `6` | Elegir la vista. |
 | `C` | Comparar con el cuadro final. |
 | `F` | Soltar la cámara o volver al recorrido. |
-| `W` `A` `S` `D`, `Q` y `E` | Moverse con la cámara libre. |
-| `Esc` | Cerrar. |
+| `W` `A` `S` `D` o las flechas | Moverse con la cámara libre. |
+| `E` y `Q` | Subir y bajar. |
+| `Shift` | Ir más rápido. |
+| Rueda | Avanzar o retroceder. |
+| `Esc` | Volver al recorrido y después cerrar. |
 
 ## La toma
 
