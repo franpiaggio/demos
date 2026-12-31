@@ -153,7 +153,7 @@ void main(){ vec3 p=(uPie+vec3((float(gl_VertexID&1)-.5)*uTam.x,float(gl_VertexI
 in float vD; uniform vec3 uCol; out vec4 oC; void main(){ oC=vec4(uCol,vD); }
 </script>
 <script id="vapor_v" type="x-shader/x-glsl">
-// Steam from the coffee and the mate: a veil that always faces the camera
+// Steam from the coffee: a veil that always faces the camera
 uniform mat4 uVP; uniform vec3 uCam,uPie,uDer; uniform float uEsc; uniform vec2 uTam; out vec2 vU; out float vD;
 void main(){ vec2 q=vec2(float(gl_VertexID&1),float(gl_VertexID>>1)); vU=q; vec3 p=uPie+uDer*(q.x-.5)*uTam.x+vec3(0.,q.y*uTam.y,0.); vD=length(p-uCam); gl_Position=uVP*vec4((p-uCam)*uEsc,1.); }
 </script>
@@ -254,8 +254,8 @@ function hacia(l,w,h){gl.bindFramebuffer(gl.FRAMEBUFFER,l?l.fb:null);gl.viewport
 const vacio=gl.createVertexArray(),todo=()=>{gl.bindVertexArray(vacio);gl.drawArrays(gl.TRIANGLES,0,3)};
 // ---- data: one file with the meshes and one image per texture
 async function inflar(b){const s=new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate-raw'));return new Uint8Array(await new Response(s).arrayBuffer())}
-const DATOS='datos/';
-async function bajar(u,avance){const r=await fetch(DATOS+u);if(!r.ok)throw new Error('Missing '+u);if(!r.body||!avance){const b=await r.arrayBuffer();avance&&avance(b.byteLength);return new Uint8Array(b)}const rd=r.body.getReader(),P=[];let n=0;for(;;){const {done,value}=await rd.read();if(done)break;P.push(value);n+=value.length;avance(value.length)}const o=new Uint8Array(n);let k=0;for(const p of P){o.set(p,k);k+=p.length}return o}
+const DATOS='datos/',SELLO='?v=777aa136';
+async function bajar(u,avance){const r=await fetch(DATOS+u+SELLO);if(!r.ok)throw new Error('Missing '+u);if(!r.body||!avance){const b=await r.arrayBuffer();avance&&avance(b.byteLength);return new Uint8Array(b)}const rd=r.body.getReader(),P=[];let n=0;for(;;){const {done,value}=await rd.read();if(done)break;P.push(value);n+=value.length;avance(value.length)}const o=new Uint8Array(n);let k=0;for(const p of P){o.set(p,k);k+=p.length}return o}
 // undoes the deltas column by column and joins the split bytes
 function rehace(b,n,k,B){const N=n*k,o=B===2?new Uint16Array(N):B===4?new Uint32Array(N):new Uint8Array(N);for(let c=0;c<k;c++){let a=0;const f=c*B*n;for(let i=0;i<n;i++){let v=b[f+i];if(B>1)v|=b[f+n+i]<<8;if(B>2)v|=b[f+2*n+i]<<16|b[f+3*n+i]<<24;a=a+v;if(B===1)a&=255;else if(B===2)a&=65535;else a>>>=0;o[i*k+c]=a}}return o}
 // ---- world: the room (metres) and the city (1 = 1 cm of the model). Each level fits inside the previous one, a hundred times smaller
@@ -263,18 +263,22 @@ const KE=100,OX=[0,.99,.36],GLOBO=[-.13,1.42,.25],RG=.085,FIJO=OX.map(v=>v*KE/(K
 const Pr={},VARS=['T','TM','','M','TH','THR'],variante=(k,T,mas='')=>T[k]=prog((k.includes('M')?'#define MAPA\n':'')+src(k.includes('R')?'ramas_v':'malla_v'),mas+(k.includes('T')?'#define TEX\n':'')+(k.includes('M')?'#define MAPA\n':'')+(k.includes('H')?'#define HOJA\n':'')+src('luz')+src('malla_f'),k);
 VARS.forEach(k=>variante(k,Pr));const VID=prog(src('malla_v'),src('vidrio_f'),'vidrio');
 const POR={},VID_={};let CAB_,LOT=[],TEXS=[],MAPS=[],RAM=null,LUCES=null,NOC=null,LUN=null,cubos=[];
-function tex2(im,srgb,rep=true){const t=gl.createTexture();atar(15,t);const w=im.width,h=im.height;gl.texStorage2D(gl.TEXTURE_2D,Math.floor(Math.log2(Math.max(w,h)))+1,srgb?gl.SRGB8_ALPHA8:gl.RGBA8,w,h);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,im);gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);const m=rep?gl.REPEAT:gl.CLAMP_TO_EDGE;gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,m);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,m);if(aniso)gl.texParameterf(gl.TEXTURE_2D,aniso.TEXTURE_MAX_ANISOTROPY_EXT,coarse?4:8);return t}
+// The alpha comes in its own opaque image, because iPhones wipe the colour wherever alpha is zero. Here it goes back to its channel
+const ALFA=prog(src('pant_v'),'uniform sampler2D tA; uniform vec2 uT; out vec4 oC; void main(){ oC=texture(tA,gl_FragCoord.xy/uT).rrrr; }','alpha');
+function alfa(t,w,h,al){const a=gl.createTexture(),fb=gl.createFramebuffer();atar(15,a);gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA8,al.width,al.height);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,al);for(const k of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,k,gl.LINEAR);for(const k of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,k,gl.CLAMP_TO_EDGE);
+ gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,t,0);gl.viewport(0,0,w,h);gl.colorMask(false,false,false,true);usa(lista(ALFA),{tA:15,uT:[w,h]});todo();gl.colorMask(true,true,true,true);gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.deleteFramebuffer(fb);gl.deleteTexture(a);atar(15,t)}
+function tex2(im,srgb,rep=true,al){const t=gl.createTexture();atar(15,t);const w=im.width,h=im.height;gl.texStorage2D(gl.TEXTURE_2D,Math.floor(Math.log2(Math.max(w,h)))+1,srgb?gl.SRGB8_ALPHA8:gl.RGBA8,w,h);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,im);if(al)alfa(t,w,h,al);gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);const m=rep?gl.REPEAT:gl.CLAMP_TO_EDGE;gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,m);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,m);if(aniso)gl.texParameterf(gl.TEXTURE_2D,aniso.TEXTURE_MAX_ANISOTROPY_EXT,coarse?4:8);return t}
 async function cargar(avance){
  let bajado=0,total=2e7;const suma=n=>{bajado+=n;avance(Math.min(1,bajado/total)*.92)};
  const J=JSON.parse(new TextDecoder().decode(await bajar('mallas.json',suma))),c=CAB_=J.cab,s=atob(J.b64),f=new Uint8Array(s.length);J.b64='';for(let i=0;i<s.length;i++)f[i]=s.charCodeAt(i);
  const trozo=i=>f.subarray(c.of[i][0],c.of[i][0]+c.of[i][1]),im=Object.values(c.im);total=bajado+im.reduce((a,b)=>a+b[1],0);suma(0);
  // on phones, textures at half size
  const O={premultiplyAlpha:'none',colorSpaceConversion:'none'},recorte=async(b,x,y,w,h)=>{if(coarse&&w>=512)try{return await createImageBitmap(b,x,y,w,h,{...O,resizeWidth:w>>1,resizeHeight:h>>1,resizeQuality:'high'})}catch(e){}return createImageBitmap(b,x,y,w,h,O)},archivo=async i=>new Blob([await bajar(c.im[i][0],suma)],{type:'image/webp'});
- const sube=async(i,...a)=>{const m=await createImageBitmap(await archivo(i),O),t=tex2(m,...a);m.close();return t};
- // each image has the colour on top and the normals with the roughness below. They open a few at a time, to go easy on phone memory
+ // each image has the colour on top, the normals with the roughness below and, if any, the alpha at the bottom. They open a few at a time, to go easy on phone memory
  const fila=Array(coarse?2:6).fill(Promise.resolve());let nf=0;const turno=f=>{const k=nf++%fila.length,p=fila[k].then(f);fila[k]=p.catch(()=>{});return p};
- const par=async([i,w,h,w2,h2])=>{const b=await archivo(i);return turno(async()=>{const x=await recorte(b,0,0,w,h),a=tex2(x,true);x.close();const y=await recorte(b,0,h,w2,h2),r=tex2(y,false);y.close();return [a,r]})};
- const mapas=Promise.all(c.mapas.map(async([i,mx])=>[await sube(i,false,false),mx])),texs=Promise.all(c.tex.map(par)),cielo=Promise.all([sube(c.noche,false,false),sube(c.luna,false,true)]);
+ const par=async([i,w,h,w2,h2,,ha])=>{const b=await archivo(i);return turno(async()=>{const x=await recorte(b,0,0,w,h),z=ha&&await recorte(b,0,h+h2,w,ha),a=tex2(x,true,true,z);x.close();z&&z.close();const y=await recorte(b,0,h,w2,h2),r=tex2(y,false);y.close();return [a,r]})};
+ const sube=async(i,rep,ia)=>{const [b,q]=await Promise.all([archivo(i),ia&&archivo(ia)]);return turno(async()=>{const m=await createImageBitmap(b,O),n=q&&await createImageBitmap(q,O),t=tex2(m,false,rep,n);m.close();n&&n.close();return t})};
+ const mapas=Promise.all(c.mapas.map(async([i,mx,,ia])=>[await sube(i,false,ia),mx])),texs=Promise.all(c.tex.map(par)),cielo=Promise.all([sube(c.noche,false,c.nocheA),sube(c.luna,true)]);
  MAPS=await mapas;TEXS=await texs;[NOC,LUN]=await cielo;
  for(const l of c.lotes){const [P,N,U,L,I]=await Promise.all(l.b.map(i=>inflar(trozo(i)))),p=rehace(P,l.nv,3,2),q=rehace(N,l.nv,2,2),u=rehace(U,l.nv,2,2),z=rehace(L,l.nv,l.lm?2:4,l.lm?2:1),ix=rehace(I,l.ni,1,l.big?4:2),v=gl.createVertexArray();gl.bindVertexArray(v);
   const at=(i,d,t,k,no)=>{gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,d,gl.STATIC_DRAW);gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,k,t,true,0,0)},P4=new Uint16Array(l.nv*4);for(let i=0;i<l.nv;i++){P4[i*4]=p[i*3];P4[i*4+1]=p[i*3+1];P4[i*4+2]=p[i*3+2]}
@@ -359,7 +363,7 @@ function mundo(v,e){
  if(modo){modo.traza(v);if(modo.liso){gl.disable(gl.DEPTH_TEST);return}}
  // the lights outside, against what is already drawn
  gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);gl.depthMask(false);gl.colorMask(true,true,true,false);usa(LUZ,{uVP:v.vp,uRes:[v.W,v.H],uBor:Math.max(1.6,e.Bo*v.fx),uSeg:e.u});gl.bindVertexArray(LUCES.v);gl.drawArrays(gl.POINTS,0,LUCES.n);
- for(const [w,,pi] of tr){if(!pi)continue;const D=Math.hypot(w.cam[0],w.cam[1]-.8,w.cam[2]-.7);if(D>6)continue;gl.bindVertexArray(vacio);for(const [x,y,z,a,h,k] of [[-.52,.807,.80,.10,.21,1],[.505,.846,.60,.05,.12,.5]]){const d=nor([w.cam[2]-z,0,-(w.cam[0]-x)]);usa(VAP,{uVP:v.vp,uCam:w.cam,uEsc:w.esc,uPie:[x,y,z],uDer:d,uTam:[a,h],uSeg:e.u,uFza:.20*k*Math.min(1,(6-D)*.7),uCol:[1,.80,.60]});gl.drawArrays(gl.TRIANGLE_STRIP,0,4)}}
+ for(const [w,,pi] of tr){if(!pi)continue;const D=Math.hypot(w.cam[0],w.cam[1]-.8,w.cam[2]-.7);if(D>6)continue;gl.bindVertexArray(vacio);for(const [x,y,z,a,h,k] of [[-.52,.807,.80,.10,.21,1]]){const d=nor([w.cam[2]-z,0,-(w.cam[0]-x)]);usa(VAP,{uVP:v.vp,uCam:w.cam,uEsc:w.esc,uPie:[x,y,z],uDer:d,uTam:[a,h],uSeg:e.u,uFza:.20*k*Math.min(1,(6-D)*.7),uCol:[1,.80,.60]});gl.drawArrays(gl.TRIANGLE_STRIP,0,4)}}
  gl.blendFuncSeparate(gl.ONE,gl.ONE_MINUS_SRC_ALPHA,gl.ZERO,gl.ONE);tr.sort((a,b)=>b[0].esc-a[0].esc);for(const [w,ci,pi] of tr){if(pi)vidrios(w,'pieza',CERO,AMB.pieza,op);if(ci)vidrios(w,'ciudad',CERO,AMB.ciudad,op)}
  gl.colorMask(true,true,true,true);gl.depthMask(true);gl.disable(gl.BLEND);gl.disable(gl.DEPTH_TEST);
 }
