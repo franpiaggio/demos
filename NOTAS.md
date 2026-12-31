@@ -30,6 +30,12 @@ Un faro de setecientos metros en medio de una tormenta. La cámara pasa al lado 
 
 La luna llena sobre un edificio, de noche. La cámara sube por los balcones, entra en una pieza y ahí se entiende de dónde viene esa luz. 44 segundos, sin sonido. Está hecha con mallas y luz calculada de antemano, y la primera vez baja unos 17 MB.
 
+## Fractales
+
+[Ver Dovela](https://franpiaggio.github.io/demos/fractales/) · [Shader para Shadertoy](fractales/dovela.glsl) · [Controles y notas](fractales/NOTAS.md)
+
+La cámara cae por una grieta de piedra violeta. En el borde de cada arco hay una hilera de arcos más chicos. Tocá para pausar y arrastrá para mirar desde otro ángulo. Una vuelta dura ocho segundos.
+
 ## Umbral
 
 El recorrido empieza entre pólipos bioluminiscentes y termina al borde de un agujero negro. Cada escena dura seis segundos. Para mirar una de cerca, pausá con un toque y arrastrá sobre la imagen.
