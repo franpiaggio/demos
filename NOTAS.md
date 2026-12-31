@@ -26,7 +26,7 @@ Un faro de setecientos metros en medio de una tormenta. La cámara pasa al lado 
 
 ## Velador
 
-[Ver la pieza](https://franpiaggio.github.io/demos/velador/) · [Guía y código](velador/)
+[Ver la pieza](https://franpiaggio.github.io/demos/velador/) · [Debug](https://franpiaggio.github.io/demos/velador/debug/) · [Guía y código](velador/)
 
 La luna llena sobre un edificio, de noche. La cámara sube por los balcones, entra en una pieza y ahí se entiende de dónde viene esa luz. 44 segundos, sin sonido. Está hecha con mallas y luz calculada de antemano, y la primera vez baja unos 17 MB.
 

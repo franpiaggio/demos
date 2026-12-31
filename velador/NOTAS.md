@@ -1,6 +1,6 @@
 # Velador
 
-[Abrir](https://franpiaggio.github.io/demos/velador/) · [Los balcones](https://franpiaggio.github.io/demos/velador/#9) · [La pieza](https://franpiaggio.github.io/demos/velador/#18) · [La mesa](https://franpiaggio.github.io/demos/velador/#31) · [La plaza](https://franpiaggio.github.io/demos/velador/#40.8) · [Todas las demos](../)
+[Abrir](https://franpiaggio.github.io/demos/velador/) · [Los balcones](https://franpiaggio.github.io/demos/velador/#9) · [La pieza](https://franpiaggio.github.io/demos/velador/#18) · [La mesa](https://franpiaggio.github.io/demos/velador/#31) · [La plaza](https://franpiaggio.github.io/demos/velador/#40.8) · [Debug](https://franpiaggio.github.io/demos/velador/debug/) · [Todas las demos](../)
 
 [<img src="cover.jpg" alt="La luna llena sobre un edificio de noche, con algunas ventanas encendidas" width="100%">](https://franpiaggio.github.io/demos/velador/)
 
@@ -19,6 +19,27 @@ Es una sola toma de 44 segundos, en bucle, sin personas y sin sonido. No es un f
 | `Espacio` | Pausar o seguir. |
 | `#31` en la dirección | Empezar en ese segundo. |
 | `?ritmo=1.5` | Acelerar el recorrido. |
+| `D` | Abrir el modo debug. |
+
+## Modo debug
+
+[<img src="debug/cover.jpg" alt="La misma mesa partida al medio: a la izquierda el cuadro final y a la derecha la malla de triángulos" width="100%">](https://franpiaggio.github.io/demos/velador/debug/)
+
+[Abrir el modo debug](https://franpiaggio.github.io/demos/velador/debug/). También se abre con la tecla `D` o con `?debug` en la dirección. Está en [`debug.js`](debug.js), que se baja solo cuando hace falta.
+
+- **Vistas.** Malla, arcilla, normales, distancia y tandas, con un divisor para compararlas con el cuadro final. En la malla, lo dorado es la pieza y lo azul es la ciudad. En distancia, cada diez curvas la distancia se duplica, y la más clara es donde está el foco. En tandas, cada color es una llamada de dibujo.
+- **Cámara libre.** Se puede girar alrededor de lo que está en foco, acercarse y salir del recorrido, que queda dibujado como una línea. Si seguís alejándote, atravesás la fachada, salís a la calle y el edificio vuelve a ser la maqueta.
+- **Capas.** Texturas, relieve, luz calculada, luz de la luna, reflejos, foco, resplandor y suavizado, cada una se apaga por separado.
+- **Tiempos.** La línea de abajo guarda lo que tarda la placa en cada momento de la toma. Si el navegador no presta ese reloj, muestra el tiempo entre cuadros.
+- **Compartir.** El enlace guarda el momento, la vista, las capas y la cámara.
+
+| Tecla | Acción |
+| --- | --- |
+| `1` a `6` | Elegir la vista. |
+| `C` | Comparar con el cuadro final. |
+| `F` | Soltar la cámara o volver al recorrido. |
+| `W` `A` `S` `D`, `Q` y `E` | Moverse con la cámara libre. |
+| `Esc` | Cerrar. |
 
 ## La toma
 
