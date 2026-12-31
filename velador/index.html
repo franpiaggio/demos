@@ -433,7 +433,7 @@ function gestos(){
 // ---- debug mode: with ?debug in the address or with the D key. It lives in its own file and downloads only when needed
 let taller=null;
 async function debug(){
- taller=taller||import('./debug.js').then(m=>m.default({gl,canvas,src,prog,lista,usa,pon,atar,hacia,todo,vacio,variante,VARS,LOT,PV,PRI,serie,escena,vistaEn,estado,ejes,aM,deM,sua,LOOP,KE,FIJO,LUNA,MOMENTOS,LAMP:CAB_.lamp,DEBUG,
+ taller=taller||import('./debug.js?'+Date.parse(document.lastModified)).then(m=>m.default({gl,canvas,src,prog,lista,usa,pon,atar,hacia,todo,vacio,variante,VARS,LOT,PV,PRI,serie,escena,vistaEn,estado,ejes,aM,deM,sua,LOOP,KE,FIJO,LUNA,MOMENTOS,LAMP:CAB_.lamp,DEBUG,
   lente:alto,activar:m=>{modo=m;quieto=0},repinta(){quieto=0},saltar,get T(){return segundos},set T(v){segundos=(v%LOOP+LOOP)%LOOP;quieto=0},get pausa(){return pausa},set pausa(v){pausa=v;quieto=0},get ancho(){return ancho},get alto(){return Math.round(ancho*canvas.height/canvas.width)},get reloj(){return !!reloj},get tardo(){return tardo},mira}));
  (await taller).open();
 }
