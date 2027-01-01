@@ -4,17 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#010307">
-<title>Dovela · Mandelbulb · Francisco Piaggio</title>
-<meta name="description" content="Un viaje desde la silueta del Mandelbulb hasta los pliegues de una de sus crestas.">
-<meta property="og:title" content="Dovela · Mandelbulb · Francisco Piaggio">
-<meta property="og:image" content="https://franpiaggio.github.io/demos/fractales/cover.jpg?v=3">
+<title>Dovela · Zoom infinito · Francisco Piaggio</title>
+<meta name="description" content="Un zoom infinito entre los pliegues de una cresta del Mandelbulb.">
+<meta property="og:title" content="Dovela · Zoom infinito · Francisco Piaggio">
+<meta property="og:image" content="https://franpiaggio.github.io/demos/fractales/cover.jpg?v=4">
 <style>
   * { box-sizing:border-box }
   html,body { width:100%; height:100%; margin:0; overflow:hidden; overscroll-behavior:none; background:#010307 }
   main,canvas,video { position:absolute; inset:0; width:100%; height:100% }
-  main { background:url(cover.jpg?v=3) center/auto 100vmin no-repeat }
+  main { background:url(inicio.webp?v=4) center/cover no-repeat; background-size:max(100vmax,190vmin) auto }
   canvas,video { object-fit:cover; touch-action:none; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; -webkit-tap-highlight-color:transparent }
-  video:not([controls]) { inset:50% auto auto 50%; transform:translate(-50%,-50%); width:max(100vmax,190vmin); height:max(100vmax,190vmin) }
   canvas { cursor:grab; visibility:hidden }
   canvas:active { cursor:grabbing }
   canvas:focus-visible { outline:2px solid #91e7d9; outline-offset:-3px }
@@ -24,13 +23,13 @@
 </head>
 <body>
 <main>
-<canvas tabindex="0" aria-label="Dovela · Mandelbulb. Tocá o pulsá espacio para pausar. Arrastrá para mirar alrededor. Las flechas izquierda y derecha recorren el tiempo."></canvas>
-<video playsinline muted loop hidden preload="none" aria-label="Dovela · Mandelbulb en video"></video>
-<p id="message" hidden>Podés <a href="dovela.mp4?v=3">abrir el video</a> o <a href="../">volver a la galería</a>.</p>
-<noscript><p><a href="dovela.mp4?v=3">Ver Dovela en video</a></p></noscript>
+<canvas tabindex="0" aria-label="Dovela · Zoom infinito. Tocá o pulsá espacio para pausar. Arrastrá para mirar alrededor. Las flechas izquierda y derecha recorren el tiempo."></canvas>
+<video playsinline muted loop hidden preload="none" aria-label="Dovela · Zoom infinito en video"></video>
+<p id="message" hidden>Podés <a href="dovela.mp4?v=4">abrir el video</a> o <a href="../">volver a la galería</a>.</p>
+<noscript><p><a href="dovela.mp4?v=4">Ver Dovela en video</a></p></noscript>
 </main>
 <script type="x-shader/x-fragment" id="dovela">
-// Dovela / Mandelbulb
+// Dovela / Zoom infinito
 // @render time=0.0
 #define DEBUG_MODE 0 // 1 depth, 2 normals, 3 orbit, 4 steps, 5 occlusion, 6 light
 #define AA 1
@@ -112,7 +111,7 @@ vec2 eight(vec2 v) { return twice(twice(twice(v))); }
 
 // White-Nylander iteration z <- z^8 + c. Return the distance estimate,
 // minimum squared radius and a local correction for the marching step.
-vec3 map(vec3 c) {
+vec3 bulb(vec3 c) {
     vec3 z=c;
     float dr=1., trap=3., boost=1.;
     float r2=dot(z,z);
@@ -134,6 +133,38 @@ vec3 map(vec3 c) {
     return vec3(.25*log(max(r2,.001))*sqrt(r2)/dr,trap,clamp(boost*.68,1.,4.25));
 }
 
+// Two recesses of the same power-eight bulb. One is on the shoulder,
+// the other on a fold of the upper crown.
+const vec3 A=vec3(-.720,.110,.50335);
+const vec3 B=vec3(-.220,.330,1.032856);
+float zoom=1.;  // Camera distance in units of the reference level.
+
+// Work in units of camera distance. Select the smallest bulb that can
+// still reach this sample. Only it and its parent can meet in this band.
+// Scaling zoom by 1/1024 adds two to level and leaves k and parity intact.
+vec3 map(vec3 p) {
+    float r=max(length(p),1.e-7);
+    float level=floor(log2(2.72/(r*zoom))*.2);
+    float k=zoom*exp2(5.*level);
+    bool odd=mod(level,2.)>.5;
+    vec3 q=(odd?B:A)+p*k;
+    float u=r*k;
+    // Limit steps toward the next smaller level and cull empty space.
+    vec3 h=vec3(u*.38,0.,1.);
+    if(dot(q,q)<1.56) {
+        vec3 local=bulb(q);
+        if(local.x<h.x) h=local;
+    } else h.x=min(h.x,length(q)-1.145);
+    if(u>.215) {
+        vec3 parent=bulb((odd?A:B)+p*(k/32.));
+        parent.x*=32.;
+        if(parent.x<h.x) h=parent;
+    }
+    // Return the distance to camera space before shading and marching.
+    h.x/=k;
+    return h;
+}
+
 vec3 normalAt(vec3 p,float e) {
     vec2 a=vec2(e,-e);
     vec3 n=a.xyy*map(p+a.xyy).x+a.yyx*map(p+a.yyx).x+
@@ -146,13 +177,13 @@ float gap(vec3 p,vec3 n,float t) {
 
 // Finite key and broad skylight. Sample cavity widths at several scales.
 float visibility(vec3 p, vec3 n, vec3 sun, float e) {
-    float d=max(e*4.,.0011);
+    float d=max(e*4.,.008);
     float vis=1.;
     vec3 start=p+n*e*1.8;
     for(int i=0;i<8;i++) {
         float s=map(start+d*sun).x;
         vis=min(vis,3.9*s/d);
-        if(vis<.01 || d>.29)break;
+        if(vis<.01 || d>1.4)break;
         d+=max(.86*d,s*.95);
     }
     return smoothstep(.015,.84,vis);
@@ -163,29 +194,27 @@ vec3 scene(vec3 ro, vec3 rd, float px) {
     vec3 sky=vec3(.00016,.00056,.0017)+vec3(.009,.041,.071)*rimGlow;
 #if DEBUG_MODE != 0
     sky=vec3(0.);
+#else
+    sky+=.05*vec3(.007,.364,.442);
 #endif
-    // Bound the bulb before evaluating the orbit.
-    float b=dot(ro,rd);
-    float disc=b*b+1.22*1.22-dot(ro,ro);
-    if (disc<=0.) return sky;
-    float t=max(0.,-b-sqrt(disc));
-    float farT=-b+sqrt(disc);
+    float t=0.;
+    float farT=6.;
     vec3 hit=vec3(0.);
     float cost=0.;
     for (int i=0; i<136; i++) {
         hit=map(ro+t*rd);
-        if(hit.x<max(.0000006,.50*px*t*sqrt(hit.z))) break;
+        if(hit.x<max(.0000006,.61*px*t*sqrt(hit.z))) break;
         t+=.89*hit.x/hit.z;
         if(t>farT) return sky;
         cost++;
     }
     vec3 p=ro+t*rd;
     float e=max(.0000017,t*px);
-    vec3 n=normalAt(p,e*.83);
+    vec3 n=normalAt(p,e*.90);
     float light=max(0.,dot(sun,n));
     float fres=1.-clamp(-dot(n,rd),0.,1.);
     float direct=light>.0?visibility(p,n,sun,e):0.;
-    float ao=clamp(1.41*(.4*gap(p,n,e*4.)+.35*gap(p,n,e*18.)+.25*gap(p,n,.13)),0.,1.);
+    float ao=clamp(1.36*(.4*gap(p,n,e*4.)+.35*gap(p,n,e*18.)+.25*gap(p,n,.13)),0.,1.);
 #if DEBUG_MODE == 1
     return vec3(t/(t+.35));
 #elif DEBUG_MODE == 2
@@ -204,16 +233,16 @@ vec3 scene(vec3 ro, vec3 rd, float px) {
     vec3 jade=vec3(.007,.364,.442);
     vec3 amber=vec3(1.,.178,.035);
     vec3 pearl=vec3(1.,.838,.596);
-    float veins=smoothstep(.57,1.15,hit.y);
+    float veins=smoothstep(.655,1.19,hit.y);
     vec3 mineral=mix(amber,pearl,veins);
     vec3 col=vec3(.00006,.00015,.00034);
     float fill=max(0.,dot(n,normalize(vec3(.62,-.70,.37))));
-    col+=matte*jade*(.048+.243*fres*fres+.495*fill);
-    col+=mineral*direct*ao*(.10+1.57*light+1.60*spec)*smoothstep(0.,.12,light);
+    col+=matte*jade*(.042+.255*fres*fres+.405*fill);
+    col+=mineral*direct*ao*(.10+1.45*light+1.78*spec)*smoothstep(0.,.12,light);
     col+=matte*amber*.26*pow(fres,3.)+amber*ao*.053*light;
     col*=1.-.79*smoothstep(88.,136.,cost);
-    float mist=1.-exp(-.027*pow(t/max(.026,length(ro)-.90),1.55));
-    col=mix(col,sky+.028*jade,clamp(mist,0.,.38));
+    float mist=1.-exp(-.135*pow(t,1.80));
+    col=mix(col,sky+.005*jade,clamp(mist,0.,.94));
     return 1.-exp(-col);
 }
 
@@ -221,28 +250,26 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
     vec2 size=iResolution.xy;
     float unit=min(size.x,size.y);
     vec2 orbit=iMouse.z>0.?clamp(2.*iMouse.xy/size-1.,-1.,1.):vec2(0.);
-    float a=TAU*fract(iTime/16.);
-    // Follow a single rosette on the shoulder of the bulb. Ease the
-    // logarithmic change in camera distance at both ends of the flight.
-    float dive=.5-.5*cos(a);
-    float distanceToTarget=3.51*exp(-5.63*pow(max(0.,dive),1.63));
-    float focus=1.-smoothstep(.275,3.12,distanceToTarget);
-    vec3 target=vec3(-.796655,.044745,.5940)*focus;
-    target.x+=.127*smoothstep(.16,.88,distanceToTarget)*(1.-smoothstep(.88,2.22,distanceToTarget))*(.5-.5*sin(a));
-    // Different paths in and out preserve parallax at the turnaround.
-    float dx=.69*cos(a)-.289*sin(a)-.20+.73*dive*dive*dive*dive;
-    float dy=.625*sin(a+.18)-.19*cos(a)+.145*cos(2.*a)+.066+.128*dive*dive*dive;
-    vec3 v=normalize(vec3(dx,dy,1.));
+    // Start just off the corner of the crown. The camera never pulls back.
+    float phase=fract(iTime/16.)+9.35/16.;
+    float a=TAU*phase;
+    zoom=exp2(-10.*(phase+.03));
+    float ledge=pow(max(0.,.5+.5*cos(a-5.32)),4.);
+    vec3 v=normalize(vec3(-.048+.30*cos(a-2.62)+.46*ledge,.277*sin(a-.78)+.83*ledge,1.));
     vec3 right=normalize(cross(v,vec3(1.,0.,0.)));
     vec3 up=cross(v,right);
-    mat2 roll=rot2(.52+a-.26*sin(a)-.16*sin(2.*a));
-    // Drag in screen space. Transport the basis along the orbit.
-    vec2 shift=roll*orbit*(.232+1.078*smoothstep(1.65,3.15,distanceToTarget));
+    mat2 roll=rot2(.72+a-.22*sin(a+1.25));
+    // Carry the screen basis along with the drag.
+    vec2 shift=roll*orbit*.13;
     vec3 view=normalize(v-right*shift.x-up*shift.y);
     right-=(v+view)*(dot(right,view)/(1.+dot(v,view)));
     up=cross(view,right);
-    vec3 ro=target+distanceToTarget*view;
-    float f=mix(2.73,1.63,smoothstep(.08,.8,dive));
+    vec3 ro=view;
+    float f=2.26;
+    // Aim past the focus to keep the approaching ridge off center.
+    view=normalize(view+right*(.006+.148*sin(a-1.7))+up*(.136*cos(a-.4)));
+    right=normalize(cross(up,view));
+    up=cross(view,right);
     vec3 sum=vec3(0.);
     for(int y=0;y<AA;y++) for(int x=0;x<AA;x++) {
         vec2 jitter=(vec2(x,y)+.5)/float(AA)-.5;
@@ -281,21 +308,34 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
     if (!video.hidden) return;
     canvas.hidden = true;
     video.hidden = false;
+    // Recortá sólo la imagen. Los controles nativos ocupan el área visible.
+    function fitVideo() {
+      const w = video.clientWidth, h = video.clientHeight;
+      const side = 1.90 * Math.min(w,h);
+      if (side > 0) {
+        const crop = Math.max(0, 50 * (1 - Math.max(w,h)/side));
+        video.style.objectViewBox = 'inset(' + crop + '%)';
+      }
+    }
+    fitVideo();
+    addEventListener('resize',fitVideo);
     video.muted = true;
     video.preload = 'auto';
     video.defaultPlaybackRate = speed;
-    video.addEventListener('loadedmetadata', () => { video.currentTime = time }, {once:true});
+    video.addEventListener('loadedmetadata', () => { if (time > 0) video.currentTime = time }, {once:true});
     video.onerror = () => { document.getElementById('message').hidden = false };
-    video.src = 'dovela.mp4?v=3';
+    video.src = 'dovela.mp4?v=4';
     video.playbackRate = speed;
-    const play = () => video.play().catch(error => {
+    video.onclick = () => { if (!video.controls) toggleVideo() };
+    if (paused) video.controls = true;
+    else toggleVideo();
+  }
+
+  function toggleVideo() {
+    if (!video.paused) return video.pause();
+    video.play().catch(error => {
       if (error.name !== 'AbortError') video.controls = true;
     });
-    video.onclick = () => {
-      if (!video.controls) video.paused ? play() : video.pause();
-    };
-    if (paused) video.controls = true;
-    else play();
   }
 
   function build() {
@@ -412,12 +452,13 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
   }
   for (const event of ['pointerup','pointercancel','lostpointercapture']) canvas.addEventListener(event,release);
   addEventListener('keydown', e => {
-    if (e.ctrlKey || e.metaKey || e.altKey || (!video.hidden && video.controls)) return;
+    if (e.ctrlKey || e.metaKey || e.altKey || (e.target === video && video.controls)) return;
     if (e.key === ' ') {
       e.preventDefault();
-      if (!e.repeat) video.hidden ? toggle() : video.onclick();
+      if (!e.repeat) video.hidden ? toggle() : toggleVideo();
     }
     if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+      e.preventDefault();
       const step = e.key === 'ArrowRight' ? .5 : -.5;
       if (!video.hidden) { video.currentTime = loop(video.currentTime + step); return }
       time = loop(time + step);

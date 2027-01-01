@@ -32,9 +32,9 @@ La luna llena sobre un edificio, de noche. La cámara sube por los balcones, ent
 
 ## Fractales
 
-[Ver Dovela · Mandelbulb](https://franpiaggio.github.io/demos/fractales/?v=3) · [Shader para Shadertoy](fractales/dovela.glsl) · [Controles y notas](fractales/NOTAS.md)
+[Ver Dovela · Zoom infinito](https://franpiaggio.github.io/demos/fractales/?v=4) · [Shader para Shadertoy](fractales/dovela.glsl) · [Controles y notas](fractales/NOTAS.md)
 
-La cámara recorre un Mandelbulb de potencia 8. Se acerca a una roseta en el borde de la corona y vuelve por el otro lado. Una vuelta dura 16 segundos. Tocá para pausar y arrastrá para cambiar el ángulo.
+La cámara arranca al costado de una cresta del Mandelbulb y avanza entre sus pliegues. Cada ocho segundos, el relieve que asomaba al fondo ocupa el primer plano. Tocá para pausar y arrastrá para cambiar el ángulo.
 
 ## Umbral
 

@@ -19,7 +19,7 @@
 </tr>
 <tr>
 <td width="50%" align="center"><a href="https://franpiaggio.github.io/demos/velador/"><img src="velador/cover.jpg" alt="La luna llena sobre un edificio de noche, con algunas ventanas encendidas" width="100%"></a><br>Velador</td>
-<td width="50%" align="center"><a href="https://franpiaggio.github.io/demos/fractales/?v=3"><img src="fractales/cover.jpg?v=3" alt="Mandelbulb de potencia 8 con crestas de cobre y marfil, visto desde arriba" width="100%"></a><br>Fractales</td>
+<td width="50%" align="center"><a href="https://franpiaggio.github.io/demos/fractales/?v=4"><img src="fractales/cover.jpg?v=4" alt="Una cresta de marfil en diagonal, con una roseta que asoma entre pliegues de cobre y turquesa" width="100%"></a><br>Fractales</td>
 </tr>
 <tr>
 <td width="50%" align="center"><a href="https://franpiaggio.github.io/demos/musica/"><img src="bosque-expreso/cover.jpg" alt="Un tren a vapor cruza un viaducto entre árboles de otoño" width="100%"></a><br>Música</td>
