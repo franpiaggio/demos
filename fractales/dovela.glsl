@@ -1,6 +1,6 @@
-// Dovela / Vertigo
+// Dovela / Mandelbulb
 // @render time=0.0
-#define DEBUG_MODE 0 // 1 depth | 2 normals | 3 layer | 4 steps | 5 occlusion | 6 key
+#define DEBUG_MODE 0 // 1 depth, 2 normals, 3 orbit, 4 steps, 5 occlusion, 6 light
 #define AA 1
 
 /*
@@ -57,6 +57,13 @@ vec2 hash22(vec2 p) {
     return uintToUnit(pcg3d(uvec3(q.x, q.y, 0x2545u))).xy;
 }
 
+// ---- GLSL library: color ----
+// Exact sRGB encode (OETF): linear -> display [0,1]. Apply exactly once, after tonemapping. pow(c, 1/2.2) is visibly wrong near black (0.001 encodes to 0.013 here vs 0.043 with 2.2).
+vec3 linearToSrgb(vec3 c) {
+    c = max(c, 0.0);
+    return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
+}
+
 // ---- GLSL library: post ----
 // Triangular-PDF dither of +-1 LSB for 8-bit output. Add AFTER linearToSrgb, right before writing fragColor.
 vec3 ditherTPDF(vec2 fragCoord, int frame) {
@@ -66,218 +73,154 @@ vec3 ditherTPDF(vec2 fragCoord, int frame) {
 
 // ---- shader ----
 const float TAU = 6.28318530718;
-const float stepLog = 1.17;
-const float twist = .91;
-const float off = .47;
 
-// Work in units of the eye radius. The frame rotates with the helix,
-// including the four offsets used to estimate the surface normal.
-float eyeLevel=0.;
+// Spherical power 8 without repeated atan, acos, sin and cos.
+vec2 twice(vec2 v) { return vec2(v.x*v.x-v.y*v.y,2.*v.x*v.y); }
+vec2 eight(vec2 v) { return twice(twice(twice(v))); }
 
-// Julia set with box folds, sphere inversion and a slight turn per iteration.
-float shell(vec3 q, vec4 seed) {
-    vec3 p = q;
-    float s = 1.;
-    for(int i=0;i<10;i++) {
-        p = clamp(p,-1.,1.)*2.-p;
-        float m = dot(p,p);
-        float k = seed.w*clamp(1.60/max(.005,m),1.,3.64);
-        p=p*k+seed.xyz;
-        p.xz=rot2(.072)*p.xz;
-        p.xy=rot2(-.137)*p.xy;
-        s/=k;
-        if(dot(p,p)>73.) break;
+// White-Nylander iteration z <- z^8 + c. Return the distance estimate,
+// minimum squared radius and a local correction for the marching step.
+vec3 map(vec3 c) {
+    vec3 z=c;
+    float dr=1., trap=3., boost=1.;
+    float r2=dot(z,z);
+    for(int i=0; i<13; i++) {
+        if (r2>12.) break;
+        trap=min(trap,r2);
+        float r=sqrt(max(r2,1e-20));
+        float xy=length(z.xy);
+        vec2 az=eight(z.xy/max(xy,1e-15));
+        vec2 polar=eight(vec2(z.z,xy)/r);
+        // Near a pole the azimuth stretches faster than the radial derivative.
+        float strain=abs(polar.y)*r/max(1.e-10,xy);
+        boost=max(boost,strain);
+        float r4=r2*r2;
+        dr=8.*r4*r2*r*dr+1.;
+        z=r4*r4*vec3(polar.y*az,polar.x)+c;
+        r2=dot(z,z);
     }
-    return (length(p)-3.65)*s;
+    return vec3(.25*log(max(r2,.001))*sqrt(r2)/dr,trap,clamp(boost*.68,1.,4.25));
 }
 
-// Concentric layers in log radius. Each has a different orientation,
-// aperture and seed. Skip empty space before entering the local chart.
-float field(vec3 p) {
-    float r = max(length(p),.00006);
-    float h = eyeLevel + log(r)/stepLog;
-    float id = floor(h+.5);
-    float z=(h-id)*stepLog;
-    float gate=abs(z)-.32;
-    if (gate>.075) return .69*gate*r;
-    float layer=mod(id,4.);
-    vec3 v=p/r;
-    v.xy=rot2(twist*(id-eyeLevel))*v.xy;
-    vec4 seed;
-    float warp;
-    v=abs(v);
-    v.xy=vec2(max(v.x,v.y),min(v.x,v.y));
-    if (layer<.5) {
-        seed=vec4(.11,.27,-.11,2.966);
-        warp=.5;
-    } else if (layer<1.5) {
-        seed=vec4(.49,.03,-.13,2.90);
-        warp=-.85;
-        vec2 edge=vec2(.5,-.8660254);
-        v.xy-=2.*min(dot(v.xy,edge),0.)*edge;
-    } else if (layer<2.5) {
-        seed=vec4(.19,.16,.02,2.984);
-        warp=.87;
-    } else {
-        seed=vec4(-.21,.51,.03,2.83);
-        warp=-.7;
+vec3 normalAt(vec3 p,float e) {
+    vec2 a=vec2(e,-e);
+    vec3 n=a.xyy*map(p+a.xyy).x+a.yyx*map(p+a.yyx).x+
+           a.yxy*map(p+a.yxy).x+a.xxx*map(p+a.xxx).x;
+    return n*inversesqrt(max(1.e-30,dot(n,n)));
+}
+float gap(vec3 p,vec3 n,float t) {
+    return clamp(map(p+n*t).x/t,0.,1.);
+}
+
+// Finite key and broad skylight. Sample cavity widths at several scales.
+float visibility(vec3 p, vec3 n, vec3 sun, float e) {
+    float d=max(e*4.,.0011);
+    float vis=1.;
+    vec3 start=p+n*e*1.8;
+    for(int i=0;i<8;i++) {
+        float s=map(start+d*sun).x;
+        vis=min(vis,3.9*s/d);
+        if(vis<.01 || d>.29)break;
+        d+=max(.86*d,s*.95);
     }
-    // Project the folded sphere onto a disk, then twist the ribs with depth.
-    v.xz=rot2(off)*v.xz;
-    vec2 uv=v.xy*2./max(1.+v.z,.15);
-    uv=rot2(.4*layer+warp*z)*uv;
-    vec2 q=abs(uv*8.83);
-    if(layer<.5) {
-        vec2 edge=vec2(.5,-.8660254);
-        q-=2.*min(dot(q,edge),0.)*edge;
-        q.y=abs(q.y);
-    } else {
-        q=vec2(max(q.x,q.y),min(q.x,q.y));
-        if(layer>1.5 && layer<2.5){
-            vec2 edge=vec2(.3826834,-.9238795);
-            q-=2.*min(dot(q,edge),0.)*edge;
-        }
-    }
-    q.x-=3.96;
-    if (layer>2.5) q=uv*4.535;
-    float d=shell(vec3(q,z*12.68),seed);
-    d=max(d,1.44-length(uv)*8.83);
-    return min(max(gate,d/12.68),.41)*r*.76;
+    return smoothstep(.015,.84,vis);
 }
-
-vec3 norm(vec3 p,float e) {
-    vec2 b=vec2(e,-e);
-    vec3 n=b.xyy*field(p+b.xyy)+b.yyx*field(p+b.yyx)+b.yxy*field(p+b.yxy)+b.xxx*field(p+b.xxx);
-    return n*inversesqrt(max(1.e-32,dot(n,n)));
-}
-float accessAt(vec3 p, vec3 n, float d) {
-    return clamp(field(p+n*d)/d,0.,1.);
-}
-
-// Thin equatorial dust bands, clipped at the first surface.
-vec3 rings(vec3 eye, vec3 ray, float depth, float px) {
-    float start = floor(eyeLevel)+1.;
-    vec3 light = vec3(0.);
-    for(int i=0;i<4;i++) {
-        float id=start-float(i);
-        vec3 n = normalize(vec3(.17, .86, .58));
-        n.xy = rot2(-twist*(id-eyeLevel) + .25*TAU*mod(id,4.))*n.xy;
-        float v=dot(ray,n);
-        if(abs(v)<.0001) continue;
-        float u=-dot(eye,n)/v;
-        if(u<0. || u>depth) continue;
-        float r=exp(stepLog*(id-eyeLevel));
-        float d=length(eye+u*ray)/r;
-        float w=clamp(px*u/(r*abs(v)),.001,.044);
-        float mainRing=abs(d-1.587);
-        float line=min(1.,.008/w)*(1.-smoothstep(.0,w+.008,mainRing));
-        float thin=min(1.,.003/w)*(1.-smoothstep(.0,w+.003,abs(d-1.675)));
-        float fine=min(1.,.004/w)*(1.-smoothstep(.0,w+.004,abs(d-1.552)));
-        float dust=exp(-mainRing*17.);
-        light+=vec3(1.,.365,.115)*(.78*line+.28*thin+.35*fine+.026*dust)*smoothstep(.0,.1,u/r)
-              *(1.-smoothstep(1.18,1.88,u))*smoothstep(0.,.06,abs(v));
-    }
-    return light;
-}
-
-vec3 scene(vec3 ro,vec3 rd,float px){
-    float t=0.;
+vec3 scene(vec3 ro, vec3 rd, float px) {
+    vec3 sun=normalize(vec3(-.365,.83,.31));
+    float rimGlow=pow(max(0.,dot(sun,rd)*.66+.34),4.);
+    vec3 sky=vec3(.00016,.00056,.0017)+vec3(.009,.041,.071)*rimGlow;
+#if DEBUG_MODE != 0
+    sky=vec3(0.);
+#endif
+    // Bound the bulb before evaluating the orbit.
+    float b=dot(ro,rd);
+    float disc=b*b+1.22*1.22-dot(ro,ro);
+    if (disc<=0.) return sky;
+    float t=max(0.,-b-sqrt(disc));
+    float farT=-b+sqrt(disc);
+    vec3 hit=vec3(0.);
     float cost=0.;
-    for(int i=0;i<108;i++){
-        vec3 p=ro+rd*t;
-        float hit=field(p);
-        if(hit<max(.00003,t*px*.46)||t>3.0)break;
-        t+=hit*.96;
+    for (int i=0; i<136; i++) {
+        hit=map(ro+t*rd);
+        if(hit.x<max(.0000006,.50*px*t*sqrt(hit.z))) break;
+        t+=.89*hit.x/hit.z;
+        if(t>farT) return sky;
         cost++;
     }
     vec3 p=ro+t*rd;
-    float e=max(.00003,px*t);
-    float r=max(length(p),.00006);
-    vec3 n=norm(p,e*.85);
-    vec3 axis=p/r;
-    float ao=accessAt(p,n,e*4.)*.46+accessAt(p,n,.025*r)*.31+accessAt(p,n,.12*r)*.23;
-    ao=clamp(ao*1.78,0.,1.);
-    vec3 L=normalize(vec3(.39,.82,.29));
-    L.xy=rot2(.44*cos(eyeLevel*TAU*.25))*L.xy;
-    float diff=clamp(dot(n,L),0.,1.);
-    float rim=1.-clamp(dot(n,-rd),0.,1.);
-    float inner=clamp(dot(n,-axis),0.,1.);
-    float spec=pow(max(0.,dot(reflect(rd,n),L)),28.);
-    float layer=mod(floor(eyeLevel+log(r)/stepLog+.5),4.);
+    float e=max(.0000017,t*px);
+    vec3 n=normalAt(p,e*.83);
+    float light=max(0.,dot(sun,n));
+    float fres=1.-clamp(-dot(n,rd),0.,1.);
+    float direct=light>.0?visibility(p,n,sun,e):0.;
+    float ao=clamp(1.41*(.4*gap(p,n,e*4.)+.35*gap(p,n,e*18.)+.25*gap(p,n,.13)),0.,1.);
 #if DEBUG_MODE == 1
-    return vec3(t);
+    return vec3(t/(t+.35));
 #elif DEBUG_MODE == 2
-    return n*.5+.5;
+    return .5*n+.5;
 #elif DEBUG_MODE == 3
-    return vec3((layer+1.)*.25);
+    return vec3(hit.y);
 #elif DEBUG_MODE == 4
-    return vec3(cost/108.);
+    return vec3(cost/136.);
 #elif DEBUG_MODE == 5
     return vec3(ao);
+#elif DEBUG_MODE == 6
+    return vec3(light*direct);
 #endif
-    vec3 aqua=vec3(.009,.51,.58);
-    if (layer<.5) aqua=vec3(.006,.22,.52);
-    else if (layer<1.5) aqua=vec3(.027,.54,.35);
-    else if (layer>2.5) aqua=vec3(.03,.254,.28);
-    vec3 flame=vec3(1.,.136,.012);
-    float shade=accessAt(p,L,.22*r);
-    float key=smoothstep(.025,.48,shade);
-#if DEBUG_MODE == 6
-    return vec3(key);
-#endif
-    float face=clamp(dot(axis,L)*.54+.46,.0,1.);
-    float relief=ao*ao;
-    vec3 col=vec3(.00008,.00022,.00044);
-    col+=aqua*relief*(.039+1.23*diff*key+.14*rim*rim)*(.13+1.37*face);
-    col+=vec3(.64,1.,.90)*spec*ao*key*3.;
-    col+=flame*(inner+.21*rim*rim)*relief*pow(clamp(.67/r,0.,1.44),4.)*1.10;
-    col+=flame*.165*relief*smoothstep(.05,.98,dot(n,-L))*(1.-face);
-    col*=1.-.62*smoothstep(72.,108.,cost);
-    float central=length(cross(rd,ro));
-    vec3 haze=vec3(.00036,.0018,.0043);
-    col=mix(col,haze,smoothstep(.55,1.47,t));
-    float b=.0016/(.0034+central*central);
-    col+=vec3(1.,.175,.015)*b*smoothstep(.45,1.19,t);
-    col+=vec3(.032,.46,.58)*.044*pow(max(0.,dot(rd,L)),4.)*smoothstep(.09,.8,t);
-    col+=rings(ro,rd,t,px);
+    float matte=ao*ao;
+    float spec=pow(max(dot(n,normalize(sun-rd)),0.),28.);
+    vec3 jade=vec3(.007,.364,.442);
+    vec3 amber=vec3(1.,.178,.035);
+    vec3 pearl=vec3(1.,.838,.596);
+    float veins=smoothstep(.57,1.15,hit.y);
+    vec3 mineral=mix(amber,pearl,veins);
+    vec3 col=vec3(.00006,.00015,.00034);
+    float fill=max(0.,dot(n,normalize(vec3(.62,-.70,.37))));
+    col+=matte*jade*(.048+.243*fres*fres+.495*fill);
+    col+=mineral*direct*ao*(.10+1.57*light+1.60*spec)*smoothstep(0.,.12,light);
+    col+=matte*amber*.26*pow(fres,3.)+amber*ao*.053*light;
+    col*=1.-.79*smoothstep(88.,136.,cost);
+    float mist=1.-exp(-.027*pow(t/max(.026,length(ro)-.90),1.55));
+    col=mix(col,sky+.028*jade,clamp(mist,0.,.38));
     return 1.-exp(-col);
 }
 
-// One scale step shrinks the camera radius by exp(stepLog). After four
-// steps the local geometry, light, view basis and bank angle match again.
-vec3 path(float h){
-    float a=-twist*h;
-    return exp(h*stepLog)*vec3(sin(off)*cos(a),sin(off)*sin(a),cos(off));
-}
-
-void mainImage(out vec4 fragColor,in vec2 fragCoord){
+void mainImage(out vec4 fragColor, in vec2 fragCoord) {
     vec2 size=iResolution.xy;
-    float phase=fract(fract(iTime/12.)+9.83/12.);
-    float a=phase*TAU;
-    float h=2.486-4.*phase+.093*sin(4.*a)+.065*sin(a);
-    eyeLevel=h;
-    vec3 ro=path(0.);
-    vec3 fw=normalize(path(-.574-.154*cos(TAU*h)-.085*cos(a-.5))-ro);
-    vec3 right=normalize(cross(fw,vec3(0.,1.,0.)));
-    vec3 up=cross(right,fw);
-    vec2 orbit=iMouse.z>0.?clamp(iMouse.xy*2./size-1.,-1.,1.):vec2(0.);
-    mat2 roll=rot2(-.48+a-.74*sin(a)+.305*cos(TAU*h));
-    float focal=mix(1.36,1.85,smoothstep(.57,1.77,size.x/size.y));
-    focal*=1.-.18*cos(TAU*h)+.105*sin(2.*a+.55);
-    float px=2./(size.y*focal*float(AA));
+    float unit=min(size.x,size.y);
+    vec2 orbit=iMouse.z>0.?clamp(2.*iMouse.xy/size-1.,-1.,1.):vec2(0.);
+    float a=TAU*fract(iTime/16.);
+    // Follow a single rosette on the shoulder of the bulb. Ease the
+    // logarithmic change in camera distance at both ends of the flight.
+    float dive=.5-.5*cos(a);
+    float distanceToTarget=3.51*exp(-5.63*pow(max(0.,dive),1.63));
+    float focus=1.-smoothstep(.275,3.12,distanceToTarget);
+    vec3 target=vec3(-.796655,.044745,.5940)*focus;
+    target.x+=.127*smoothstep(.16,.88,distanceToTarget)*(1.-smoothstep(.88,2.22,distanceToTarget))*(.5-.5*sin(a));
+    // Different paths in and out preserve parallax at the turnaround.
+    float dx=.69*cos(a)-.289*sin(a)-.20+.73*dive*dive*dive*dive;
+    float dy=.625*sin(a+.18)-.19*cos(a)+.145*cos(2.*a)+.066+.128*dive*dive*dive;
+    vec3 v=normalize(vec3(dx,dy,1.));
+    vec3 right=normalize(cross(v,vec3(1.,0.,0.)));
+    vec3 up=cross(v,right);
+    mat2 roll=rot2(.52+a-.26*sin(a)-.16*sin(2.*a));
+    // Drag in screen space. Transport the basis along the orbit.
+    vec2 shift=roll*orbit*(.232+1.078*smoothstep(1.65,3.15,distanceToTarget));
+    vec3 view=normalize(v-right*shift.x-up*shift.y);
+    right-=(v+view)*(dot(right,view)/(1.+dot(v,view)));
+    up=cross(view,right);
+    vec3 ro=target+distanceToTarget*view;
+    float f=mix(2.73,1.63,smoothstep(.08,.8,dive));
     vec3 sum=vec3(0.);
-    for(int j=0;j<AA;j++) for(int i=0;i<AA;i++) {
-        vec2 jitter=(vec2(i,j)+.5)/float(AA)-.5;
-        vec2 uv=(2.*(fragCoord+jitter)-size)/size.y;
-        uv=roll*(uv+orbit*vec2(.53,.43));
-        vec3 rd=normalize(focal*fw+uv.x*right+uv.y*up);
-        sum+=scene(ro,rd,px);
+    for(int y=0;y<AA;y++) for(int x=0;x<AA;x++) {
+        vec2 jitter=(vec2(x,y)+.5)/float(AA)-.5;
+        vec2 uv=roll*((2.*(fragCoord+jitter)-size)/unit);
+        vec3 rd=normalize(-view*f+right*uv.x+up*uv.y);
+        sum+=scene(ro,rd,2./(unit*f*float(AA)));
     }
     vec3 color=sum/float(AA*AA);
 #if DEBUG_MODE == 0
-    vec2 frame=fragCoord/size-.5;
-    color*=1.-.52*dot(frame,frame);
-    color=pow(color,vec3(.47))+ditherTPDF(fragCoord,0);
+    color=linearToSrgb(color)+ditherTPDF(fragCoord,0);
 #endif
     fragColor=vec4(color,1.);
 }
