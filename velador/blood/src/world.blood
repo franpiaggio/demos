@@ -1,0 +1,305 @@
+/// The world: the room, in metres, and the city outside, which is the model on the desk, in centimetres.
+namespace velador
+
+/// Groups of meshes. From FLATS on, the kinds of flat in the building.
+pub const ROOM: u64 = 0
+pub const CITY: u64 = 1
+pub const BLADES: u64 = 2
+pub const FLATS: u64 = 3
+pub const GROUPS: u64 = 13
+pub const HALL: u64 = 11
+pub const SHOP: u64 = 12
+priv const GROUP_NAMES: str = "pieza ciudad aspas ta tb tc no la lb lc nono hall local"
+
+pub struct Material {
+    priv name: str
+    /// Pair of textures. -1 if it is a plain colour.
+    pub tex: i32
+    pub tint: V3
+    pub rough: (f64, f64)
+    pub metal: f64
+    pub normal: f64
+    pub through: f64
+    pub glow: V3
+    pub leaf: bool
+    pub both: bool
+    pub glass: bool
+    pub linen: bool
+    pub paper: bool
+    pub globe: bool
+}
+/// Meshes of one material and one group, drawn with one call.
+pub struct Batch {
+    pub vao: u32
+    pub index: u32
+    pub n: u32
+    pub kind: u32
+    pub group: u64
+    pub mat: u64
+    pub program: u64
+    pub both: bool
+    pub look: u32
+    pub lo: V3
+    pub size: V3
+    pub uv: [f64; 4]
+    pub middle: V3
+    pub reach: f64
+    priv src: [u32; 5]
+    priv verts: u32
+    priv mapped: bool
+}
+/// A flat of the building: its kind and the place of its door.
+@derive(Copy)
+pub struct Flat {
+    pub group: u64
+    pub x: f64
+    pub y: f64
+}
+pub struct Branches {
+    pub vao: u32
+    pub n: u32
+    pub leaf: f64
+    pub lo: V3
+    pub size: V3
+    pub top: f64
+    pub mat: u64
+    priv src: [u32; 4]
+    priv all: u32
+}
+/// Where the reflections and the big light of a level come from.
+@derive(Copy)
+pub struct Around {
+    pub a: V3
+    pub b: V3
+    pub at: V3
+    pub globe: V3
+    pub globe_r: f64
+    pub k: f64
+    pub map: u32
+    pub map_top: f64
+    pub cube: u32
+}
+/// A picture to download, with where its parts are: colour on top, normals and roughness below, alpha at the bottom.
+pub struct Picture {
+    pub file: u32
+    pub w: u32
+    pub h: u32
+    pub w2: u32
+    pub h2: u32
+    pub alpha: u32
+}
+
+pub struct World {
+    pub coarse: bool
+    pub anisotropy: f64
+    pub empty: u32
+    pub programs: Vec<Program>
+    pub mats: Vec<Material>
+    pub batches: Vec<Batch>
+    /// Batches in drawing order, and then the ones of each group, solid and glass.
+    pub order: Vec<u32>
+    /// Place of each batch in that order.
+    pub rank: Vec<u32>
+    pub solid: Vec<Vec<u32>>
+    pub glass: Vec<Vec<u32>>
+    pub light_top: [f64; 13]
+    /// Average light of a flat seen from far away, per kind, and the one of the room itself.
+    pub flat_light: [V3; 13]
+    pub room_light: V3
+    pub flats: Vec<Flat>
+    pub lamp: V3
+    pub branches: Branches
+    pub lights: u32
+    pub lights_n: u32
+    priv lights_src: u32
+    pub pictures: Vec<Picture>
+    pub tex: Vec<(u32, u32)>
+    pub maps: [(u32, f64); 2]
+    priv map_files: [u32; 4]
+    priv sky_files: [u32; 3]
+    pub night: u32
+    pub moon: u32
+    pub cubes: [u32; 2]
+    priv names: Vec<(u32, str, u64)>
+    priv spans: Vec<(u64, u64)>
+    priv pack: Vec<u8>
+}
+
+pub const BOX_A: V3 = V3 { x: -2.6, y: 0.0, z: 0.0 }
+pub const BOX_B: V3 = V3 { x: 2.6, y: 2.72, z: 6.4 }
+pub const ROOM_EYE: V3 = V3 { x: 0.0, y: 1.45, z: 2.9 }
+pub const DESK_EYE: V3 = V3 { x: 0.0, y: 1.02, z: 0.80 }
+
+pub fn World.around_room(w: World) -> Around {
+    Around { a: BOX_A, b: BOX_B, at: ROOM_EYE, globe: GLOBE, globe_r: GLOBE_R, k: 1.0, map: w.maps[0].0, map_top: w.maps[0].1, cube: w.cubes[0] }
+}
+pub fn World.around_city(w: World) -> Around {
+    Around { a: into_model(BOX_A), b: into_model(BOX_B), at: into_model(DESK_EYE), globe: into_model(GLOBE), globe_r: GLOBE_R * KE, k: 1.0, map: w.maps[1].0, map_top: w.maps[1].1, cube: w.cubes[1] }
+}
+pub fn World.around_flat(w: World) -> Around {
+    Around { a: v3(-9.0, -3.0, 0.0), b: v3(9.0, 6.0, 9.0), at: v3(0.0, 1.0, 3.0), globe: ZERO, globe_r: 0.0, k: 0.0, map: w.maps[1].0, map_top: w.maps[1].1, cube: w.cubes[1] }
+}
+
+// ---- reading the file: a header in JSON and, inside it, every mesh packed in base64
+
+priv fn num(c: std.json.Cursor, i: u64) -> f64 fails { std.json.Bad } { c.index(i)?.as_f64()? }
+priv fn whole(c: std.json.Cursor, i: u64) -> u32 fails { std.json.Bad } { num(c, i)?.to_u32() }
+priv fn point(c: std.json.Cursor) -> V3 fails { std.json.Bad } { v3(num(c, 0)?, num(c, 1)?, num(c, 2)?) }
+priv fn flag(c: std.json.Cursor, key: str) -> bool fails { std.json.Bad } { c.field(key)?.as_f64()? != 0.0 }
+priv fn count(c: std.json.Cursor, key: str) -> u32 fails { std.json.Bad } { c.field(key)?.as_f64()?.to_u32() }
+priv fn digits(b: [u8]) -> u64 {
+    let n: u64 = 0
+    for c in b { n = n * 10 + (c - '0').to_u64() }
+    n
+}
+priv fn find(names: Vec<str>, name: str) -> u64 {
+    for i: u64 in 0..names.len() {
+        if names[i] == name { return i }
+    }
+    0
+}
+priv fn mat_index(mats: Vec<Material>, name: str) -> u64 {
+    for k: u64 in 0..mats.len() {
+        if mats[k].name == name { return k }
+    }
+    0
+}
+/// a before b, byte by byte.
+priv fn before(a: str, b: str) -> bool {
+    let x: [u8] = a
+    let y: [u8] = b
+    let n: u64 = if x.len() < y.len() { x.len() } else { y.len() }
+    for i: u64 in 0..n {
+        if x[i] != y[i] { return x[i] < y[i] }
+    }
+    x.len() < y.len()
+}
+
+pub fn World.empty(coarse: bool, anisotropy: f64, move programs: Vec<Program>, empty: u32) -> World {
+    World {
+        coarse: coarse, anisotropy: anisotropy, empty: empty, programs: move programs, mats: [], batches: [], order: [], rank: [], solid: [], glass: [],
+        light_top: [1.0; 13], flat_light: [ZERO; 13], room_light: ZERO, flats: [], lamp: ZERO,
+        branches: Branches { vao: 0, all: 0, n: 0, leaf: 1.0, lo: ZERO, size: ZERO, top: 1.0, mat: 0, src: [0; 4] },
+        lights: 0, lights_n: 0, lights_src: 0, pictures: [], tex: [], maps: [(0, 1.0), (0, 1.0)], map_files: [0; 4], sky_files: [0; 3], night: 0, moon: 0, cubes: [0, 0],
+        names: [], spans: [], pack: []
+    }
+}
+/// Reads the header. The meshes wait, packed, until `build`.
+pub fn World.read(mut w: World, file: [u8]) fails { std.json.Bad, std.Malformed } {
+    let top: std.json.Cursor = std.json.Cursor.new(file)
+    let cab: std.json.Cursor = top.field("cab")?
+    let groups: Vec<str> = GROUP_NAMES.split(" ")
+
+    let mats: Vec<Material> = []
+    let c: std.json.Cursor = cab.field("mats")?
+    while c.next_field()? is .Some(f) {
+        let m: std.json.Cursor = f.value
+        let name: str = std.bytes.to_str(f.key_raw)?
+        let tex: i32 = m.field("t")?.as_f64()?.to_i32()
+        let rough: std.json.Cursor = m.field("r")?
+        let e: std.json.Cursor = m.field("e")?
+        let glow: V3 = if e.kind()? is .Array { point(e)? } else { ZERO }
+        mats.push(Material {
+            tex: tex, tint: point(m.field("c")?)?, rough: (num(rough, 0)?, num(rough, 1)?), metal: m.field("m")?.as_f64()?,
+            normal: m.field("n")?.as_f64()?, through: m.field("s")?.as_f64()?, glow: glow, leaf: flag(m, "a")?, both: flag(m, "d")?, glass: flag(m, "v")?,
+            linen: name == "lino", paper: name == "papel", globe: name == "opalo", name: name
+        })
+    }
+    let batches: Vec<Batch> = []
+    let list: std.json.Cursor = cab.field("lotes")?
+    while list.next_elem()? is .Some(l) {
+        let mat: u64 = mat_index(mats, l.field("m")?.as_str()?)
+        let (lo, size): (V3, V3) = (point(l.field("lo")?)?, point(l.field("ta")?)?)
+        let (ul, ut): (std.json.Cursor, std.json.Cursor) = (l.field("ul")?, l.field("ut")?)
+        let b: std.json.Cursor = l.field("b")?
+        let (own, mapped): (bool, bool) = (flag(l, "db")?, flag(l, "lm")?)
+        let (tex, leaf): (bool, bool) = (mats[mat].tex >= 0, mats[mat].leaf)
+        batches.push(Batch {
+            vao: 0, index: 0, n: count(l, "ni")?, kind: if flag(l, "big")? { UNSIGNED_INT } else { UNSIGNED_SHORT },
+            group: find(groups, l.field("g")?.as_str()?), mat: mat,
+            program: if tex { if mapped { P_TM } else { if leaf { P_TH } else { P_T } } } else { if mapped { P_M } else { P_PLAIN } },
+            both: own || mats[mat].both, look: (mat * 2).to_u32() + (if own { 1u32 } else { 0u32 }),
+            lo: lo, size: size, uv: [num(ul, 0)?, num(ul, 1)?, num(ut, 0)?, num(ut, 1)?],
+            middle: v3(lo.x + size.x / 2.0, lo.y + size.y / 2.0, lo.z + size.z / 2.0), reach: size.len() / 2.0,
+            src: [whole(b, 0)?, whole(b, 1)?, whole(b, 2)?, whole(b, 3)?, whole(b, 4)?], verts: count(l, "nv")?, mapped: mapped
+        })
+    }
+
+    let light_top: [f64; 13] = [1.0; 13]
+    let g: std.json.Cursor = cab.field("grupos")?
+    while g.next_field()? is .Some(f) { light_top[find(groups, std.bytes.to_str(f.key_raw)?)] = f.value.as_f64()? }
+    let flat_light: [V3; 13] = [ZERO; 13]
+    let room_light: V3 = ZERO
+    let r: std.json.Cursor = cab.field("rad")?
+    while r.next_field()? is .Some(f) {
+        let name: str = std.bytes.to_str(f.key_raw)?
+        if name == "yo" { room_light = point(f.value)? } else { flat_light[find(groups, name)] = point(f.value)? }
+    }
+    let flats: Vec<Flat> = []
+    let t: std.json.Cursor = cab.field("tipos")?
+    while t.next_elem()? is .Some(f) { flats.push(Flat { group: find(groups, f.index(0)?.as_str()?), x: num(f, 1)?, y: num(f, 2)? }) }
+
+    let pictures: Vec<Picture> = []
+    let p: std.json.Cursor = cab.field("tex")?
+    while p.next_elem()? is .Some(f) { pictures.push(Picture { file: whole(f, 0)?, w: whole(f, 1)?, h: whole(f, 2)?, w2: whole(f, 3)?, h2: whole(f, 4)?, alpha: whole(f, 6)? }) }
+    let maps: std.json.Cursor = cab.field("mapas")?
+    let (m0, m1): (std.json.Cursor, std.json.Cursor) = (maps.index(0)?, maps.index(1)?)
+    let br: std.json.Cursor = cab.field("ramas")?
+    let bb: std.json.Cursor = br.field("b")?
+
+    let names: Vec<(u32, str, u64)> = []
+    let im: std.json.Cursor = cab.field("im")?
+    while im.next_field()? is .Some(f) { names.push((digits(f.key_raw).to_u32(), f.value.index(0)?.as_str()?, num(f.value, 1)?.to_u64())) }
+    let spans: Vec<(u64, u64)> = []
+    let of: std.json.Cursor = cab.field("of")?
+    while of.next_field()? is .Some(f) {
+        let k: u64 = digits(f.key_raw)
+        while spans.len() <= k { spans.push((0, 0)) }
+        spans[k] = (num(f.value, 0)?.to_u64(), num(f.value, 1)?.to_u64())
+    }
+
+    w.branches = Branches {
+        vao: 0, all: count(br, "n")?, n: 0, leaf: 1.0, lo: point(br.field("lo")?)?, size: point(br.field("ta")?)?, top: br.field("mx")?.as_f64()?,
+        mat: mat_index(mats, "tree_small_02_leaves"), src: [whole(bb, 0)?, whole(bb, 1)?, whole(bb, 2)?, whole(bb, 3)?]
+    }
+    w.mats = move mats
+    w.batches = move batches
+    w.light_top = light_top
+    w.flat_light = flat_light
+    w.room_light = room_light
+    w.flats = move flats
+    w.lamp = point(cab.field("lamp")?)?
+    w.lights_src = count(cab, "luces")?
+    w.pictures = move pictures
+    w.maps = [(0, num(m0, 1)?), (0, num(m1, 1)?)]
+    w.map_files = [whole(m0, 0)?, whole(m0, 3)?, whole(m1, 0)?, whole(m1, 3)?]
+    w.sky_files = [count(cab, "noche")?, count(cab, "nocheA")?, count(cab, "luna")?]
+    w.names = move names
+    w.spans = move spans
+    w.pack = std.enc.base64_decode_vec(top.field("b64")?.as_str_raw()?, .Standard)?
+}
+
+priv fn World.file(w: World, k: u32) -> str {
+    for n in w.names {
+        if n.0 == k { return n.1.clone() }
+    }
+    ""
+}
+/// What the page has to download, as JSON: the light maps, the sky, and every picture with its parts.
+pub fn World.wish(w: World) -> str {
+    let s: str = "{\"maps\":["
+    for i: u64 in 0..4 {
+        if i > 0 { s.push(",") }
+        s.push("\"${w.file(w.map_files[i])}\"")
+    }
+    s.push("],\"sky\":[\"${w.file(w.sky_files[0])}\",\"${w.file(w.sky_files[1])}\",\"${w.file(w.sky_files[2])}\"],\"tex\":[")
+    for i: u64 in 0..w.pictures.len() {
+        if i > 0 { s.push(",") }
+        let p = w.pictures[i]
+        s.push("[\"${w.file(p.file)}\",${p.w},${p.h},${p.w2},${p.h2},${p.alpha}]")
+    }
+    let total: u64 = 0
+    for n in w.names { total += n.2 }
+    s.push("],\"bytes\":${total},\"batches\":${w.batches.len()}}")
+    s
+}

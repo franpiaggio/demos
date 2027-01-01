@@ -1,0 +1,205 @@
+/// What runs on the GPU. Blood has no GPU target, so this part stays in GLSL.
+namespace velador
+
+pub const LIGHT_LIB: str = r#"// Spherical lamp: even light on a surface and highlights on smooth materials
+const float PI=3.14159265;
+float esf(float c,float s){ return c>=s?c:c<=-s?0.:(c+s)*(c+s)/(4.*s); }
+vec2 amb(float r,float c){ vec4 k=r*vec4(-1.,-.0275,-.572,.022)+vec4(1.,.0425,1.04,-.04); float a=min(k.x*k.x,exp2(-9.28*c))*k.x+k.y; return vec2(-1.04,1.04)*a+k.zw; }
+float ggx(vec3 n,vec3 v,vec3 l,float a){ vec3 h=normalize(v+l); float nh=max(dot(n,h),0.),nl=max(dot(n,l),0.),nv=max(dot(n,v),1e-3),d=nh*nh*(a*a-1.)+1.,g=.5/(nl*sqrt(nv*nv*(1.-a*a)+a*a)+nv*sqrt(nl*nl*(1.-a*a)+a*a)+1e-5); return a*a/(PI*d*d)*g*nl; }"#
+
+pub const MESH_V: str = r#"// Meshes stored in 16 bits: each batch has its own box
+layout(location=0) in vec3 aP; layout(location=1) in vec2 aN; layout(location=2) in vec2 aU; layout(location=3) in vec4 aL;
+uniform mat4 uVP; uniform vec3 uCam,uLo,uTa,uDes; uniform float uEsc,uMx; uniform vec4 uUv,uGir; uniform vec2 uAire;
+out vec3 vP,vN; out vec2 vU; out vec4 vL;
+vec3 deo(vec2 e){ vec3 n=vec3(e,1.-abs(e.x)-abs(e.y)); float t=max(-n.z,0.); n.x+=n.x>=0.?-t:t; n.y+=n.y>=0.?-t:t; return normalize(n); }
+void main(){ vec3 p=uLo+aP*uTa; vN=deo(aN*1.0019264);
+ // the fan turns and the curtains barely move
+ if(uGir.w!=0.){ vec2 q=p.xz-uGir.xy; float c=cos(uGir.z),s=sin(uGir.z); p.xz=uGir.xy+vec2(c*q.x-s*q.y,s*q.x+c*q.y); vN.xz=vec2(c*vN.x-s*vN.z,s*vN.x+c*vN.z); }
+ if(uAire.y>0.){ float k=pow(clamp(1.-p.y/2.5,0.,1.),1.4)*uAire.y,a=uAire.x*6.2831853; p.z+=k*(.045*sin(a*5.+p.x*2.1)+.020*sin(a*11.+p.x*6.3+p.y*1.7)); p.x+=k*.018*sin(a*7.+p.x*3.+p.y); }
+ vP=p; vU=uUv.xy+aU*uUv.zw;
+#ifdef MAPA
+ vL=aL;
+#else
+ vL=vec4(pow(aL.rgb,vec3(2.4))*uMx,aL.a);
+#endif
+ gl_Position=uVP*vec4((p+uDes-uCam)*uEsc,1.); }"#
+
+pub const MESH_F: str = r#"in vec3 vP,vN; in vec2 vU; in vec4 vL; out vec4 oC;
+uniform sampler2D tA,tB,tLuz,tLuna,tNoc; uniform samplerCube tCub; uniform vec3 uCam,uTin,uEmi,uLamC,uCajA,uCajB,uCubo,uDes; uniform vec2 uRug; uniform vec4 uLam; uniform float uMet,uNor,uTra,uMxL,uEsc,uCubE,uDob,uSem,uLuna,uBrE,uDir,uReal;
+#ifdef VER
+// the views of the debug mode. uCap: textures and baked light
+uniform int uVer; uniform vec4 uCol; uniform vec2 uCap; uniform float uFoc;
+vec3 ver(vec3 N,vec3 V,float d){
+ if(uVer==1) return uCol.rgb*.022;
+ if(uVer==2) return pow(N*.5+.5,vec3(2.2));
+ if(uVer==3){ float k=log2(d/uFoc),q=k*10.,w=max(fwidth(q),1e-4),t=abs(fract(q+.5)-.5)/w; bool foco=abs(q)<.5; vec3 c=mix(vec3(1.,.27,.05),vec3(.06,.27,.95),smoothstep(-.8,.8,k)); return mix(c*.13*(.25+.75*max(dot(N,V),0.)),foco?vec3(1.,.80,.50):c*.8,foco?1.-smoothstep(1.2,2.4,t):(1.-smoothstep(.3,1.2,t))*min(1.,.25/w)); }
+ if(uVer==5) return uCol.rgb*mix(.85,.13,smoothstep(-1.,5.,log2(d/uFoc)));
+ return uCol.rgb*(.16+.84*max(dot(N,V),0.));
+}
+#endif
+float hash(vec2 p){ return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715)))); }
+void main(){
+ vec3 V=normalize(uCam-uDes-vP),N=normalize(vN),G=N; float d=length(uCam-uDes-vP)*uEsc;
+#ifdef VER
+ if(uVer>0&&uLuna>.5){ oC=vec4(ver(N,V,d),d); return; }
+#endif
+ if(uLuna>.5){ // the globe is a lamp shaped like a moon
+  float c=max(dot(N,V),0.); vec3 m=uReal>.5?vec3(dot(N,vec3(-.9456,0.,.3263)),dot(N,vec3(-.246,-.656,-.713)),dot(N,vec3(.2146,-.754,.622))):vec3(-N.x,-.995*N.y-.10*N.z,.995*N.z-.10*N.y); // upside down, as seen from Buenos Aires
+   vec2 q=vec2(atan(m.x,m.z)/6.2831853+.5,acos(clamp(m.y,-1.,1.))/3.14159265); float t=textureGrad(tLuna,q,dFdx(q)*step(abs(dFdx(q.x)),.5),dFdy(q)*step(abs(dFdy(q.x)),.5)).r; float b=mix(.36,1.22,smoothstep(.10,.80,t))*mix(.60,1.,pow(c,.5)); vec3 e=uEmi*b*mix(vec3(1.,.93,.84),vec3(1.),smoothstep(.3,.9,b));
+  if(uReal>0.){ float k=textureLod(tNoc,vec2(atan(-V.x,abs(V.z))/3.14159265+.5,(1.41372-asin(clamp(-V.y,-1.,1.)))/1.67552),1.).a; float r=clamp(mix(.13,.50,smoothstep(.10,.86,t))+(t-textureLod(tLuna,q,4.5).r)*1.1,.06,.72); e=mix(e,mix(uEmi*r*vec3(.95,.98,1.05),uEmi*vec3(.17,.19,.24),.85*k),uReal); }
+  oC=vec4(e,d); return; }
+ vec4 A=vec4(1); float ru=uRug.y,me=max(uMet,0.);
+#ifdef TEX
+ A=texture(tA,vU); 
+#ifdef HOJA
+ { float a=clamp((A.a-.45)/max(fwidth(A.a),.08)+.5,0.,1.); if(a<.05+.9*hash(gl_FragCoord.xy+uSem*5.588)) discard; }
+#else
+ if(uMet<0.) me=1.-A.a;
+#endif
+ vec3 b=texture(tB,vU).rgb; ru=clamp(b.b*uRug.x+uRug.y,.045,1.);
+#ifdef HOJA
+ ru=max(ru,.44);
+#endif
+ if(uDob>.5&&dot(N,V)<0.) N=-N; G=N;
+ { vec2 t=(b.rg*2.-1.)*uNor; vec3 dx=dFdx(vP),dy=dFdy(vP); vec2 ux=dFdx(vU),uy=dFdy(vU); vec3 a=cross(dy,N),c=cross(N,dx),T=a*ux.x+c*uy.x,Q=a*ux.y+c*uy.y; float i=inversesqrt(max(max(dot(T,T),dot(Q,Q)),1e-30)); N=normalize(T*i*t.x-Q*i*t.y+N*sqrt(max(.05,1.-dot(t,t)))); }
+#else
+ if(uDob>.5&&dot(N,V)<0.) N=-N; G=N;
+#endif
+ { vec3 x=dFdx(N),y=dFdy(N); ru=sqrt(sqrt(min(1.,pow(ru,4.)+min(.2,.5*(dot(x,x)+dot(y,y)))))); }
+ vec3 al=A.rgb*uTin;
+#ifdef VER
+ al=mix(vec3(.60),al,uCap.x);
+#endif
+#ifdef MAPA
+ vec4 L=texture(tLuz,vL.xy); L.rgb=pow(L.rgb,vec3(2.4))*uMxL;
+#else
+ vec4 L=vL;
+#endif
+ vec3 e=L.rgb,sp=vec3(0);
+#ifdef VER
+ e*=uCap.y;
+#endif
+ vec3 F=mix(vec3(.04),al,me); float nv=max(dot(N,V),1e-3);
+ if(uLam.w>0.&&L.a>0.){ vec3 l=uLam.xyz-vP; float r2=max(dot(l,l),uLam.w*uLam.w*1.0002),r=sqrt(r2),s=uLam.w/r,c=dot(l,N)/r; float f=esf(c,s); if(uTra>0.) f=mix(f,esf(-c,s),uTra); vec3 E=uLamC*(PI*s*s*L.a); e+=E*f;
+  vec3 R=reflect(-V,N),q=dot(l,R)*R-l,h=normalize(l+q*clamp(uLam.w/max(length(q),1e-6),0.,1.)); float a=ru*ru,a2=clamp(a+s*.5,0.,1.),nn=a/max(a2,1e-4); float vh=max(dot(V,normalize(V+h)),0.); sp+=E*ggx(N,V,h,a)*nn*nn*(F+(1.-F)*pow(1.-vh,5.)); }
+ { vec3 R=reflect(-V,N); vec3 p=vP+uDes; vec3 i=1./(abs(R)+1e-5)*sign(R+1e-9),t=max((uCajA-p)*i,(uCajB-p)*i); float k=min(t.x,min(t.y,t.z)); vec3 D=p+R*max(k,0.)-uCubo; vec2 ab=amb(ru,nv); float lum=dot(e,vec3(.3,.6,.1)); vec3 c=textureLod(tCub,D,ru*7.2).rgb*uCubE; float re=dot(textureLod(tCub,N,7.).rgb*uCubE,vec3(.3,.6,.1))*PI; float oc=clamp(dot(L.rgb,vec3(.3,.6,.1))/max(re,1e-5),0.,1.6); oc*=smoothstep(-.35,.1,dot(R,G)+.0); sp+=c*(F*ab.x+ab.y)*oc; }
+ vec3 col=al*(1.-me)*e/PI*uDir+sp+uEmi*A.rgb*uBrE;
+#ifdef VER
+ if(uVer>0) col=ver(N,V,d);
+#endif
+ oC=vec4(col,d);
+}"#
+
+pub const BRANCH_V: str = r#"// Twigs: one folded leaf repeated thousands of times, each with its own light
+layout(location=0) in vec3 aP; layout(location=1) in vec4 aQ; layout(location=2) in vec4 aL; layout(location=3) in float aT;
+uniform mat4 uVP; uniform vec3 uCam,uLo,uTa,uDes; uniform float uEsc,uMx,uSeg,uGr;
+out vec3 vP,vN; out vec2 vU; out vec4 vL;
+vec3 gira(vec4 q,vec3 v){ return v+2.*cross(q.xyz,cross(q.xyz,v)+q.w*v); }
+void main(){ int k=gl_VertexID; float x=float(k&1)*2.-1.,y=float(k>>1)*.5; vec4 q=normalize(aQ); float t=aT*255./100.*uGr; vec3 c=uLo+aP*uTa; float f=(y-.5)*2.;
+ vec3 l=vec3(x*.25*t,(y-.5)*t,-.10*t*f*f-.06*t*abs(x)); float s=dot(c,vec3(.7,.3,.9)),a=uSeg*6.2831853; l+=t*.035*vec3(sin(a*9.+s),0.,sin(a*13.+s*1.31+1.)); 
+ vec3 p=c+gira(q,l); vP=p; vN=gira(q,normalize(vec3(x*.12,.2*f,1.))); vU=vec2(mix(.558,.862,float(k&1)),mix(.662,.043,y)); vL=vec4(pow(aL.rgb,vec3(2.4))*uMx,aL.a); gl_Position=uVP*vec4((p+uDes-uCam)*uEsc,1.); }"#
+
+pub const GLASS_F: str = r#"// Glass: lets almost everything through and gives back the room and the lamp
+in vec3 vP,vN; in vec2 vU; in vec4 vL; out vec4 oC;
+uniform samplerCube tCub; uniform vec3 uCam,uLamC,uCajA,uCajB,uCubo,uDes; uniform vec4 uLam; uniform float uEsc,uCubE,uFza,uLun;
+void main(){ vec3 V=normalize(uCam-uDes-vP),N=normalize(vN); if(dot(N,V)<0.)N=-N; float c=dot(N,V),F=.045+.955*pow(1.-c,5.); F=2.*F/(1.+F); vec3 R=reflect(-V,N),p=vP+uDes; vec3 i=1./(abs(R)+1e-5)*sign(R+1e-9),t=max((uCajA-p)*i,(uCajB-p)*i); float k=min(t.x,min(t.y,t.z)); vec3 D=p+R*max(k,0.)-uCubo; vec3 col=textureLod(tCub,D,4.2).rgb*uCubE; col*=1./(1.+max(col.r,max(col.g,col.b))*5.);
+ if(uLam.w>0.){ vec3 l=uLam.xyz-vP; float b=dot(l,R),q=dot(l,l)-b*b; if(b>0.){ float a=uLam.w*uLam.w,w=max(fwidth(q),a*.34); col=mix(col,uLamC*.030*uLun,1.-smoothstep(a-w,a+w,q)); } }
+ oC=vec4(col*F*uFza,F*uFza*.6); }"#
+
+pub const SCREEN_V: str = r#"void main(){ gl_Position=vec4(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.,.9999999,1.); }"#
+
+pub const SKY_F: str = r#"// The night outside is at infinity, so it is the same at any scale
+out vec4 oC; uniform mat3 uM; uniform vec2 uRes,uFoc,uJit; uniform sampler2D tNoc; uniform float uBor;
+void main(){ vec2 q=(gl_FragCoord.xy-uJit-.5*uRes)/uFoc; vec3 d=normalize(uM*vec3(q,-1.)); float at=d.z>-.02?smoothstep(.2,.45,d.y):1.; if(at<=0.){ oC=vec4(vec3(.010,.007,.0045),4e4); return; }
+ float az=atan(d.x,abs(d.z)),el=asin(clamp(d.y,-1.,1.)); vec2 uv=vec2(az/3.14159265+.5,(1.41372-el)/1.67552); vec2 s=vec2(textureSize(tNoc,0)); float lod=log2(max(uBor*s.x/3.14159265,1.))-.6; vec3 c=textureLod(tNoc,clamp(uv,vec2(.002),vec2(.998)),max(lod,0.)).rgb; c=mix(vec3(.010,.007,.0045),c*c*.42,at); oC=vec4(c,4e4); }"#
+
+pub const LIGHTS_V: str = r#"// Lights of the far city: circles of blur, as in a photo
+layout(location=0) in vec4 aD; layout(location=1) in vec4 aC; uniform mat4 uVP; uniform vec2 uRes; uniform float uBor,uSeg; out vec3 vC; out float vR;
+void main(){ vec3 d=vec3(sin(aD.x)*cos(aD.y),sin(aD.y),-cos(aD.x)*cos(aD.y)); vec4 p=uVP*vec4(d,0.); p.z=p.w*.9999995; gl_Position=p; float r=max(uBor*.5,.8+aD.z*uRes.y*.0004); vR=r; float t=1.+.25*sin(uSeg*6.2831853*floor(8.+aD.w*26.)+aD.w*40.)*step(.72,aD.w); vC=aC.rgb*aC.a*t/(r*r)*uRes.y*uRes.y*2e-6; gl_PointSize=min(2.*r+2.,120.); }"#
+
+pub const LIGHTS_F: str = r#"in vec3 vC; in float vR; out vec4 oC; void main(){ vec2 q=(gl_PointCoord-.5)*(min(2.*vR+2.,120.)); float r=length(q),a=1.-smoothstep(vR-.7,vR+.7,r); a*=.90+.16*smoothstep(.60,.97,r/vR); if(a<.002)discard; oC=vec4(vC*a,0.); }"#
+
+pub const STEAM_V: str = r#"// Steam from the coffee: a veil that always faces the camera
+uniform mat4 uVP; uniform vec3 uCam,uPie,uDer; uniform float uEsc; uniform vec2 uTam; out vec2 vU; out float vD;
+void main(){ vec2 q=vec2(float(gl_VertexID&1),float(gl_VertexID>>1)); vU=q; vec3 p=uPie+uDer*(q.x-.5)*uTam.x+vec3(0.,q.y*uTam.y,0.); vD=length(p-uCam); gl_Position=uVP*vec4((p-uCam)*uEsc,1.); }"#
+
+pub const STEAM_F: str = r#"in vec2 vU; in float vD; uniform float uSeg,uFza; uniform vec3 uCol; out vec4 oC;
+float h2(vec2 p){ p=mod(p,vec2(64.,32.)); return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
+float nn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y); }
+void main(){ float y=vU.y,t=uSeg; float x=(vU.x-.5)*2.; x+=(nn(vec2(3.7,y*3.-t*32.))-.5)*1.1*y+(nn(vec2(9.1,y*7.-t*64.))-.5)*.35*y; float w=mix(.16,.62,y); float a=exp(-x*x/(w*w)*2.2); float n=nn(vec2(x*2.6/w*.5+20.,y*4.-t*64.))*.6+nn(vec2(x*5./w*.5+7.,y*8.-t*96.))*.4; n=smoothstep(.36,.80,n); a*=n*smoothstep(0.,.10,y)*(1.-smoothstep(.45,1.,y)); oC=vec4(uCol*a*uFza,0.); }"#
+
+pub const CARD_V: str = r#"// Windows seen from very far: a flat pane with the average light of the room
+uniform mat4 uVP; uniform vec3 uCam,uPie; uniform float uEsc; uniform vec2 uTam; out float vD;
+void main(){ vec3 p=(uPie+vec3((float(gl_VertexID&1)-.5)*uTam.x,float(gl_VertexID>>1)*uTam.y,0.)-uCam)*uEsc; vD=length(p); gl_Position=uVP*vec4(p,1.); }"#
+
+pub const CARD_F: str = r#"in float vD; uniform vec3 uCol; out vec4 oC; void main(){ oC=vec4(uCol,vD); }"#
+
+pub const BLEND_F: str = r#"// Each frame is drawn shifted by a fraction of a pixel and added to the previous ones. The blur goes in a
+uniform sampler2D iLuz,iAntes; uniform vec2 uRes,uUso,uUsoA,uJit,uFoc,uFocA; uniform vec3 uMov; uniform mat3 uM,uMA; uniform float iPeso,iExp,iSuelta,uAp,uFo,uMaxC; out vec4 oC;
+vec3 com(vec3 c){ c=max(c,0.); return c/(1.+max(c.r,max(c.g,c.b))*iExp); } vec3 des(vec3 c){ return c/max(1.-max(c.r,max(c.g,c.b))*iExp,.002); }
+vec4 lee(vec2 p){ vec4 h=texture(iAntes,clamp(p,vec2(.5),uUsoA-.5)/vec2(textureSize(iAntes,0))); return vec4(com(h.rgb),h.a); }
+vec4 antes(vec2 p){ vec2 c=floor(p-.5)+.5,f=p-c,w0=f*(-.5+f*(1.-.5*f)),w1=1.+f*f*(-2.5+1.5*f),w2=f*(.5+f*(2.-1.5*f)),w3=f*f*(-.5+.5*f),w=w1+w2,m=c+w2/w,a=c-1.,b=c+2.; float s=w.x*w0.y+w0.x*w.y+w.x*w.y+w3.x*w.y+w.x*w3.y; vec4 r=(lee(vec2(m.x,a.y))*w.x*w0.y+lee(vec2(a.x,m.y))*w0.x*w.y+lee(m)*w.x*w.y+lee(vec2(b.x,m.y))*w3.x*w.y+lee(vec2(m.x,b.y))*w.x*w3.y)/s; r.rgb=max(r.rgb,0.); return r; }
+float coc(float z){ return z>2e4?0.:clamp(uAp*(1./uFo-1./z)*uFoc.x*uFoc.x/uFoc.x,-uMaxC,uMaxC); }
+void main(){
+ ivec2 p=ivec2(gl_FragCoord.xy),L=ivec2(uUso)-1; vec4 t=texelFetch(iLuz,p,0); vec3 c=com(t.rgb),m=vec3(0),n=vec3(0); float z=1e9;
+ for(int i=0;i<9;i++){ vec4 s=texelFetch(iLuz,clamp(p+ivec2(i%3,i/3)-1,ivec2(0),L),0); vec3 q=com(s.rgb); m+=q; n+=q*q; z=min(z,s.a); }
+ m/=9.; n=sqrt(max(n/9.-m*m,0.)); float k=iPeso,co=coc(t.a);
+ vec3 d=uM*vec3((gl_FragCoord.xy-uJit-.5*uUso)/uFoc,-1.); vec3 v=(z>2e4?d:normalize(d)*z+uMov)*uMA; vec2 a=v.xy/max(-v.z,1e-6)*uFocA+.5*uUsoA;
+ if(k<1.&&v.z<0.&&all(greaterThan(a,vec2(0)))&&all(lessThan(a,uUsoA))){ vec4 h=antes(a); if(iSuelta<.5)h.rgb=clamp(h.rgb,m-n*1.25,m+n*1.25); c=mix(h.rgb,c,k); co=mix(h.a,co,max(k,.2)); }
+ oC=vec4(des(c),co);
+}"#
+
+pub const HALF_F: str = r#"// At half resolution, careful not to mix what is sharp behind with what is blurred in front
+uniform sampler2D iLuz; uniform vec2 uUso; uniform float iExp; out vec4 oC;
+void main(){ ivec2 p=ivec2(gl_FragCoord.xy)*2,L=ivec2(uUso)-1; vec4 s=vec4(0); float w=0.,n=0.; for(int i=0;i<4;i++){ vec4 t=texelFetch(iLuz,min(p+ivec2(i&1,i>>1),L),0); float k=1./(1.+max(t.r,max(t.g,t.b))*iExp); s+=t*k; w+=k; n=min(n,t.a); } s/=w; oC=vec4(max(s.rgb,0.),n<-1.?n:s.a); }"#
+
+pub const BLUR_F: str = r#"// Lens blur: 64 reads in a spiral. What is behind does not spill over what is sharp
+uniform sampler2D iLuz; uniform vec2 uUso; uniform float uMaxC; out vec4 oC;
+void main(){ vec2 s=vec2(textureSize(iLuz,0)),p=gl_FragCoord.xy; vec4 c=texelFetch(iLuz,ivec2(p),0); float a0=abs(c.a)*.5; vec3 t=c.rgb; float w=1.,cer=0.; float R=uMaxC*.5,lod=clamp(log2(R*.2216)-.6,0.,2.);
+ const int N=64; for(int i=0;i<N;i++){ float r=sqrt((float(i)+.5)/float(N))*R,g=float(i)*2.39996323; vec4 q=textureLod(iLuz,clamp(p+vec2(cos(g),sin(g))*r,vec2(.5),uUso-.5-lod)/s,lod); float k=abs(q.a)*.5; if(q.a>c.a) k=min(k,a0*2.); float m=smoothstep(r-1.5,r+1.5,k); t+=mix(t/w,q.rgb,m); w+=1.; if(q.a<-1.&&q.a<c.a) cer+=m; }
+ oC=vec4(t/w,max(a0,min(1.,cer*4./float(N))*R)); }"#
+
+pub const SOFT_F: str = r#"// Evens out the gaps between reads, more where it is more blurred
+uniform sampler2D iLuz; uniform vec2 uUso; out vec4 oC;
+void main(){ vec2 s=vec2(textureSize(iLuz,0)),p=gl_FragCoord.xy; vec4 c=texelFetch(iLuz,ivec2(p),0); float d=clamp(c.a*.16,0.,1.9); vec4 t=c*2.; float w=2.; if(d>.15) for(int i=0;i<8;i++){ float g=float(i)*.7853982; vec2 o=vec2(cos(g),sin(g))*d*(i%2==0?1.:1.5); vec4 q=textureLod(iLuz,clamp(p+o,vec2(.5),uUso-.5)/s,0.); float k=clamp(q.a*.5,.0,1.); t+=q*k; w+=k; } oC=t/w; }"#
+
+pub const BLOOM_F: str = r#"uniform sampler2D iLuz; uniform float iExp; uniform vec2 uUso,uRes; out vec4 oC;
+void main(){ vec2 s=vec2(textureSize(iLuz,0)),uv=gl_FragCoord.xy/uRes,d=.25/uRes; vec3 c=vec3(0); for(int i=0;i<16;i++)c+=min(max(texture(iLuz,min((uv+d*(vec2(i&3,i>>2)-1.5))*uUso,uUso-.5)/s).rgb,0.),vec3(14.)/max(iExp,.01)); oC=vec4(c/16.,1.); }"#
+
+pub const FINAL_F: str = r#"uniform sampler2D iLuz,iBrillo,iBor; uniform float iExp,iCuadro,iNiebla; uniform vec2 uUso,uRes,uUsoB,uTan; out vec4 oC;
+#ifdef VER
+uniform float iTono; // the views go through the same lens, without blur or bloom
+#endif
+float gr(vec2 p){ return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715)))); }
+vec3 curva(vec3 c){ c=max(c,0.); c=mat3(.90,.06,.04,.05,.90,.05,.04,.06,.90)*c; c=c*(c*2.55+.012)/(c*(c*2.43+.60)+.145); return pow(clamp(c,0.,1.),vec3(1./2.2)); }
+vec4 lee4(vec2 p){ vec4 h=texture(iLuz,clamp(p,vec2(.5),uUso-.5)/vec2(textureSize(iLuz,0))); vec3 c=max(h.rgb,0.); return vec4(c/(1.+max(c.r,max(c.g,c.b))),h.a); }
+vec3 lee(vec2 p){ return lee4(p).rgb; }
+vec3 firme(vec2 p){ vec2 c=floor(p-.5)+.5,f=p-c,w0=f*(-.5+f*(1.-.5*f)),w1=1.+f*f*(-2.5+1.5*f),w2=f*(.5+f*(2.-1.5*f)),w3=f*f*(-.5+.5*f),w=w1+w2,m=c+w2/w,a=c-1.,b=c+2.; float s=w.x*w0.y+w0.x*w.y+w.x*w.y+w3.x*w.y+w.x*w3.y;
+ vec3 r=max((lee(vec2(m.x,a.y))*w.x*w0.y+lee(vec2(a.x,m.y))*w0.x*w.y+lee(m)*w.x*w.y+lee(vec2(b.x,m.y))*w3.x*w.y+lee(vec2(m.x,b.y))*w.x*w3.y)/s,0.); return r/max(1.-max(r.r,max(r.g,r.b)),.004); }
+// u0 to uv: the barrel of a wide lens
+void main(){
+ vec2 u0=gl_FragCoord.xy/uRes-.5,qt=u0*2.*uTan,uv=.5+u0*(1.+.125*dot(qt,qt))/(1.+.125*dot(uTan,uTan)); vec3 c=firme(uv*uUso);
+#ifdef VER
+ vec2 v=u0*uRes/sqrt(uRes.x*uRes.y); oC=vec4(iTono>.5?curva(c*iExp*(1.-.34*dot(v,v))):pow(clamp(c,0.,1.),vec3(1./2.2)),1.);
+#else
+ float co=abs(texture(iLuz,uv*uUso/vec2(textureSize(iLuz,0))).a); vec4 b=texture(iBor,min(uv*uUsoB,uUsoB-.5)/vec2(textureSize(iBor,0))); c=mix(c,max(b.rgb,0.),smoothstep(.6,2.2,max(co,b.a*2.)));
+ vec3 g=textureLod(iBrillo,uv,0.).rgb*.26+textureLod(iBrillo,uv,1.3).rgb*.24+textureLod(iBrillo,uv,2.4).rgb*.18+textureLod(iBrillo,uv,3.5).rgb*.14+textureLod(iBrillo,uv,4.6).rgb*.10+textureLod(iBrillo,uv,5.8).rgb*.08;
+ c=mix(c,g,iNiebla); vec2 v=u0*uRes/sqrt(uRes.x*uRes.y); c*=iExp*(1.-.34*dot(v,v));
+ c=curva(c); float l=dot(c,vec3(.3,.6,.1)),k=gr(gl_FragCoord.xy+5.588238*iCuadro)+gr(gl_FragCoord.yx*1.37+2.31*iCuadro+17.)-1.;
+ oC=vec4(c+k*(.0030+.024*sqrt(l)*(1.-l)),1.);
+#endif
+}"#
+
+pub const ALPHA_F: str = r#"uniform sampler2D tA; uniform vec2 uT; out vec4 oC; void main(){ oC=texture(tA,gl_FragCoord.xy/uT).rrrr; }"#
+
+pub const PATH_V: str = r#"layout(location=0) in vec4 aA; layout(location=1) in vec4 aB;
+uniform mat4 uVP; uniform vec3 uCam; uniform float uEsc,uWide,uNear,uHide; uniform vec2 uRes; out float vT,vD;
+void main(){
+ vec3 a=(aA.xyz-uCam)*uEsc,b=(aB.xyz-uCam)*uEsc; vec4 p=uVP*vec4(a,1.),q=uVP*vec4(b,1.);
+ if(p.w<uNear&&q.w<uNear||min(length(a),length(b))<uHide){ gl_Position=vec4(0.,0.,2.,1.); return; }
+ if(p.w<uNear) p=mix(q,p,(q.w-uNear)/(q.w-p.w)); if(q.w<uNear) q=mix(p,q,(p.w-uNear)/(p.w-q.w));
+ vec2 s=(q.xy/q.w-p.xy/p.w)*uRes; s/=max(length(s),1e-5); bool end=gl_VertexID>1; vec4 r=end?q:p;
+ r.xy+=(vec2(-s.y,s.x)*(float(gl_VertexID&1)*2.-1.)+s*(end?.6:-.6))*uWide/uRes*r.w; vT=end?aB.w:aA.w; vD=length(end?b:a); gl_Position=r;
+}"#
+
+pub const PATH_F: str = r#"in float vT,vD; uniform vec3 uCol; uniform float uT; out vec4 oC; void main(){ oC=vec4(uCol*(vT<=uT?1.:.20),vD); }"#

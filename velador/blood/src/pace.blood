@@ -1,0 +1,312 @@
+/// Pace: how big each frame can be drawn so that it arrives on time, the clock of the take and the finger of the visitor.
+namespace velador
+
+priv const LEAST_SIZE: f64 = 0.45
+/// Part of the cost of a frame that does not depend on its size.
+priv const FIXED: f64 = 0.30
+priv const STOPS: [f64; 8] = [2.1, 8.5, 14.0, 18.0, 23.5, 31.0, 36.5, 40.8]
+/// What each moment should cost at full size, in milliseconds. At the start it finds out how much faster or slower this
+/// GPU is, and while it runs it is corrected with the cost of each frame.
+priv const MARKS: [f64; 10] = [0.0, 5.5, 11.0, 16.5, 21.0, 25.7, 31.0, 36.5, 40.5, 44.0]
+
+priv struct Asked {
+    query: u32
+    t: f64
+    size: f64
+}
+/// Asking three times whether the GPU has finished, when it has no clock to lend.
+priv struct Poll {
+    fence: u32
+    t: f64
+    size: f64
+    tries: u32
+    k: f64
+    took: f64
+}
+pub struct Pace {
+    pub seconds: f64
+    pub paused: bool
+    pub rhythm: f64
+    priv most: f64
+    priv last: f64
+    pub idle: u32
+    priv slow: bool
+    priv changed: f64
+    priv scale: f64
+    pub wide: u32
+    priv slack: f64
+    pub took: f64
+    /// What this engine takes of the processor in each frame, in milliseconds, averaged.
+    pub cpu: f64
+    priv last_t: f64
+    pub look: (f64, f64)
+    priv goal: (f64, f64)
+    priv touch: bool
+    priv dragging: bool
+    priv holding: bool
+    priv from: (f64, f64)
+    priv since: f64
+    priv costs: [f64; 10]
+    priv known: [bool; 10]
+    pub clock: bool
+    priv silent: u32
+    priv asked: Vec<Asked>
+    priv polls: Vec<Poll>
+}
+pub fn Pace.new(coarse: bool, clock: bool, paused: bool, seconds: f64, rhythm: f64) -> Pace {
+    Pace {
+        seconds: seconds, paused: paused, rhythm: rhythm, most: if coarse { 2000000.0 } else { 3700000.0 }, last: 0.0, idle: 0, slow: false, changed: -10000.0, scale: 0.0,
+        wide: 0, slack: 1.0, took: 16.7, cpu: 0.0, last_t: -9.0, look: (0.0, 0.0), goal: (0.0, 0.0), touch: false, dragging: false, holding: false, from: (0.0, 0.0), since: 0.0,
+        costs: [11.0, 11.0, 11.0, 12.0, 10.0, 9.0, 10.0, 11.0, 11.0, 11.0], known: [false; 10], clock: clock, silent: 0, asked: [], polls: []
+    }
+}
+/// The stretch of the take where t is, and how far along.
+priv fn stretch(t: f64) -> (u64, f64) {
+    let i: u64 = 1
+    while i < 9 && MARKS[i] < t { i += 1 }
+    (i - 1, (t - MARKS[i - 1]) / (MARKS[i] - MARKS[i - 1]))
+}
+priv fn Pace.cost(p: Pace, t: f64) -> f64 {
+    let (i, u) = stretch(t)
+    p.costs[i] + (p.costs[i + 1] - p.costs[i]) * u
+}
+priv fn share(z: f64) -> f64 { FIXED + (1.0 - FIXED) * z * z }
+/// The biggest size that arrives on time during the next second.
+priv fn Pace.size_at(p: Pace, t: f64) -> f64 {
+    let c: f64 = 0.0
+    for k: u64 in 0..6 { c = std.f64.max(c, p.cost(rem(t + k.to_f64() * 0.25, LOOP))) }
+    std.f64.max(LEAST_SIZE, std.f64.min(1.0, std.f64.max(0.0, ((if p.slow { 26.0 } else { 13.0 }) * p.slack / c - FIXED) / (1.0 - FIXED)).sqrt()))
+}
+/// A frame of size z at second t took this long: the estimate moves a little towards it.
+priv fn Pace.learn(mut p: Pace, t: f64, z: f64, ms: f64) {
+    let r: f64 = std.f64.min(1.7, std.f64.max(0.6, ms / (p.cost(t) * share(z))))
+    let (i, u) = stretch(t)
+    let f: f64 = std.f64.pow(r, if r > 1.0 { 0.10 } else { 0.05 })
+    for n: u64 in 0..10 {
+        let w: f64 = if n == i { 1.0 - u } else if n == i + 1 { u } else if p.known[n] { 0.0 } else { 0.4 }
+        p.costs[n] = std.f64.min(4000.0, std.f64.max(0.2, p.costs[n] * (1.0 + (f - 1.0) * w)))
+    }
+    p.known[i] = true
+    p.known[i + 1] = true
+}
+
+/// Everything, in one piece.
+pub struct Engine {
+    pub world: World
+    pub take: Take
+    pub dark: Darkroom
+    pub first: Series
+    pub lab: Lab
+    pub pace: Pace
+    pub tally: Tally
+    pub full: (u32, u32)
+}
+
+/// Fits the canvas to the window, without going over the pixels this device can take.
+priv fn Engine.fit(mut e: Engine, cw: f64, ch: f64, dpr: f64) needs { Host } {
+    let r: f64 = std.f64.min(std.f64.min(if dpr > 0.0 { dpr } else { 1.0 }, 3.0), (e.pace.most / std.f64.max(1.0, cw * ch)).sqrt())
+    let w: u32 = std.f64.max(2.0, round(cw * r)).to_u32()
+    let h: u32 = std.f64.max(2.0, round(ch * r)).to_u32()
+    if e.full.0 != w || e.full.1 != h {
+        e.full = (w, h)
+        Host.resize(w, h)
+    }
+    e.lab.fly.full = e.full
+}
+pub fn Engine.form(e: Engine) -> f64 { screen_form(e.full) }
+pub fn Engine.shot(e: Engine, t: f64) -> Shot { e.take.at(t, lens(e.form()), e.form()) }
+
+/// One picture of a moment, at w × h, on the canvas.
+pub fn Engine.picture(mut e: Engine, s: Shot, w: u32, h: u32, tick: u64, fresh: bool) needs { Gl } {
+    let k: Ink = e.lab.ink(e.world, s)
+    if e.lab.needs_final() { e.lab.develop(e.world, mut e.tally, mut e.dark, mut e.first, s, w, h, e.full, tick, fresh || s.still, k) }
+    if e.lab.on { e.lab.overlay(e.world, mut e.tally, mut e.dark.raw, s, (w, h), e.full, fresh) }
+}
+/// The camera of this frame: the take, the free one, or the way back.
+pub fn Engine.camera(mut e: Engine, t: f64) -> Shot needs { Host } {
+    let s: Shot = Shot { look: e.pace.look, ..e.shot(t) }
+    if !e.lab.on { return s }
+    let form: f64 = e.form()
+    e.lab.film = s
+    e.lab.fly.new_frame()
+    e.tally = Tally { on: true, calls: 0, tris: 0 }
+    let r: Shot = if e.lab.fly.on { e.lab.fly.step(e.take, form, s, mut e.first.before, mut e.lab.second.before) } else if e.lab.fly.back > 0.0 && e.lab.fly.flew { e.lab.fly.come_back(s) } else { s }
+    if e.lab.fly.moved {
+        e.lab.fly.moved = false
+        e.pace.idle = 0
+    }
+    if e.lab.without(L_DOF) { r.hole = 0.0 }
+    if e.lab.without(L_BLOOM) { r.haze = 0.0 }
+    if e.lab.without(L_AA) { r.still = true }
+    r
+}
+
+priv fn Engine.paint(mut e: Engine, ms: f64, whole: bool) needs { Gl, Host } {
+    let t: f64 = e.pace.seconds
+    let (w, h): (f64, f64) = (e.full.0.to_f64(), e.full.1.to_f64())
+    let z: f64 = e.pace.size_at(t)
+    let jump: f64 = (t - e.pace.last_t).abs()
+    let fresh: bool = e.pace.scale == 0.0 || jump > 1.0 && jump < LOOP - 1.0
+    e.pace.scale = if fresh { z } else { e.pace.scale + (z - e.pace.scale) * (if z < e.pace.scale { 0.25 } else { 0.06 }) }
+    e.pace.last_t = t
+    let wide: u32 = if whole || e.pace.scale > 0.985 { e.full.0 } else { (round(w * e.pace.scale / 8.0) * 8.0).to_u32() }
+    if wide < e.full.0 && e.pace.wide < e.full.0 && (wide.to_f64() - e.pace.wide.to_f64()).abs() <= 8.0 { wide = e.pace.wide }
+    e.pace.wide = wide
+    let high: u32 = if wide == e.full.0 { e.full.1 } else { std.f64.max(2.0, round(h * wide.to_f64() / w / 2.0) * 2.0).to_u32() }
+    let s: Shot = e.camera(t)
+    let query: u32 = if e.pace.clock && !e.pace.paused && e.pace.asked.len() < 3 { Gl.create_query() } else { 0 }
+    if query != 0 { Gl.begin_timer(query) }
+    e.picture(s, wide, high, floor(ms * 0.024).to_u64(), fresh)
+    if e.lab.on && !e.pace.clock && !e.pace.paused { e.lab.timed(t, e.pace.took) }
+    if query != 0 {
+        Gl.end_timer()
+        e.pace.asked.push(Asked { query: query, t: t, size: wide.to_f64() / w })
+    } else if !e.pace.clock && !e.pace.paused {
+        let f: u32 = Gl.fence()
+        if f != 0 {
+            Gl.flush()
+            let k: f64 = if e.pace.slow { 2.0 } else { 1.0 }
+            e.pace.polls.push(Poll { fence: f, t: t, size: wide.to_f64() / w, tries: 0, k: k, took: e.pace.took })
+            Host.alarm(5.0 * k, f)
+        }
+    }
+}
+/// The alarm of a fence went off.
+pub fn Engine.alarm(mut e: Engine, id: u32) needs { Gl, Host } {
+    for i: u64 in 0..e.pace.polls.len() {
+        if e.pace.polls[i].fence != id { continue }
+        let (n, k): (u32, f64) = (e.pace.polls[i].tries, e.pace.polls[i].k)
+        let done: bool = Gl.fence_passed(id) != 0
+        if !done && n < 2 {
+            e.pace.polls[i].tries = n + 1
+            Host.alarm((if n == 0 { 5.0 } else { 4.0 }) * k, id)
+            return
+        }
+        Gl.delete_fence(id)
+        let (t, z, took): (f64, f64, f64) = (e.pace.polls[i].t, e.pace.polls[i].size, e.pace.polls[i].took)
+        let _ = try e.pace.polls.swap_remove(i)
+        let hit: [f64; 3] = [4.5, 9.0, 12.5]
+        e.pace.learn(t, z, if done { hit[n.to_u64()] * k } else { std.f64.max(18.0 * k, took * 0.95) })
+        return
+    }
+}
+/// Collects what the clock of the GPU has measured so far.
+priv fn Engine.collect(mut e: Engine) needs { Gl } {
+    while e.pace.asked.len() > 0 && Gl.timer_ready(e.pace.asked[0].query) != 0 {
+        let (q, t, z): (u32, f64, f64) = (e.pace.asked[0].query, e.pace.asked[0].t, e.pace.asked[0].size)
+        let _ = try e.pace.asked.remove(0)
+        let ms: f64 = Gl.timer_result(q)
+        Gl.delete_query(q)
+        if Gl.timer_disjoint() != 0 { continue }
+        if ms > 0.05 {
+            e.pace.silent = 0
+            e.pace.learn(t, z, ms)
+            if e.lab.on { e.lab.timed(t, ms) }
+        } else {
+            e.pace.silent += 1
+        }
+    }
+    if e.pace.asked.len() > 2 { e.pace.silent += 1 }
+    if e.pace.silent > 60 { e.pace.clock = false } // some browsers offer it and never answer
+}
+
+/// How long n frames of second t take, each.
+priv fn Engine.time_of(mut e: Engine, t: f64, n: u32, w: u32, h: u32) -> f64 needs { Gl, Host } {
+    let t0: f64 = Host.now()
+    for k: u32 in 0..n { e.picture(e.shot(t), w, h, k.to_u64(), false) }
+    Gl.finish()
+    (Host.now() - t0) / n.to_f64()
+}
+/// Draws a few moments, to warm up and to know this GPU.
+pub fn Engine.measure(mut e: Engine, cw: f64, ch: f64, dpr: f64) needs { Gl, Host } {
+    e.fit(cw, ch, dpr)
+    let w: u32 = (round(e.full.0.to_f64() * LEAST_SIZE / 8.0) * 8.0).to_u32()
+    let h: u32 = (round(e.full.1.to_f64() * LEAST_SIZE / 2.0) * 2.0).to_u32()
+    for t in [0.0f64, 17.0, 33.0] { e.picture(e.shot(t), w, h, 0, false) }
+    Gl.finish()
+    let k: f64 = 0.0
+    for t in [4.0f64, 24.0] {
+        let m: f64 = e.time_of(t, 2, w, h)
+        if m < 12.0 { m = std.f64.min(m, e.time_of(t, 5, w, h)) }
+        k = std.f64.max(k, m / (e.pace.cost(t) * share(LEAST_SIZE)))
+    }
+    for i: u64 in 0..10 { e.pace.costs[i] = e.pace.costs[i] * k }
+}
+
+/// What the page calls sixty times a second. Says whether it painted.
+pub fn Engine.beat(mut e: Engine, ms: f64, cw: f64, ch: f64, dpr: f64) -> bool needs { Gl, Host } {
+    let gap: f64 = ms - e.pace.last
+    let first: bool = e.pace.last == 0.0
+    if !first && gap < (if e.pace.slow { 29.0 } else { 10.0 }) { return false }
+    if e.pace.clock { e.collect() }
+    if !first && !e.pace.paused && gap < 250.0 {
+        e.pace.took = gap
+        e.pace.slack = if gap > (if e.pace.slow { 48.0 } else { 24.0 }) { std.f64.max(0.6, e.pace.slack * 0.97) } else { std.f64.min(1.0, e.pace.slack * 1.0004) }
+        // if not even the lowest resolution is enough, it runs at a steady 30 frames through that part
+        let m: f64 = e.pace.cost(e.pace.seconds) * share(LEAST_SIZE)
+        if ms - e.pace.changed > 2500.0 && (if e.pace.slow { m < 12.0 } else { m > 17.0 }) {
+            e.pace.slow = !e.pace.slow
+            e.pace.changed = ms
+        }
+    }
+    let dt: f64 = if first { 0.0 } else { std.f64.min(0.25, gap / 1000.0) }
+    e.pace.last = ms
+    if e.pace.touch && !e.pace.dragging && ms - e.pace.since > 260.0 { e.pace.holding = true }
+    let k: f64 = 1.0 - std.f64.exp(-dt / (if e.pace.touch { 0.12 } else { 0.7 }))
+    let (dx, dy): (f64, f64) = (e.pace.goal.0 - e.pace.look.0, e.pace.goal.1 - e.pace.look.1)
+    let (mx, my): (bool, bool) = (dx.abs() > 0.0001, dy.abs() > 0.0001)
+    e.pace.look = (if mx { e.pace.look.0 + dx * k } else { e.pace.look.0 }, if my { e.pace.look.1 + dy * k } else { e.pace.look.1 })
+    let stop: bool = e.pace.paused || e.pace.touch && e.pace.holding
+    if !stop { e.pace.seconds = rem(e.pace.seconds + dt * e.pace.rhythm, LOOP) }
+    e.pace.idle = if stop && !mx && !my { e.pace.idle + 1 } else { 0 }
+    if e.pace.idle >= 26 { return false }
+    e.fit(cw, ch, dpr)
+    let t0: f64 = Host.now()
+    e.paint(ms, e.pace.idle > 1)
+    let cpu: f64 = Host.now() - t0
+    e.pace.cpu = if e.pace.cpu == 0.0 { cpu } else { e.pace.cpu + (cpu - e.pace.cpu) * 0.04 }
+    true
+}
+
+/// The next moment worth stopping at, or the previous one.
+pub fn Pace.jump(mut p: Pace, forward: bool) {
+    let i: u64 = 7
+    while i > 0 && STOPS[i] > p.seconds + 0.05 { i -= 1 }
+    let n: u64 = if !forward && p.seconds - STOPS[i] > 1.5 { i } else if forward { (i + 1) % 8 } else { (i + 7) % 8 }
+    p.seconds = STOPS[n]
+    p.idle = 0
+}
+pub fn Pace.go(mut p: Pace, t: f64) {
+    p.seconds = rem(rem(t, LOOP) + LOOP, LOOP)
+    p.idle = 0
+}
+pub fn Pace.wake(mut p: Pace) {
+    p.last = 0.0
+    p.idle = 0
+}
+/// Down 0, move 1, up 2, lost 3. Dragging looks around, holding stops the take, a tap pauses it.
+pub fn Pace.pointer(mut p: Pace, kind: u32, x: f64, y: f64, time: f64, side: f64) {
+    if kind == 0 {
+        p.touch = true
+        p.dragging = false
+        p.holding = false
+        p.from = (x, y)
+        p.since = time
+        return
+    }
+    if !p.touch { return }
+    if kind == 1 {
+        let (dx, dy): (f64, f64) = (x - p.from.0, y - p.from.1)
+        if !p.dragging && dx * dx + dy * dy < 64.0 { return }
+        p.dragging = true
+        p.holding = false
+        p.goal = (-0.55 * std.f64.tanh(dx / side * 1.1), 0.34 * std.f64.tanh(dy / side * 1.1))
+        return
+    }
+    if !p.dragging && kind == 2 && time - p.since < 280.0 {
+        p.paused = !p.paused
+        p.idle = 0
+    }
+    p.touch = false
+    p.goal = (0.0, 0.0)
+}

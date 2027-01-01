@@ -1,0 +1,249 @@
+/// The door of the module: what the page can call. The engine lives in a box between one call and the next.
+namespace velador
+
+pub fn raiz() -> u64 { 0 }
+
+/// Starts the engine and asks for every shader. `bits`: 1 touch screen, 2 small float targets, 4 the GPU lends its clock,
+/// 8 start paused.
+@export("v_new")
+pub fn v_new(bits: u32, anisotropy: f64, seconds: f64, rhythm: f64) -> u64 needs { Gl } {
+    let coarse: bool = (bits & 1) != 0
+    let programs: Vec<Program> = all_programs()
+    let empty: u32 = Gl.create_vertex_array()
+    std.hot.box_new<Engine>(Engine {
+        world: World.empty(coarse, anisotropy, move programs, empty), take: Take.new(), dark: Darkroom.new((bits & 2) != 0), first: Series.new(), lab: Lab.new(),
+        pace: Pace.new(coarse, (bits & 4) != 0, (bits & 8) != 0, rem(seconds, LOOP), rhythm), tally: Tally { on: false, calls: 0, tris: 0 }, full: (0, 0)
+    })
+}
+/// Reads the header of the meshes file. 0 if everything is fine.
+@export("v_read")
+pub fn v_read(h: u64, file: [u8]) -> u32 {
+    let e: Engine = std.hot.box_take<Engine>(h)
+    let good: Option<()> = try e.world.read(file)
+    std.hot.box_put<Engine>(h, move e)
+    if good.is_some() { 0 } else { 1 }
+}
+/// Writes the list of what has to be downloaded, in JSON, and gives back its length.
+@export("v_wish")
+pub fn v_wish(h: u64, mut out: [u8]) -> u32 {
+    let e: Engine = std.hot.box_take<Engine>(h)
+    let s: str = e.world.wish()
+    std.hot.box_put<Engine>(h, move e)
+    let b: [u8] = s
+    if b.len() > out.len() { return 0 }
+    for i: u64 in 0..b.len() { out[i] = b[i] }
+    b.len().to_u32()
+}
+/// An image is open in `slot`, and its alpha, if it has one, in another. What: 0 colour of picture i, 1 its normals,
+/// 2 light map i, 3 the night, 4 the moon.
+@export("v_image")
+pub fn v_image(h: u64, what: u32, i: u32, slot: u32, wide: u32, high: u32, alpha: u32, aw: u32, ah: u32) needs { Gl } {
+    let e: Engine = std.hot.box_take<Engine>(h)
+    let t: u32 = e.world.texture(slot, wide, high, what == 0, what < 2 || what == 4, alpha, aw, ah)
+    let k: u64 = i.to_u64()
+    while e.world.tex.len() < e.world.pictures.len() { e.world.tex.push((0, 0)) }
+    if what == 0 { e.world.tex[k].0 = t }
+    if what == 1 { e.world.tex[k].1 = t }
+    if what == 2 { e.world.maps[k].0 = t }
+    if what == 3 { e.world.night = t }
+    if what == 4 { e.world.moon = t }
+    std.hot.box_put<Engine>(h, move e)
+}
+/// Unpacks some meshes and sends them to the GPU. 0 if everything is fine.
+@export("v_build")
+pub fn v_build(h: u64, from: u32, to: u32) -> u32 needs { Gl } {
+    let e: Engine = std.hot.box_take<Engine>(h)
+    let good: Option<()> = try e.world.build(from.to_u64(), to.to_u64())
+    std.hot.box_put<Engine>(h, move e)
+    if good.is_some() { 0 } else { 1 }
+}
+/// The last things before the first frame. 0, or 1 if the data is wrong, or 2 and the number of the program that failed.
+@export("v_finish")
+pub fn v_finish(h: u64) -> u32 needs { Gl } {
+    let e: Engine = std.hot.box_take<Engine>(h)
+    let good: Option<()> = try e.world.finish()
+    let bad: u32 = if good.is_some() { settle(mut e.world.programs) } else { 0 }
+    if good.is_some() && bad == 0 {
+        for i: u64 in 0..e.world.batches.len() { e.lab.edges.push(Edges { buffer: 0, n: 0 }) }
+        e.world.reflections(mut e.lab.edges, mut e.tally)
+    }
+    std.hot.box_put<Engine>(h, move e)
+    if !good.is_some() { 1 } else if bad > 0 { bad + 1 } else { 0 }
+}
+@export("v_measure")
+pub fn v_measure(h: u64, cw: f64, ch: f64, dpr: f64) needs { Gl, Host } {
+    let e: Engine = std.hot.box_take<Engine>(h)
+    e.measure(cw, ch, dpr)
+    std.hot.box_put<Engine>(h, move e)
+}
+/// A beat of the screen. 1 if it painted.
+@export("v_frame")
+pub fn v_frame(h: u64, ms: f64, cw: f64, ch: f64, dpr: f64) -> u32 needs { Gl, Host } {
+    let e: Engine = std.hot.box_take<Engine>(h)
+    let done: bool = e.beat(ms, cw, ch, dpr)
+    std.hot.box_put<Engine>(h, move e)
+    if done { 1 } else { 0 }
+}
+/// One exact moment at an exact size, to film it or to compare it.
+@export("v_still")
+pub fn v_still(h: u64, t: f64, w: u32, high: u32, full_w: u32, full_h: u32, tick: u32, fresh: u32) needs { Gl, Host } {
+    let e: Engine = std.hot.box_take<Engine>(h)
+    e.full = (full_w, full_h)
+    e.lab.fly.full = e.full
+    let s: Shot = e.camera(t)
+    e.picture(s, w, high, tick.to_u64(), fresh != 0)
+    std.hot.box_put<Engine>(h, move e)
+}
+@export("v_alarm")
+pub fn v_alarm(h: u64, id: u32) needs { Gl, Host } {
+    let e: Engine = std.hot.box_take<Engine>(h)
+    e.alarm(id)
+    std.hot.box_put<Engine>(h, move e)
+}
+
+// ---- hands
+
+@export("v_pointer")
+pub fn v_pointer(h: u64, kind: u32, x: f64, y: f64, time: f64, side: f64) {
+    let e: Engine = std.hot.box_take<Engine>(h)
+    e.pace.pointer(kind, x, y, time, side)
+    std.hot.box_put<Engine>(h, move e)
+}
+/// 1 goes to the next stop, 2 to the previous one, 3 pauses or plays, 4 wakes up after being hidden, 5 paints again.
+@export("v_do")
+pub fn v_do(h: u64, what: u32) {
+    let e: Engine = std.hot.box_take<Engine>(h)
+    if what == 1 || what == 2 { e.pace.jump(what == 1) }
+    if what == 3 { e.pace.paused = !e.pace.paused }
+    if what == 4 { e.pace.wake() }
+    e.pace.idle = 0
+    std.hot.box_put<Engine>(h, move e)
+}
+@export("v_seek")
+pub fn v_seek(h: u64, t: f64) {
+    let e: Engine = std.hot.box_take<Engine>(h)
+    e.pace.go(t)
+    std.hot.box_put<Engine>(h, move e)
+}
+
+// ---- the debug panel
+
+/// Asks for the programs of the views. They compile on their own while the page keeps running.
+@export("v_lab_start")
+pub fn v_lab_start(h: u64) needs { Gl } {
+    let e: Engine = std.hot.box_take<Engine>(h)
+    if e.lab.programs.len() == 0 { e.lab.programs = view_programs() }
+    std.hot.box_put<Engine>(h, move e)
+}
+/// 0 while they compile, 1 when they are ready, 2 if one failed.
+@export("v_lab_ready")
+pub fn v_lab_ready(h: u64) -> u32 needs { Gl } {
+    let e: Engine = std.hot.box_take<Engine>(h)
+    let wait: bool = false
+    for p in e.lab.programs { if Gl.program_ready(p.id) == 0 { wait = true } }
+    let r: u32 = 0
+    if !wait {
+        r = if settle(mut e.lab.programs) == 0 { 1 } else { 2 }
+        if r == 1 { e.lab.trace_path(e.take, e.form()) }
+    }
+    std.hot.box_put<Engine>(h, move e)
+    r
+}
+@export("v_lab_open")
+pub fn v_lab_open(h: u64, on: u32) {
+    let e: Engine = std.hot.box_take<Engine>(h)
+    e.lab.on = on != 0
+    e.lab.stale = true
+    e.lab.fly.on = false
+    e.lab.fly.back = 0.0
+    e.pace.idle = 0
+    std.hot.box_put<Engine>(h, move e)
+}
+/// Which view, whether it is compared with the final picture and where the cut is, and which layers are off.
+@export("v_lab_view")
+pub fn v_lab_view(h: u64, view: u32, compare: u32, split: f64, off: u32) {
+    let e: Engine = std.hot.box_take<Engine>(h)
+    if e.lab.view != view || e.lab.compare != (compare != 0) { e.lab.stale = true }
+    e.lab.view = view
+    e.lab.compare = compare != 0
+    e.lab.split = split
+    e.lab.off = off
+    e.pace.idle = 0
+    std.hot.box_put<Engine>(h, move e)
+}
+/// Takes the camera off the path, or sends it back.
+@export("v_fly")
+pub fn v_fly(h: u64, on: u32) needs { Host } {
+    let e: Engine = std.hot.box_take<Engine>(h)
+    if on != 0 {
+        let s: Shot = if e.lab.fly.back > 0.0 && e.lab.fly.flew { e.lab.fly.last } else { Shot { look: e.pace.look, ..e.shot(e.pace.seconds) } }
+        e.lab.fly.release(s)
+        e.lab.fly.on = true
+        e.pace.look = (0.0, 0.0)
+    } else {
+        e.lab.fly.on = false
+        e.lab.fly.back = 1.0
+        e.lab.fly.rest()
+    }
+    e.lab.stale = true
+    e.pace.idle = 0
+    std.hot.box_put<Engine>(h, move e)
+}
+/// Flies from a given place. With `far`, the place is a point to look at and the camera stands that far from it.
+@export("v_fly_from")
+pub fn v_fly_from(h: u64, x: f64, y: f64, z: f64, yaw: f64, pitch: f64, far: f64) needs { Host } {
+    let e: Engine = std.hot.box_take<Engine>(h)
+    e.lab.fly.release(e.shot(e.pace.seconds))
+    let (_, _, back) = axes(yaw, pitch)
+    e.lab.fly.place(v3(x, y, z).along(back, far), yaw, pitch, far)
+    e.lab.fly.on = true
+    e.pace.look = (0.0, 0.0)
+    e.lab.stale = true
+    e.pace.idle = 0
+    std.hot.box_put<Engine>(h, move e)
+}
+/// What the hands ask for: sideways, up, backwards, and how fast.
+@export("v_hands")
+pub fn v_hands(h: u64, x: f64, y: f64, z: f64, hurry: f64) {
+    let e: Engine = std.hot.box_take<Engine>(h)
+    e.lab.fly.want = v3(x, y, z)
+    e.lab.fly.hurry = hurry
+    e.pace.idle = 0
+    std.hot.box_put<Engine>(h, move e)
+}
+@export("v_turn")
+pub fn v_turn(h: u64, dx: f64, dy: f64, k: f64) {
+    let e: Engine = std.hot.box_take<Engine>(h)
+    e.lab.fly.turn(dx, dy, k)
+    e.pace.idle = 0
+    std.hot.box_put<Engine>(h, move e)
+}
+@export("v_push")
+pub fn v_push(h: u64, k: f64) {
+    let e: Engine = std.hot.box_take<Engine>(h)
+    e.lab.fly.push(k)
+    e.pace.idle = 0
+    std.hot.box_put<Engine>(h, move e)
+}
+/// The window changed its shape.
+@export("v_reshape")
+pub fn v_reshape(h: u64) {
+    let e: Engine = std.hot.box_take<Engine>(h)
+    e.lab.fly.lens_to = lens(e.form()) * 0.82
+    e.pace.idle = 0
+    std.hot.box_put<Engine>(h, move e)
+}
+/// What the panel shows: second, paused, width drawn, canvas, clock, milliseconds, calls, triangles, flying, position,
+/// heading, tilt, milliseconds of processor. And how long each part of the take took.
+@export("v_state")
+pub fn v_state(h: u64, mut out: [f64], mut times: [f32]) {
+    let e: Engine = std.hot.box_take<Engine>(h)
+    let c: V3 = e.lab.fly.eye
+    let v: [f64; 16] = [
+        e.pace.seconds, if e.pace.paused { 1.0 } else { 0.0 }, e.pace.wide.to_f64(), e.full.0.to_f64(), e.full.1.to_f64(), if e.pace.clock { 1.0 } else { 0.0 }, e.lab.last_ms,
+        e.tally.calls.to_f64(), e.tally.tris.to_f64(), if e.lab.fly.on { 1.0 } else { 0.0 }, c.x, c.y, c.z, e.lab.fly.yaw, e.lab.fly.pitch, e.pace.cpu
+    ]
+    for i: u64 in 0..16 { if i < out.len() { out[i] = v[i] } }
+    for i: u64 in 0..BARS { if i < times.len() { times[i] = e.lab.times[i] } }
+    std.hot.box_put<Engine>(h, move e)
+}

@@ -1,0 +1,198 @@
+/// The free camera: first person, no walls. It gets a hundred times smaller on the way into the model, and the scale next
+/// door is the same place.
+namespace velador
+
+/// Distance to the point that all the levels share.
+pub fn from_center(p: V3) -> f64 { p.sub(fixed_point()).len() }
+
+priv const SPOTS: [f64; 14] = [0.0, 0.0, 0.0, -0.14, 0.0, -0.27, -0.13, -0.07, 0.13, -0.07, -0.09, 0.09, 0.09, 0.09]
+
+pub struct Fly {
+    pub on: bool
+    /// Whether it has flown since the panel opened, and the last thing it saw.
+    pub flew: bool
+    pub last: Shot
+    /// From 1 to 0 on the way back to the path.
+    pub back: f64
+    pub eye: V3
+    pub speed: V3
+    pub yaw: f64
+    pub yaw_to: f64
+    pub pitch: f64
+    pub pitch_to: f64
+    pub lens: f64
+    pub lens_to: f64
+    pub focus: f64
+    pub focus_to: f64
+    /// Distance to the centre: the scale of the place.
+    pub reach: f64
+    priv u0: f64
+    priv reach0: f64
+    priv t: f64
+    /// What the hands ask for: sideways, up, backwards, and how fast.
+    pub want: V3
+    pub hurry: f64
+    pub moved: bool
+    /// Size of the canvas.
+    pub full: (u32, u32)
+    priv probe: u32
+    priv waiting: u32
+    priv skip: bool
+    priv asked: bool
+}
+pub fn Shot.nothing() -> Shot {
+    Shot {
+        t: 0.0, u: 0.0, eye: ZERO, yaw: 0.0, pitch: 0.0, look: (0.0, 0.0), focus: 1.0, hole: 0.0, glow: 0.017, light: 1.0, lens: 1.0, alone: 0.0,
+        free: false, still: false, near: 0.0, haze: HAZE, from: 0.0
+    }
+}
+pub fn Fly.new() -> Fly {
+    Fly {
+        on: false, flew: false, last: Shot.nothing(), back: 0.0, eye: ZERO, speed: ZERO, yaw: 0.0, yaw_to: 0.0, pitch: 0.0, pitch_to: 0.0, lens: 1.0, lens_to: 1.0,
+        focus: 1.0, focus_to: 1.0, reach: 1.0, u0: 0.0, reach0: 1.0, t: 0.0, want: ZERO, hurry: 1.0, moved: false, full: (1, 1), probe: 0, waiting: 0, skip: false, asked: false
+    }
+}
+pub fn screen_form(full: (u32, u32)) -> f64 { full.0.to_f64() / full.1.to_f64() }
+
+/// Leaves the path from where `e` is looking.
+pub fn Fly.release(mut c: Fly, e: Shot) needs { Host } {
+    c.yaw = e.yaw + e.look.0
+    c.yaw_to = c.yaw
+    c.pitch = e.pitch + e.look.1
+    c.pitch_to = c.pitch
+    c.eye = e.eye
+    c.speed = ZERO
+    c.focus = e.focus
+    c.focus_to = e.focus
+    c.lens = e.lens
+    c.lens_to = lens(screen_form(c.full)) * 0.82
+    c.u0 = e.t / LOOP
+    c.reach = from_center(e.eye)
+    c.reach0 = c.reach
+    c.t = Host.now()
+    c.back = 0.0
+}
+/// Starts at a given place, looking at a given point.
+pub fn Fly.place(mut c: Fly, eye: V3, yaw: f64, pitch: f64, focus: f64) {
+    c.eye = eye
+    c.yaw = yaw
+    c.yaw_to = yaw
+    c.pitch = pitch
+    c.pitch_to = pitch
+    c.lens = c.lens_to
+    c.reach = from_center(eye)
+    c.focus = if focus > 0.0 { focus } else { 0.5 * c.reach }
+    c.focus_to = c.focus
+}
+pub fn Fly.turn(mut c: Fly, dx: f64, dy: f64, k: f64) {
+    c.yaw_to += dx * k
+    c.pitch_to = clamp(c.pitch_to - dy * k, -1.5, 1.5)
+}
+pub fn Fly.push(mut c: Fly, k: f64) {
+    let (_, _, back) = axes(c.yaw, c.pitch)
+    c.speed = c.speed.along(back, k * c.reach)
+}
+
+/// One step of the flight. The two series follow when the scale changes.
+pub fn Fly.step(mut c: Fly, k: Take, form: f64, e: Shot, mut a: Before, mut b: Before) -> Shot needs { Host } {
+    let now: f64 = Host.now()
+    let dt: f64 = std.f64.min(0.1, (now - c.t) / 1000.0)
+    c.t = now
+    let (e26, e8, e6, e5): (f64, f64, f64, f64) = (1.0 - std.f64.exp(-dt * 26.0), 1.0 - std.f64.exp(-dt * 8.0), 1.0 - std.f64.exp(-dt * 6.0), 1.0 - std.f64.exp(-dt * 5.0))
+    c.yaw += (c.yaw_to - c.yaw) * e26
+    c.pitch += (c.pitch_to - c.pitch) * e26
+    c.lens += (c.lens_to - c.lens) * e5
+    let (right, _, back) = axes(c.yaw, c.pitch)
+    let (x, y, z): (f64, f64, f64) = (c.want.x, c.want.y, c.want.z)
+    let v: f64 = 0.42 * c.reach * c.hurry / std.f64.max(1.0, hypot3(x, y, z)) // the speed follows the scale of the place
+    let want: V3 = v3(0.0, y * v, 0.0).along(right, x * v).along(back, z * v)
+    c.speed = c.speed.along(want.sub(c.speed), e8)
+    c.eye = c.eye.along(c.speed, dt)
+    c.reach = from_center(c.eye)
+    if c.reach > 60.0 || c.reach < 0.25 {
+        let out: bool = c.reach > 60.0
+        let s: f64 = if out { 1.0 / KE } else { KE }
+        c.eye = if out { out_of_model(c.eye) } else { into_model(c.eye) }
+        c.speed = c.speed.scale(s)
+        c.focus *= s
+        c.focus_to *= s
+        c.reach *= s
+        c.skip = true
+        if a.known { a.eye = if out { out_of_model(a.eye) } else { into_model(a.eye) } }
+        if b.known { b.eye = if out { out_of_model(b.eye) } else { into_model(b.eye) } }
+    }
+    c.focus *= std.f64.pow(c.focus_to / c.focus, e6)
+    c.moved = x != 0.0 || y != 0.0 || z != 0.0 || c.speed.len() > 0.002 * c.reach || (c.yaw_to - c.yaw).abs() + (c.pitch_to - c.pitch).abs() > 0.0001 ||
+        std.f64.ln(c.focus_to / c.focus).abs() > 0.01 || (c.lens_to - c.lens).abs() > 0.002
+    // the light is the one the take has at this distance
+    let u: f64 = c.u0 - std.f64.ln(c.reach / c.reach0) / std.f64.ln(KE)
+    let n: Shot = k.at((u - floor(u)) * LOOP, 1.0, form)
+    c.flew = true
+    c.last = Shot {
+        free: true, eye: c.eye, yaw: c.yaw, pitch: c.pitch, look: (0.0, 0.0), lens: c.lens, focus: c.focus, hole: 0.42 * c.focus * n.hole / n.focus, light: n.light,
+        alone: n.alone, near: std.f64.min(0.3, 0.010 + 0.006 * c.reach), ..e
+    }
+    c.last
+}
+/// One second to go back to the path.
+pub fn Fly.come_back(mut c: Fly, e: Shot) -> Shot needs { Host } {
+    let now: f64 = Host.now()
+    c.back = std.f64.max(0.0, c.back - std.f64.min(0.1, (now - c.t) / 1000.0) / 0.9)
+    c.t = now
+    c.moved = true
+    let a: Shot = c.last
+    let w: f64 = c.back * c.back * (3.0 - 2.0 * c.back)
+    let o: V3 = fixed_point()
+    let (p, q): (V3, V3) = (a.eye.sub(o), e.eye.sub(o))
+    let (rp, rq): (f64, f64) = (p.len(), q.len())
+    let d: V3 = v3(toward(p.x / rp, q.x / rq, w), toward(p.y / rp, q.y / rq, w), toward(p.z / rp, q.z / rq, w))
+    let r: f64 = toward_log(rp, rq, w)
+    let turn: f64 = round((e.yaw - a.yaw) / 6.2831853) * 6.2831853
+    Shot {
+        free: true, eye: o.along(d.scale(1.0 / d.len()), r), yaw: toward(a.yaw + turn, e.yaw, w), pitch: toward(a.pitch, e.pitch, w), lens: toward(a.lens, e.lens, w),
+        focus: toward_log(a.focus, e.focus, w), hole: toward(a.hole, e.hole, w), light: toward(a.light, e.light, w), alone: toward(a.alone, e.alone, w), ..e
+    }
+}
+/// From p, when w is 1, to q.
+priv fn toward(p: f64, q: f64, w: f64) -> f64 { q + (p - q) * w }
+priv fn toward_log(p: f64, q: f64, w: f64) -> f64 { std.f64.exp(toward(std.f64.ln(p), std.f64.ln(q), w)) }
+
+pub fn Fly.new_frame(mut c: Fly) { c.asked = false }
+/// Restarts the clock of the way back.
+pub fn Fly.rest(mut c: Fly) needs { Host } { c.t = Host.now() }
+/// How far are a few points around the centre of the frame. The answer arrives some frames later, so nothing waits for it.
+pub fn Fly.autofocus(mut c: Fly, v: View) needs { Gl } {
+    if c.asked { return }
+    c.asked = true
+    if c.waiting != 0 {
+        if Gl.fence_passed(c.waiting) == 0 { return }
+        Gl.delete_fence(c.waiting)
+        c.waiting = 0
+        let raw: [u8; 112] = [0; 112]
+        Gl.bind_buffer(PIXEL_PACK_BUFFER, c.probe)
+        Gl.get_buffer_sub_data(PIXEL_PACK_BUFFER, mut raw)
+        Gl.bind_buffer(PIXEL_PACK_BUFFER, 0)
+        Gl.delete_buffer(c.probe)
+        let near: Vec<f64> = []
+        for i: u64 in 0..7 {
+            let d: f64 = read_f32(raw, 4 * i + 3)
+            if d > 0.0 && d < 4.0 * c.reach {
+                near.push(d)
+                let k: u64 = near.len() - 1
+                while k > 0 && near[k - 1] > d {
+                    near[k] = near[k - 1]
+                    k -= 1
+                }
+                near[k] = d
+            }
+        }
+        if !c.skip && near.len() > 0 { c.focus_to = std.f64.max(0.03 * c.reach, near[floor((near.len() - 1).to_f64() * 0.35).to_u64()]) }
+        c.skip = false
+    }
+    c.probe = Gl.create_buffer()
+    Gl.bind_buffer(PIXEL_PACK_BUFFER, c.probe)
+    Gl.buffer_size(PIXEL_PACK_BUFFER, 112, STREAM_READ)
+    for i: u64 in 0..7 { Gl.read_pixel(floor((0.5 + SPOTS[i * 2]) * v.w).to_u32(), floor((0.5 + SPOTS[i * 2 + 1]) * v.h).to_u32(), 16 * i.to_u32()) }
+    Gl.bind_buffer(PIXEL_PACK_BUFFER, 0)
+    c.waiting = Gl.fence()
+}

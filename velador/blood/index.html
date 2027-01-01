@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>Velador in Blood</title>
+<meta name="description" content="A full moon over a building at night, and an endless zoom through it. The engine is written in Blood and compiled to WebAssembly.">
+<meta property="og:title" content="Velador in Blood">
+<meta property="og:description" content="A full moon over a building at night, and an endless zoom through it. The engine is written in Blood and compiled to WebAssembly.">
+<meta property="og:image" content="https://franpiaggio.github.io/demos/velador/cover.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%;width:100%;background:#000;overflow:hidden;overscroll-behavior:none}
+canvas{display:block;width:100%;height:100%;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;opacity:0;transition:opacity 1.2s}
+canvas.on{opacity:1}
+i{position:fixed;left:calc(50% - 50px);top:50%;width:0;height:1px;background:#8d8a84}
+p{position:fixed;inset:0;display:grid;place-items:center;padding:24px;color:#d9d8d3;font:15px/1.45 system-ui,sans-serif;text-align:center}
+p[hidden]{display:none}
+</style>
+</head>
+<body>
+<canvas aria-label="Velador. It plays on its own. Tap to pause, tap again to go on. Drag to look around."></canvas><i></i>
+<p hidden>WebGL 2 is not available in this browser.</p>
+<script>
+// Velador · Francisco Piaggio
+'use strict';
+(()=>{
+// Velador in Blood. The engine is velador.wasm and its source is in src/, next to this page: the camera, what gets drawn in
+// each frame, the pace and the free camera are all Blood. This file only lends it what a page has: WebGL, the network,
+// images, the clock and the fingers.
+const canvas=document.querySelector('canvas'),bar=document.querySelector('i'),note=document.querySelector('p'),query=new URLSearchParams(location.search),coarse=matchMedia('(pointer: coarse)').matches,DEBUG=query.has('debug')||/\bdebug\b/.test(location.hash);
+const gl=canvas.getContext('webgl2',{alpha:false,antialias:false,depth:false,stencil:false,powerPreference:'high-performance',preserveDrawingBuffer:false});
+if(!gl||!window.WebAssembly){note.hidden=false;bar.remove();return}
+const floats=gl.getExtension('EXT_color_buffer_float');if(!floats)gl.getExtension('EXT_color_buffer_half_float');gl.getExtension('OES_texture_float_linear');
+const aniso=gl.getExtension('EXT_texture_filter_anisotropic'),parallel=gl.getExtension('KHR_parallel_shader_compile'),clock=gl.getExtension('EXT_disjoint_timer_query_webgl2');
+
+// ---- WebGL for Blood. Every object gets a number, and 0 is none
+const H=[null],spare=[],BITS=[null,null],own=o=>{if(!o)return 0;const i=spare.length?spare.pop():H.length;H[i]=o;return i},drop=i=>{const o=H[i];if(i){H[i]=null;spare.push(i)}return o};
+let E=null,h=0n,F=null,U=null;const floats32=()=>F&&F.length?F:F=new Float32Array(E.memory.buffer),bytes=(p,n)=>(U&&U.length?U:U=new Uint8Array(E.memory.buffer)).subarray(p>>>0,(p>>>0)+(n>>>0)),text=(p,n)=>new TextDecoder().decode(bytes(p,n));
+const env={
+ gl_createTexture:()=>own(gl.createTexture()),gl_deleteTexture:i=>gl.deleteTexture(drop(i)),gl_createFramebuffer:()=>own(gl.createFramebuffer()),gl_deleteFramebuffer:i=>gl.deleteFramebuffer(drop(i)),
+ gl_createRenderbuffer:()=>own(gl.createRenderbuffer()),gl_deleteRenderbuffer:i=>gl.deleteRenderbuffer(drop(i)),gl_createVertexArray:()=>own(gl.createVertexArray()),gl_createBuffer:()=>own(gl.createBuffer()),gl_deleteBuffer:i=>gl.deleteBuffer(drop(i)),
+ gl_createProgram:()=>own(gl.createProgram()),gl_createShader:k=>own(gl.createShader(k)),gl_shaderSource:(s,p,n)=>gl.shaderSource(H[s],text(p,n)),gl_compileShader:s=>gl.compileShader(H[s]),gl_attachShader:(p,s)=>gl.attachShader(H[p],H[s]),gl_linkProgram:p=>gl.linkProgram(H[p]),
+ gl_programReady:p=>parallel?+gl.getProgramParameter(H[p],parallel.COMPLETION_STATUS_KHR):1,gl_programLinked:p=>{const ok=gl.getProgramParameter(H[p],gl.LINK_STATUS);if(!ok)console.error(gl.getAttachedShaders(H[p]).map(s=>gl.getShaderInfoLog(s)).join('\n')+gl.getProgramInfoLog(H[p]));return +ok},
+ gl_getUniformLocation:(p,a,n)=>own(gl.getUniformLocation(H[p],text(a,n))),
+ gl_activeTexture:k=>gl.activeTexture(k),gl_bindTexture:(k,t)=>gl.bindTexture(k,H[t]),gl_bindFramebuffer:(k,f)=>gl.bindFramebuffer(k,H[f]),gl_bindRenderbuffer:(k,r)=>gl.bindRenderbuffer(k,H[r]),gl_bindVertexArray:v=>gl.bindVertexArray(H[v]),gl_bindBuffer:(k,b)=>gl.bindBuffer(k,H[b]),gl_useProgram:p=>gl.useProgram(H[p]),
+ gl_bufferData:(k,p,n,u)=>gl.bufferData(k,bytes(p,n),u),gl_bufferSize:(k,n,u)=>gl.bufferData(k,n,u),gl_bufferSubData:(k,o,p,n)=>gl.bufferSubData(k,o,bytes(p,n*4)),gl_getBufferSubData:(k,p,n)=>gl.getBufferSubData(k,0,bytes(p,n)),
+ gl_vertexAttrib:(i,s,k,n,d,o)=>{gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,s,k,!!n,d,o)},gl_vertexAttribDivisor:(i,n)=>gl.vertexAttribDivisor(i,n),
+ gl_texStorage2D:(k,l,f,w,y)=>gl.texStorage2D(k,l,f,w,y),gl_texBitmap:(k,s)=>gl.texSubImage2D(k,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,BITS[s]),gl_texParameteri:(k,a,v)=>gl.texParameteri(k,a,v),gl_generateMipmap:k=>gl.generateMipmap(k),
+ gl_framebufferTexture2D:(k,t)=>gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,k,H[t],0),gl_framebufferRenderbuffer:r=>gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,H[r]),gl_renderbufferStorage:(w,y)=>gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT32F,w,y),
+ gl_enable:k=>gl.enable(k),gl_disable:k=>gl.disable(k),gl_depthFunc:f=>gl.depthFunc(f),gl_depthMask:v=>gl.depthMask(!!v),gl_colorMask:(r,g,b,a)=>gl.colorMask(!!r,!!g,!!b,!!a),gl_blendFunc:(s,d)=>gl.blendFunc(s,d),gl_blendFuncSeparate:(s,d,a,b)=>gl.blendFuncSeparate(s,d,a,b),
+ gl_polygonOffset:(a,b)=>gl.polygonOffset(a,b),gl_viewport:(x,y,w,z)=>gl.viewport(x,y,w,z),gl_scissor:(x,y,w,z)=>gl.scissor(x,y,w,z),gl_clearColor:(r,g,b,a)=>gl.clearColor(r,g,b,a),gl_clear:m=>gl.clear(m),
+ gl_uniform1i:(l,x)=>gl.uniform1i(H[l],x),gl_uniform1f:(l,x)=>gl.uniform1f(H[l],x),gl_uniform2f:(l,x,y)=>gl.uniform2f(H[l],x,y),gl_uniform3f:(l,x,y,z)=>gl.uniform3f(H[l],x,y,z),gl_uniform4f:(l,x,y,z,w)=>gl.uniform4f(H[l],x,y,z,w),
+ gl_uniformMatrix3fv:(l,p)=>gl.uniformMatrix3fv(H[l],false,floats32(),p>>>2,9),gl_uniformMatrix4fv:(l,p)=>gl.uniformMatrix4fv(H[l],false,floats32(),p>>>2,16),
+ gl_drawArrays:(m,a,n)=>gl.drawArrays(m,a,n),gl_drawElements:(m,n,k)=>gl.drawElements(m,n,k,0),gl_drawArraysInstanced:(m,n,c)=>gl.drawArraysInstanced(m,0,n,c),
+ gl_sync:()=>{gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4))},gl_flush:()=>gl.flush(),gl_fenceSync:()=>own(gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0)),gl_fencePassed:s=>+(gl.getSyncParameter(H[s],gl.SYNC_STATUS)===gl.SIGNALED),gl_deleteSync:s=>gl.deleteSync(drop(s)),
+ gl_createQuery:()=>own(gl.createQuery()),gl_deleteQuery:q=>gl.deleteQuery(drop(q)),gl_beginTimer:q=>gl.beginQuery(clock.TIME_ELAPSED_EXT,H[q]),gl_endTimer:()=>gl.endQuery(clock.TIME_ELAPSED_EXT),gl_timerReady:q=>+gl.getQueryParameter(H[q],gl.QUERY_RESULT_AVAILABLE),gl_timerResult:q=>gl.getQueryParameter(H[q],gl.QUERY_RESULT)/1e6,gl_timerDisjoint:()=>+gl.getParameter(clock.GPU_DISJOINT_EXT),
+ gl_readPixel:(x,y,o)=>gl.readPixels(x,y,1,1,gl.RGBA,gl.FLOAT,o),
+ host_now:()=>performance.now(),host_resize:(w,y)=>{canvas.width=w;canvas.height=y},host_alarm:(ms,id)=>setTimeout(()=>{if(!gl.isContextLost())E.v_alarm(h,id)},ms),
+};
+
+// ---- the files. They are the same ones the JavaScript version uses
+const DATA='../datos/',STAMP='?v=777aa136';
+async function get(u,tell){const r=await fetch(DATA+u+STAMP);if(!r.ok)throw new Error('Missing '+u);if(!r.body||!tell){const b=await r.arrayBuffer();tell&&tell(b.byteLength);return new Uint8Array(b)}const rd=r.body.getReader(),P=[];let n=0;for(;;){const {done,value}=await rd.read();if(done)break;P.push(value);n+=value.length;tell(value.length)}const o=new Uint8Array(n);let k=0;for(const p of P){o.set(p,k);k+=p.length}return o}
+async function load(progress){
+ let got=0,total=2e7;const add=n=>{got+=n;progress(Math.min(1,got/total)*.92)},file=get('mallas.json',add),wasm=fetch('velador.wasm?v=15918ea7').then(r=>{if(!r.ok)throw new Error('Missing velador.wasm');return r.arrayBuffer()});file.catch(()=>{});
+ E=(await WebAssembly.instantiate(await wasm,{env})).instance.exports;if(E.__wasm_call_ctors)E.__wasm_call_ctors();
+ h=E.v_new(coarse|!!floats<<1|!!clock<<2|matchMedia('(prefers-reduced-motion: reduce)').matches<<3,aniso?8:0,parseFloat(location.hash.replace(/^#(t=)?/,''))||2.1,Math.min(3,Math.max(.25,parseFloat(query.get('speed'))||1)));
+ const f=await file,n=f.length,p=E.blood_alloc(n,16)>>>0;bytes(p,n).set(f);const bad=E.v_read(h,p,n);E.blood_free(p,n);if(bad)throw new Error('The meshes file is broken');
+ const q=E.blood_alloc(65536,16)>>>0,W=JSON.parse(text(q,E.v_wish(h,q,65536)));E.blood_free(q,65536);total=got+W.bytes;add(0);
+ // on phones, textures at half size
+ const O={premultiplyAlpha:'none',colorSpaceConversion:'none'},cut=async(b,x,y,w,z)=>{if(coarse&&w>=512)try{return await createImageBitmap(b,x,y,w,z,{...O,resizeWidth:w>>1,resizeHeight:z>>1,resizeQuality:'high'})}catch(e){}return createImageBitmap(b,x,y,w,z,O)},blob=async u=>new Blob([await get(u,add)],{type:'image/webp'});
+ const send=(what,i,m,a)=>{BITS[0]=m;BITS[1]=a;E.v_image(h,what,i,0,m.width,m.height,1,a?a.width:0,a?a.height:0);BITS[0]=BITS[1]=null;m.close();a&&a.close()};
+ // they open a few at a time, to go easy on phone memory
+ const lanes=Array(coarse?2:6).fill(Promise.resolve());let nl=0;const turn=f=>{const k=nl++%lanes.length,p=lanes[k].then(f);lanes[k]=p.catch(()=>{});return p};
+ const pair=async([u,w,z,w2,z2,al],i)=>{const b=await blob(u);return turn(async()=>{const m=await cut(b,0,0,w,z),a=al&&await cut(b,0,z+z2,w,al);send(0,i,m,a);send(1,i,await cut(b,0,z,w2,z2))})},one=async(what,i,u,v)=>{const [b,c]=await Promise.all([blob(u),v&&blob(v)]);return turn(async()=>{const m=await createImageBitmap(b,O),a=c&&await createImageBitmap(c,O);send(what,i,m,a)})};
+ await Promise.all([one(2,0,W.maps[0],W.maps[1]),one(2,1,W.maps[2],W.maps[3]),one(3,0,W.sky[0],W.sky[1]),one(4,0,W.sky[2]),...W.tex.map(pair)]);
+ for(let i=0;i<W.batches;i+=12){if(E.v_build(h,i,i+12))throw new Error('The meshes file is broken');await new Promise(r=>setTimeout(r))}
+ progress(1);
+}
+
+// ---- the beat and the hands
+const size=()=>[canvas.clientWidth,canvas.clientHeight,devicePixelRatio||1];let lab=null;
+function beat(ms){requestAnimationFrame(beat);if(document.hidden||gl.isContextLost())return;if(E.v_frame(h,ms,...size())&&lab&&lab.on)lab.painted()}
+function hands(){
+ const p=k=>e=>{if(lab&&lab.takes(e)||!e.isPrimary)return;if(k===0)canvas.setPointerCapture(e.pointerId);E.v_pointer(h,k,e.clientX,e.clientY,e.timeStamp,Math.min(canvas.clientWidth,canvas.clientHeight))};
+ ['pointerdown','pointermove','pointerup','pointercancel'].forEach((n,k)=>canvas.addEventListener(n,p(k)));
+ addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey||lab&&lab.key(e))return;if(e.key===' '){e.preventDefault();E.v_do(h,3)}if(e.key==='ArrowRight')E.v_do(h,1);if(e.key==='ArrowLeft')E.v_do(h,2);if(e.key.toLowerCase()==='d'&&!(lab&&lab.on))debug()});
+ addEventListener('resize',()=>E.v_do(h,5));document.addEventListener('visibilitychange',()=>E.v_do(h,4));
+ canvas.addEventListener('webglcontextlost',e=>e.preventDefault());canvas.addEventListener('webglcontextrestored',()=>location.reload());
+}
+// ---- debug mode: with ?debug in the address or with the D key. The panel downloads only when needed
+let panel=null;
+async function debug(){panel=panel||import('./debug.js?'+Date.parse(document.lastModified)).then(m=>m.default({E,h,gl,canvas,floats:(p,n)=>new Float32Array(E.memory.buffer,p,n),doubles:(p,n)=>new Float64Array(E.memory.buffer,p,n)}));lab=await panel;lab.open()}
+const fail=(e,t)=>{bar.remove();note.textContent=t||'The piece could not start on this device.';note.hidden=false;console.error(e)};
+async function start(){
+ try{await load(x=>{bar.style.width=100*x+'px'})}catch(e){fail(e,e instanceof WebAssembly.CompileError?'This browser is too old for the piece.':'The data could not be downloaded. Try reloading.');return}
+ try{const c=E.v_finish(h);if(c)throw new Error(c===1?'The meshes file is broken':'Program '+(c-2)+' did not link')}catch(e){fail(e);return}
+ E.v_measure(h,...size());bar.remove();canvas.className='on';hands();requestAnimationFrame(beat);if(DEBUG)debug().catch(e=>console.error(e));
+}
+start();
+})();
+</script>
+</body>
+</html>

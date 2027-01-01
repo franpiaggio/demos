@@ -1,0 +1,237 @@
+/// The inside of the engine: each view of the debug panel, the free camera and the path of the take.
+namespace velador
+
+pub const V_FINAL: u32 = 0
+pub const V_WIRE: u32 = 1
+pub const V_CLAY: u32 = 2
+pub const V_NORMALS: u32 = 3
+pub const V_DEPTH: u32 = 4
+pub const V_DRAWS: u32 = 5
+/// Layers that can be turned off.
+pub const L_TEXTURES: u32 = 1
+pub const L_RELIEF: u32 = 2
+pub const L_BAKED: u32 = 4
+pub const L_MOON: u32 = 8
+pub const L_REFLECTIONS: u32 = 16
+pub const L_DOF: u32 = 32
+pub const L_BLOOM: u32 = 64
+pub const L_AA: u32 = 128
+
+pub const BARS: u64 = 220
+priv const STEPS: u32 = 520
+/// Colour of the far windows and of the background in each flat view, in linear light.
+priv const FLAT: [f64; 30] = [
+    0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+    0.012, 0.012, 0.014, 0.0035, 0.0042, 0.0065,
+    0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+    0.218, 0.218, 1.0, 0.010, 0.011, 0.017,
+    0.008, 0.035, 0.12, 0.004, 0.008, 0.020
+]
+priv const DRAWS_FLAT: [f64; 6] = [0.12, 0.12, 0.13, 0.008, 0.008, 0.011]
+
+pub struct Lab {
+    pub on: bool
+    pub view: u32
+    pub compare: bool
+    pub split: f64
+    pub off: u32
+    pub programs: Vec<Program>
+    pub edges: Vec<Edges>
+    /// Drawing a flat view: no sky and no lights, and the far windows in one colour.
+    pub flat: bool
+    pub window: V3
+    priv ground: V3
+    pub stale: bool
+    pub second: Series
+    /// The camera of the take, while another one is looking.
+    pub film: Shot
+    pub fly: Fly
+    priv path: u32
+    priv marker: u32
+    priv marker_buffer: u32
+    pub times: [f32; 220]
+    pub last_ms: f64
+}
+
+pub fn Lab.new() -> Lab {
+    Lab {
+        on: false, view: V_WIRE, compare: true, split: 0.5, off: 0, programs: [], edges: [], flat: false, window: ZERO, ground: ZERO, stale: true,
+        second: Series.new(), film: Shot.nothing(), fly: Fly.new(), path: 0, marker: 0, marker_buffer: 0, times: [0.0; 220], last_ms: 0.0
+    }
+}
+pub fn Lab.without(l: Lab, k: u32) -> bool { l.on && (l.off & k) != 0 }
+
+pub fn Lab.wipe(l: Lab) needs { Gl } {
+    Gl.disable(DEPTH_TEST)
+    Gl.disable(BLEND)
+    Gl.clear_color(l.ground.x.to_f32(), l.ground.y.to_f32(), l.ground.z.to_f32(), 40000.0)
+    Gl.clear(COLOR_BIT | DEPTH_BIT)
+}
+/// What the layers change in the picture.
+pub fn Lab.ink(l: Lab, w: World, e: Shot) -> Ink {
+    let k: Ink = Ink { moon: MOONLIGHT, time: e.u, spin: e.u * 2.0 * std.f64.PI * 20.0, alone: e.alone, ..Ink.new(w) }
+    if !l.on { return k }
+    k.views = true
+    k.keep = (if l.without(L_TEXTURES) { 0.0 } else { 1.0 }, if l.without(L_BAKED) { 0.0 } else { 1.0 })
+    if l.without(L_MOON) {
+        k.moon = v3(0.012, 0.011, 0.010)
+        k.lamp = ZERO
+    }
+    if l.without(L_REFLECTIONS) { k.cube = 0.0 }
+    if l.without(L_RELIEF) { k.normal = 0.0 }
+    k
+}
+/// Whether the final picture has to be drawn at all.
+pub fn Lab.needs_final(l: Lab) -> bool { !l.on || l.view == V_FINAL || l.compare }
+
+/// Draws the chosen view over the right side of the final picture, or over all of it.
+pub fn Lab.overlay(mut l: Lab, w: World, mut c: Tally, mut raw: Target, e: Shot, small: (u32, u32), full: (u32, u32), fresh: bool) needs { Gl } {
+    if l.view != V_FINAL {
+        let clay: bool = l.view == V_CLAY
+        // these are cheap, so they always run at full size
+        let (wide, high): (u32, u32) = if clay { small } else { full }
+        if l.compare { c.on = false }
+        let s: f64 = if l.compare { l.split } else { 0.0 }
+        let (fw, fh): (f64, f64) = (wide.to_f64(), high.to_f64())
+        let f: f64 = e.lens / (1.0 + (fw / fh + fh / fw) / (64.0 * e.lens * e.lens))
+        let (tx, ty): (f64, f64) = (0.5 * (fw / fh).sqrt() / f, 0.5 * (fh / fw).sqrt() / f)
+        let x0: f64 = std.f64.max(0.0, floor((if s > 0.5 { 0.5 + (s - 0.5) / (1.0 + 0.125 * (tx * tx + ty * ty)) } else { s }) * fw) - 4.0)
+        let k: Ink = l.ink(w, e)
+        k.keep = (if clay { 0.0 } else { 1.0 }, 1.0)
+        k.focal = e.focus
+        k.mode = if clay { 0 } else if l.view == V_NORMALS { 2 } else if l.view == V_DEPTH { 3 } else { 4 }
+        k.how = if l.view == V_WIRE { EDGES } else if l.view == V_DRAWS { COLORS } else { FACES }
+        if clay {
+            k.normal = 0.0
+            k.cube = 0.0
+        }
+        l.flat = !clay
+        if l.flat {
+            let t: u64 = l.view.to_u64() * 6
+            if l.view == V_DRAWS {
+                l.window = v3(DRAWS_FLAT[0], DRAWS_FLAT[1], DRAWS_FLAT[2])
+                l.ground = v3(DRAWS_FLAT[3], DRAWS_FLAT[4], DRAWS_FLAT[5])
+            } else {
+                l.window = v3(FLAT[t], FLAT[t + 1], FLAT[t + 2])
+                l.ground = v3(FLAT[t + 3], FLAT[t + 4], FLAT[t + 5])
+            }
+        }
+        let left: u32 = x0.to_u32()
+        Gl.enable(SCISSOR_TEST)
+        Gl.scissor(left.to_i32(), 0, wide - left, high)
+        let again: bool = fresh || l.stale || e.still
+        l.stale = false
+        let run: Series = std.mem.replace(mut l.second, Series.new())
+        let _ = l.scene(w, mut c, mut raw, mut run, Shot { hole: 0.0, from: x0, ..e }, wide, high, full, again, k)
+        l.second = move run
+        let x: u32 = round(s * full.0.to_f64()).to_u32()
+        Gl.scissor(x.to_i32(), 0, full.0 - x, full.1)
+        Gl.bind_framebuffer(FRAMEBUFFER, 0)
+        Gl.viewport(0, 0, full.0, full.1)
+        let p = l.programs[6]
+        p.start()
+        p.int(I_LIGHT, 0)
+        p.f2(U_USED, fw, fh)
+        p.f2(U_RES, full.0.to_f64(), full.1.to_f64())
+        p.f2(U_TAN, tx, ty)
+        p.f1(I_EXPOSURE, e.light)
+        p.f1(I_TONE, if clay { 1.0 } else { 0.0 })
+        bind(0, l.second.newest())
+        w.screen(mut c)
+        Gl.disable(SCISSOR_TEST)
+        l.flat = false
+    }
+    c.on = false
+}
+
+/// A frame took `ms` at second t.
+pub fn Lab.timed(mut l: Lab, t: f64, ms: f64) {
+    let i: u64 = floor(t / LOOP * BARS.to_f64()).to_u64() % BARS
+    let b: f64 = l.times[i].to_f64()
+    l.times[i] = (if b != 0.0 { b + (ms - b) * 0.35 } else { ms }).to_f32()
+    l.last_ms = if l.last_ms != 0.0 { l.last_ms + (ms - l.last_ms) * 0.12 } else { ms }
+}
+
+// ---- the path of the take: a curve that goes into the model and continues there, a hundred times smaller
+
+priv fn ribbon(b: u32, data: [f32], stride: u32) -> u32 needs { Gl } {
+    let v: u32 = Gl.create_vertex_array()
+    Gl.bind_vertex_array(v)
+    Gl.bind_buffer(ARRAY_BUFFER, b)
+    Gl.buffer_size(ARRAY_BUFFER, (data.len() * 4).to_u32(), DYNAMIC_DRAW)
+    Gl.buffer_sub_data(ARRAY_BUFFER, 0, data)
+    for i: u32 in 0..2 {
+        Gl.vertex_attrib(i, 4, FLOAT, 0, stride, 16 * i)
+        Gl.vertex_divisor(i, 1)
+    }
+    Gl.bind_vertex_array(0)
+    v
+}
+pub fn Lab.trace_path(mut l: Lab, k: Take, form: f64) needs { Gl } {
+    let n: u64 = STEPS.to_u64()
+    let p: Vec<f32> = []
+    for i: u64 in 0..n + 1 {
+        let u: f64 = i.to_f64() / n.to_f64()
+        let e: V3 = k.at(u * LOOP, 1.0, form).eye
+        p.push(e.x.to_f32())
+        p.push(e.y.to_f32())
+        p.push(e.z.to_f32())
+        p.push(u.to_f32())
+    }
+    l.path = ribbon(Gl.create_buffer(), p, 16)
+    l.marker_buffer = Gl.create_buffer()
+    let none: [f32; 64] = [0.0; 64]
+    l.marker = ribbon(l.marker_buffer, none, 32)
+}
+priv fn put(mut s: Vec<f32>, p: V3) {
+    s.push(p.x.to_f32())
+    s.push(p.y.to_f32())
+    s.push(p.z.to_f32())
+    s.push(0.0)
+}
+pub fn Lab.draw_path(mut l: Lab, w: World, mut c: Tally, v: View, shot: Shot) needs { Gl } {
+    if l.fly.on { l.fly.autofocus(v) }
+    if !l.fly.on && l.fly.back == 0.0 || !l.fly.flew { return }
+    let e: Shot = l.film
+    let (right, up, back) = axes(e.yaw, e.pitch)
+    let far: f64 = from_center(e.eye)
+    let z: f64 = 0.085 * far
+    let (fw, fh): (f64, f64) = (l.fly.full.0.to_f64(), l.fly.full.1.to_f64())
+    let f: f64 = e.lens / (1.0 + (fw / fh + fh / fw) / (64.0 * e.lens * e.lens))
+    let (x, y): (f64, f64) = (0.5 * (fw / fh).sqrt() / f * z, 0.5 * (fh / fw).sqrt() / f * z)
+    let side: [(f64, f64); 4] = [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)]
+    let corner: [V3; 4] = [ZERO; 4]
+    for i: u64 in 0..4 { corner[i] = e.eye.along(back, -z).along(right, side[i].0 * x).along(up, side[i].1 * y) }
+    let s: Vec<f32> = []
+    for i: u64 in 0..4 {
+        put(mut s, e.eye)
+        put(mut s, corner[i])
+        put(mut s, corner[i])
+        put(mut s, corner[(i + 1) % 4])
+    }
+    Gl.bind_buffer(ARRAY_BUFFER, l.marker_buffer)
+    Gl.buffer_sub_data(ARRAY_BUFFER, 0, s)
+    let bright: f64 = (if l.fly.on { 1.0 } else { l.fly.back }) * (if l.flat { 1.0 } else { 1.5 / l.fly.last.light })
+    let p = l.programs[7]
+    for j: i32 in -1..2 {
+        let o: View = v.level(j)
+        p.start()
+        p.m4(U_VP, v.vp)
+        p.f3(U_EYE, o.eye)
+        p.f1(U_SCALE, o.unit)
+        p.f2(U_RES, v.w, v.h)
+        p.f1(U_WIDE, std.f64.max(1.1, 0.0011 * (v.w * v.h).sqrt()))
+        p.f1(U_NEAR, l.fly.last.near)
+        p.f1(U_HIDE, 0.1 * l.fly.reach)
+        p.f1(U_T, e.t / LOOP)
+        p.f3(U_COLOR, GOLD.scale(bright))
+        Gl.bind_vertex_array(l.path)
+        Gl.draw_instanced(TRIANGLE_STRIP, 4, STEPS)
+        c.add(2 * STEPS)
+        if o.eye.sub(e.eye).len() < 0.2 * far { continue } // not from inside the camera itself
+        Gl.bind_vertex_array(l.marker)
+        p.f3(U_COLOR, v3(1.0, 0.86, 0.62).scale(bright))
+        Gl.draw_instanced(TRIANGLE_STRIP, 4, 8)
+        c.add(16)
+    }
+}

@@ -1,0 +1,83 @@
+/// Points, directions and the few curves the whole piece is made of. Everything is worked out in f64 and only becomes
+/// f32 when it is handed to the GPU.
+namespace velador
+
+@derive(Copy)
+pub struct V3 {
+    pub x: f64
+    pub y: f64
+    pub z: f64
+}
+
+pub const ZERO: V3 = V3 { x: 0.0, y: 0.0, z: 0.0 }
+
+@inline
+pub fn v3(x: f64, y: f64, z: f64) -> V3 { V3 { x: x, y: y, z: z } }
+@inline
+pub fn V3.add(a: V3, b: V3) -> V3 { v3(a.x + b.x, a.y + b.y, a.z + b.z) }
+@inline
+pub fn V3.sub(a: V3, b: V3) -> V3 { v3(a.x - b.x, a.y - b.y, a.z - b.z) }
+@inline
+pub fn V3.scale(a: V3, k: f64) -> V3 { v3(a.x * k, a.y * k, a.z * k) }
+/// a + b * k
+@inline
+pub fn V3.along(a: V3, b: V3, k: f64) -> V3 { v3(a.x + b.x * k, a.y + b.y * k, a.z + b.z * k) }
+@inline
+pub fn V3.neg(a: V3) -> V3 { v3(-a.x, -a.y, -a.z) }
+@inline
+pub fn V3.dot(a: V3, b: V3) -> f64 { a.x * b.x + a.y * b.y + a.z * b.z }
+pub fn V3.cross(a: V3, b: V3) -> V3 { v3(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x) }
+pub fn V3.len(a: V3) -> f64 { hypot3(a.x, a.y, a.z) }
+pub fn V3.unit(a: V3) -> V3 {
+    let l: f64 = a.len()
+    v3(a.x / l, a.y / l, a.z / l)
+}
+
+/// Length of a vector, scaled by its largest side and with the rounding error carried along.
+pub fn hypot3(x: f64, y: f64, z: f64) -> f64 {
+    let a: [f64; 3] = [x.abs(), y.abs(), z.abs()]
+    let top: f64 = std.f64.max(a[0], std.f64.max(a[1], a[2]))
+    if top == 0.0 { return 0.0 }
+    let sum: f64 = 0.0
+    let lost: f64 = 0.0
+    for i: u64 in 0..3 {
+        let n: f64 = a[i] / top
+        let s: f64 = n * n - lost
+        let next: f64 = sum + s
+        lost = (next - sum) - s
+        sum = next
+    }
+    sum.sqrt() * top
+}
+pub fn hypot2(x: f64, y: f64) -> f64 { hypot3(x, y, 0.0) }
+
+@inline
+pub fn clamp(x: f64, a: f64, b: f64) -> f64 { std.f64.min(b, std.f64.max(a, x)) }
+/// 0 before a, 1 after b, and a smooth climb in between.
+pub fn smooth(a: f64, b: f64, x: f64) -> f64 {
+    let t: f64 = std.f64.min(1.0, std.f64.max(0.0, (x - a) / (b - a)))
+    t * t * (3.0 - 2.0 * t)
+}
+@inline
+pub fn mix(a: f64, b: f64, t: f64) -> f64 { a + (b - a) * t }
+@inline
+pub fn floor(x: f64) -> f64 { std.f64.floor(x) }
+/// Nearest whole number, halves up.
+@inline
+pub fn round(x: f64) -> f64 { std.f64.floor(x + 0.5) }
+/// Remainder with the sign of the dividend, as in C.
+@inline
+pub fn rem(x: f64, n: f64) -> f64 { x - std.f64.trunc(x / n) * n }
+
+/// i written backwards in base b, as a fraction: points that fill a square evenly, in any amount.
+pub fn halton(n: u64, b: u64) -> f64 {
+    let i: u64 = n
+    let f: f64 = 1.0
+    let r: f64 = 0.0
+    while i > 0 {
+        f = f / b.to_f64()
+        r = r + f * (i % b).to_f64()
+        i = i / b
+    }
+    r
+}

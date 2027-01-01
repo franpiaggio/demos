@@ -1,0 +1,92 @@
+/// A view: where the camera is, how it projects, and what falls outside of it.
+namespace velador
+
+@derive(Copy)
+pub struct View {
+    pub vp: [f32; 16]
+    /// Camera in the units of the level being drawn, and how big that unit is.
+    pub eye: V3
+    pub unit: f64
+    pub right: V3
+    pub up: V3
+    pub back: V3
+    priv cx: f64
+    priv sx: f64
+    priv cy: f64
+    priv sy: f64
+    pub w: f64
+    pub h: f64
+    pub fx: f64
+    pub fy: f64
+    pub jitter: (f64, f64)
+    pub seed: f64
+    /// Left edge of what will be seen, when only the right side of the frame is needed.
+    pub cut: bool
+    pub cut_at: f64
+    pub cut_len: f64
+}
+
+
+pub fn View.new(eye: V3, right: V3, up: V3, back: V3, fx: f64, fy: f64, w: f64, h: f64, jitter: (f64, f64), near: f64, far: f64) -> View {
+    let a: f64 = (far + near) / (near - far)
+    let b: f64 = 2.0 * far * near / (near - far)
+    let x: f64 = 2.0 * fx / w
+    let y: f64 = 2.0 * fy / h
+    let jx: f64 = 2.0 * jitter.0 / w
+    let jy: f64 = 2.0 * jitter.1 / h
+    let r: [f64; 3] = [right.x, right.y, right.z]
+    let u: [f64; 3] = [up.x, up.y, up.z]
+    let k: [f64; 3] = [back.x, back.y, back.z]
+    let vp: [f32; 16] = [0.0; 16]
+    for i: u64 in 0..3 {
+        vp[i * 4] = (x * r[i] - jx * k[i]).to_f32()
+        vp[i * 4 + 1] = (y * u[i] - jy * k[i]).to_f32()
+        vp[i * 4 + 2] = (a * k[i]).to_f32()
+        vp[i * 4 + 3] = (-k[i]).to_f32()
+    }
+    vp[14] = b.to_f32()
+    let tx: f64 = w / 2.0 / fx
+    let ty: f64 = h / 2.0 / fy
+    let lx: f64 = hypot2(1.0, tx)
+    let ly: f64 = hypot2(1.0, ty)
+    View {
+        vp: vp, eye: eye, unit: 1.0, right: right, up: up, back: back, cx: 1.0 / lx, sx: tx / lx, cy: 1.0 / ly, sy: ty / ly,
+        w: w, h: h, fx: fx, fy: fy, jitter: jitter, seed: 0.0, cut: false, cut_at: 0.0, cut_len: 1.0
+    }
+}
+/// The same view from the level `j` steps inside (or outside, if it is negative).
+pub fn View.level(v: View, j: i32) -> View {
+    let o: View = v
+    let i: i32 = 0
+    while i < j {
+        o.eye = into_model(o.eye)
+        o.unit = o.unit / KE
+        i += 1
+    }
+    while i > j {
+        o.eye = out_of_model(o.eye)
+        o.unit = o.unit * KE
+        i -= 1
+    }
+    o
+}
+/// Whether a ball of radius r around c can be seen, and is bigger than `least` pixels.
+pub fn View.sees(v: View, c: V3, r: f64, shift: V3, least: f64) -> bool {
+    let e: f64 = v.unit
+    let d: V3 = v3((c.x + shift.x - v.eye.x) * e, (c.y + shift.y - v.eye.y) * e, (c.z + shift.z - v.eye.z) * e)
+    let big: f64 = r * e
+    let z: f64 = -d.dot(v.back)
+    if z < -big { return false }
+    let far: f64 = d.dot(d).sqrt()
+    if far > big && big / far * v.fx < least { return false }
+    let l: f64 = d.dot(v.right)
+    let x: f64 = l.abs()
+    let y: f64 = d.dot(v.up).abs()
+    x * v.cx - z * v.sx < big && y * v.cy - z * v.sy < big && !(v.cut && l - z * v.cut_at < -big * v.cut_len)
+}
+pub fn View.turn(v: View) -> [f32; 9] {
+    [
+        v.right.x.to_f32(), v.right.y.to_f32(), v.right.z.to_f32(), v.up.x.to_f32(), v.up.y.to_f32(), v.up.z.to_f32(),
+        v.back.x.to_f32(), v.back.y.to_f32(), v.back.z.to_f32()
+    ]
+}

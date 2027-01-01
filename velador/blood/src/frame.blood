@@ -1,0 +1,354 @@
+/// One frame: the levels that can be seen from here, added to the previous frames, blurred by the lens and developed.
+namespace velador
+
+/// A picture to draw into.
+pub struct Target {
+    priv format: u32
+    priv filter: u32
+    priv mips: bool
+    pub w: u32
+    pub h: u32
+    pub tex: u32
+    priv frame: u32
+    priv depth: u32
+}
+pub fn Target.new(format: u32, filter: u32, mips: bool) -> Target { Target { format: format, filter: filter, mips: mips, w: 0, h: 0, tex: 0, frame: 0, depth: 0 } }
+pub fn Target.fit(mut t: Target, w: u32, h: u32, depth: bool) needs { Gl } {
+    if t.w == w && t.h == h { return }
+    if t.tex != 0 {
+        Gl.delete_texture(t.tex)
+        Gl.delete_framebuffer(t.frame)
+    }
+    t.w = w
+    t.h = h
+    t.tex = Gl.create_texture()
+    bind(15, t.tex)
+    Gl.tex_storage(TEXTURE_2D, if t.mips { levels(w, h) } else { 1 }, t.format, w, h)
+    Gl.tex_parameter(TEXTURE_2D, MIN_FILTER, if t.mips { LINEAR_MIPS } else { t.filter })
+    Gl.tex_parameter(TEXTURE_2D, MAG_FILTER, t.filter)
+    Gl.tex_parameter(TEXTURE_2D, WRAP_S, CLAMP_TO_EDGE)
+    Gl.tex_parameter(TEXTURE_2D, WRAP_T, CLAMP_TO_EDGE)
+    t.frame = Gl.create_framebuffer()
+    Gl.bind_framebuffer(FRAMEBUFFER, t.frame)
+    Gl.framebuffer_texture(TEXTURE_2D, t.tex)
+    if depth {
+        if t.depth != 0 { Gl.delete_renderbuffer(t.depth) }
+        t.depth = Gl.create_renderbuffer()
+        Gl.bind_renderbuffer(RENDERBUFFER, t.depth)
+        Gl.depth_storage(w, h)
+        Gl.framebuffer_depth(t.depth)
+    }
+}
+pub fn Target.toward(t: Target, w: u32, h: u32) needs { Gl } {
+    Gl.bind_framebuffer(FRAMEBUFFER, t.frame)
+    Gl.viewport(0, 0, w, h)
+}
+
+/// The camera of the previous frame, to find where each point was.
+@derive(Copy)
+pub struct Before {
+    pub known: bool
+    pub turn: [f32; 9]
+    pub focal: f64
+    pub eye: V3
+    pub u: f64
+    pub w: f64
+    pub h: f64
+}
+/// A run of frames that lean on each other.
+pub struct Series {
+    pub a: Target
+    pub b: Target
+    pub before: Before
+    pub n: u64
+}
+pub fn Series.new() -> Series {
+    Series {
+        a: Target.new(RGBA16F, LINEAR, false), b: Target.new(RGBA16F, LINEAR, false),
+        before: Before { known: false, turn: [0.0; 9], focal: 1.0, eye: ZERO, u: 0.0, w: 1.0, h: 1.0 }, n: 0
+    }
+}
+/// The one that holds the newest frame.
+pub fn Series.newest(s: Series) -> u32 { if s.n % 2 == 0 { s.b.tex } else { s.a.tex } }
+
+pub struct Darkroom {
+    pub raw: Target
+    priv half: Target
+    priv soft: Target
+    priv rough: Target
+    priv bloom: Target
+}
+pub fn Darkroom.new(small_floats: bool) -> Darkroom {
+    Darkroom {
+        raw: Target.new(RGBA16F, NEAREST, false), half: Target.new(RGBA16F, LINEAR, true), soft: Target.new(RGBA16F, LINEAR, false),
+        rough: Target.new(RGBA16F, LINEAR, false), bloom: Target.new(if small_floats { R11F_G11F_B10F } else { RGBA16F }, LINEAR, true)
+    }
+}
+
+/// The real focal length in pixels: the lens counts for the shape of the screen.
+pub fn focal(lens: f64, w: f64, h: f64) -> f64 { lens * (w * h).sqrt() / (1.0 + (w / h + h / w) / (64.0 * lens * lens)) }
+
+/// A flat seen from too far to draw it: a card with its average light.
+priv struct Card {
+    x: f64
+    y: f64
+    w: f64
+    h: f64
+    color: V3
+}
+priv fn World.card(w: World, f: Flat) -> Card {
+    let side: bool = f.x != 0.0
+    Card {
+        x: f.x, y: f.y + (if f.group == SHOP { 0.45 } else if side { 0.9 } else { 0.0 }),
+        w: if f.group == HALL { 3.2 } else if f.group == SHOP { 5.1 } else if side { 2.0 } else { 3.4 },
+        h: if f.group == SHOP { 2.4 } else if f.group == HALL { 2.95 } else if side { 1.45 } else { 2.35 }, color: w.flat_light[f.group]
+    }
+}
+/// One level: the city of this size, the flats of the building, and the room.
+priv fn Lab.level(mut l: Lab, w: World, mut c: Tally, v: View, j: i32, city: bool, room: bool, ink: Ink) -> View needs { Gl } {
+    let o: View = v.level(j)
+    let near: f64 = hypot3(o.eye.x, o.eye.y - 1.0, o.eye.z - 6.5)
+    let ps = if ink.views { l.programs } else { w.programs }
+    if city {
+        let around: Around = w.around_city()
+        w.group(ps, mut l.edges, mut c, o, CITY, ZERO, around, ink)
+        w.leaves(ps, mut c, o, around, ink)
+        let far: Vec<Card> = []
+        let flat: Around = w.around_flat()
+        for f in w.flats {
+            let at: V3 = v3(f.x, f.y, 0.0)
+            if !o.sees(v3(0.0, 1.4, 4.0), 4.2, at, 0.0) { continue }
+            let d: f64 = hypot3(f.x - o.eye.x, f.y + 1.5 - o.eye.y, 6.5 - o.eye.z) * o.unit
+            if 3.0 * o.unit / d * v.fx > 6.0 { w.group(ps, mut l.edges, mut c, o, f.group, at, flat, Ink { least: 1.5, ..ink }) } else { far.push(w.card(f)) }
+        }
+        if !room { far.push(Card { x: 0.0, y: 0.0, w: 3.4, h: 2.35, color: w.room_light }) }
+        if far.len() > 0 {
+            let p = w.programs[P_CARD]
+            p.start()
+            p.m4(U_VP, v.vp)
+            p.f3(U_EYE, o.eye)
+            p.f1(U_SCALE, o.unit)
+            Gl.bind_vertex_array(w.empty)
+            for k in far {
+                p.f3(U_FOOT, v3(k.x, k.y, 6.3))
+                p.f2(U_TALL, k.w, k.h)
+                p.f3(U_COLOR, if l.flat { l.window } else { k.color })
+                Gl.draw_arrays(TRIANGLE_STRIP, 0, 4)
+                c.add(2)
+            }
+        }
+    }
+    if room {
+        let around: Around = w.around_room()
+        let least: f64 = if j >= 0 && o.eye.z > 7.0 { std.f64.min(7.0, 1.2 + near * 0.12) } else { LEAST }
+        w.group(ps, mut l.edges, mut c, o, ROOM, ZERO, around, Ink { least: least, ..ink })
+        w.group(ps, mut l.edges, mut c, o, BLADES, ZERO, around, ink)
+    }
+    o
+}
+
+/// The coffee gives off a little steam.
+priv const CUP: V3 = V3 { x: -0.52, y: 0.807, z: 0.80 }
+priv fn World.steam(w: World, mut c: Tally, v: View, o: View, time: f64) needs { Gl } {
+    let d: f64 = hypot3(o.eye.x, o.eye.y - 0.8, o.eye.z - 0.7)
+    if d > 6.0 { return }
+    Gl.bind_vertex_array(w.empty)
+    let p = w.programs[P_STEAM]
+    p.start()
+    p.m4(U_VP, v.vp)
+    p.f3(U_EYE, o.eye)
+    p.f1(U_SCALE, o.unit)
+    p.f3(U_FOOT, CUP)
+    p.f3(U_RIGHT, v3(o.eye.z - CUP.z, 0.0, -(o.eye.x - CUP.x)).unit())
+    p.f2(U_TALL, 0.10, 0.21)
+    p.f1(U_TIME, time)
+    p.f1(U_FORCE, 0.20 * std.f64.min(1.0, (6.0 - d) * 0.7))
+    p.f3(U_COLOR, v3(1.0, 0.80, 0.60))
+    Gl.draw_arrays(TRIANGLE_STRIP, 0, 4)
+    c.add(2)
+}
+
+priv struct Seen {
+    o: View
+    city: bool
+    room: bool
+}
+/// Everything there is to see from `v`.
+priv fn Lab.world(mut l: Lab, w: World, mut c: Tally, v: View, e: Shot, ink: Ink) needs { Gl } {
+    Gl.enable(DEPTH_TEST)
+    Gl.depth_func(LEQUAL)
+    let z: f64 = v.eye.z
+    let inside: bool = z < 6.75 && v.eye.x.abs() < 2.6 && v.eye.y > 0.0 && v.eye.y < 2.72
+    let seen: Vec<Seen> = []
+    if e.free || !inside {
+        seen.push(Seen { o: l.level(w, mut c, v, 0, true, true, ink), city: true, room: true })
+        seen.push(Seen { o: l.level(w, mut c, v, -1, false, true, ink), city: false, room: true })
+        if e.free || z < 31.0 { seen.push(Seen { o: l.level(w, mut c, v, 1, true, e.free, ink), city: true, room: e.free }) }
+    } else {
+        seen.push(Seen { o: l.level(w, mut c, v, 0, z > 4.5, true, ink), city: z > 4.5, room: true })
+        seen.push(Seen { o: l.level(w, mut c, v, 1, true, z < 2.7, ink), city: true, room: z < 2.7 })
+    }
+    if l.on {
+        l.draw_path(w, mut c, v, e)
+        if l.flat {
+            Gl.disable(DEPTH_TEST)
+            return
+        }
+    }
+    // the lights outside, against what is already drawn
+    Gl.enable(BLEND)
+    Gl.blend_func(ONE, ONE)
+    Gl.depth_mask(0)
+    Gl.color_mask(1, 1, 1, 0)
+    let p = w.programs[P_LIGHTS]
+    p.start()
+    p.m4(U_VP, v.vp)
+    p.f2(U_RES, v.w, v.h)
+    p.f1(U_EDGE, std.f64.max(1.6, e.glow * v.fx))
+    p.f1(U_TIME, e.u)
+    Gl.bind_vertex_array(w.lights)
+    Gl.draw_arrays(POINTS, 0, w.lights_n)
+    c.add(0)
+    for s in seen {
+        if s.room { w.steam(mut c, v, s.o, e.u) }
+    }
+    Gl.blend_func_separate(ONE, ONE_MINUS_SRC_ALPHA, 0, ONE)
+    for j: u32 in 0..3 { // the glass, from the biggest level to the smallest
+        for s in seen {
+            let size: u32 = if s.o.unit > 1.5 { 0 } else if s.o.unit > 0.5 { 1 } else { 2 }
+            if size != j { continue }
+            if s.room { w.panes(mut c, s.o, ROOM, w.around_room(), ink) }
+            if s.city { w.panes(mut c, s.o, CITY, w.around_city(), ink) }
+        }
+    }
+    Gl.color_mask(1, 1, 1, 1)
+    Gl.depth_mask(1)
+    Gl.disable(BLEND)
+    Gl.disable(DEPTH_TEST)
+}
+
+/// Draws the scene at w × h and adds it to the series. Gives back the focal length and the widest blur.
+pub fn Lab.scene(mut l: Lab, w: World, mut c: Tally, mut raw: Target, mut s: Series, e: Shot, wide: u32, high: u32, full: (u32, u32), fresh: bool, ink: Ink) -> (f64, f64) needs { Gl } {
+    s.n += 1
+    raw.fit(if wide > full.0 { wide } else { full.0 }, if high > full.1 { high } else { full.1 }, true)
+    let (fw, fh): (f64, f64) = (wide.to_f64(), high.to_f64())
+    let (right, up, back) = axes(e.yaw + e.look.0, e.pitch + e.look.1)
+    let f: f64 = focal(e.lens, fw, fh)
+    let n: u64 = s.n % 16 + 1
+    let jitter: (f64, f64) = if e.still { (0.0, 0.0) } else { (halton(n, 2) - 0.5, halton(n, 3) - 0.5) }
+    let v: View = View.new(e.eye, right, up, back, f, f, fw, fh, jitter, if e.near != 0.0 { e.near } else { std.f64.min(0.3, 0.012 + 0.02 * e.focus) }, 40000.0)
+    v.seed = (s.n % 64).to_f64()
+    if e.from != 0.0 {
+        let t: f64 = (e.from - fw / 2.0) / f
+        v.cut = true
+        v.cut_at = t
+        v.cut_len = hypot2(1.0, t)
+    }
+    raw.toward(wide, high)
+    if l.flat { l.wipe() } else { w.sky(mut c, v, e.glow) }
+    l.world(w, mut c, v, e, ink)
+
+    let odd: bool = s.n % 2 == 1
+    if odd { s.a.fit(raw.w, raw.h, false) } else { s.b.fit(raw.w, raw.h, false) }
+    if odd { s.a.toward(wide, high) } else { s.b.toward(wide, high) }
+    let old: u32 = if odd { s.b.tex } else { s.a.tex }
+    let b: Before = s.before
+    let known: bool = b.known && !fresh && s.a.w == s.b.w && s.a.h == s.b.h
+    let move_: V3 = if known { e.eye.sub(if b.u > e.u + 0.5 && !e.free { into_model(b.eye) } else { b.eye }) } else { ZERO }
+    let widest: f64 = std.f64.min(40.0, 0.022 * (fw * fh).sqrt())
+    let p = w.programs[P_BLEND]
+    p.start()
+    p.int(I_LIGHT, 0)
+    p.int(I_BEFORE, 1)
+    p.f2(U_RES, fw, fh)
+    p.f2(U_USED, fw, fh)
+    if known { p.f2(U_USED_A, b.w, b.h) } else { p.f2(U_USED_A, fw, fh) }
+    p.f2(U_JITTER, jitter.0, jitter.1)
+    p.f2(U_FOCAL, f, f)
+    if known { p.f2(U_FOCAL_A, b.focal, b.focal) } else { p.f2(U_FOCAL_A, f, f) }
+    p.f3(U_MOVE, move_)
+    p.m3(U_M, v.turn())
+    p.m3(U_M_A, if known { b.turn } else { v.turn() })
+    p.f1(I_WEIGHT, if known { 0.10 } else { 1.0 })
+    p.f1(I_EXPOSURE, e.light)
+    p.f1(I_LOOSE, 0.0)
+    p.f1(U_HOLE, e.hole)
+    p.f1(U_FOCUS, e.focus)
+    p.f1(U_MAX_BLUR, widest)
+    bind(0, raw.tex)
+    bind(1, old)
+    w.screen(mut c)
+    s.before = Before { known: true, turn: v.turn(), focal: f, eye: e.eye, u: e.u, w: fw, h: fh }
+    (f, widest)
+}
+
+priv fn at_least_2(x: u32) -> u32 { if x < 2 { 2 } else { x } }
+/// The final picture, on the canvas.
+pub fn Lab.develop(mut l: Lab, w: World, mut c: Tally, mut d: Darkroom, mut s: Series, e: Shot, wide: u32, high: u32, full: (u32, u32), tick: u64, fresh: bool, ink: Ink) needs { Gl } {
+    let (f, widest) = l.scene(w, mut c, mut d.raw, mut s, e, wide, high, full, fresh, ink)
+    let (fw, fh): (f64, f64) = (wide.to_f64(), high.to_f64())
+    let new: u32 = s.newest()
+    // blur, at half resolution
+    let (mw, mh): (u32, u32) = (wide >> 1, high >> 1)
+    let (hw, hh): (f64, f64) = (mw.to_f64(), mh.to_f64())
+    d.half.fit(at_least_2(d.raw.w >> 1), at_least_2(d.raw.h >> 1), false)
+    d.soft.fit(d.half.w, d.half.h, false)
+    d.rough.fit(d.half.w, d.half.h, false)
+    d.half.toward(mw, mh)
+    let half = w.programs[P_HALF]
+    half.start()
+    half.int(I_LIGHT, 0)
+    half.f2(U_USED, fw, fh)
+    half.f1(I_EXPOSURE, e.light)
+    bind(0, new)
+    w.screen(mut c)
+    bind(0, d.half.tex)
+    Gl.generate_mipmap(TEXTURE_2D)
+    d.rough.toward(mw, mh)
+    let blur = w.programs[P_BLUR]
+    blur.start()
+    blur.int(I_LIGHT, 0)
+    blur.f2(U_USED, hw, hh)
+    blur.f1(U_MAX_BLUR, widest)
+    bind(0, d.half.tex)
+    w.screen(mut c)
+    d.soft.toward(mw, mh)
+    let soft = w.programs[P_SOFT]
+    soft.start()
+    soft.int(I_LIGHT, 0)
+    soft.f2(U_USED, hw, hh)
+    bind(0, d.rough.tex)
+    w.screen(mut c)
+    // the glow around the lights
+    let (bw, bh): (u32, u32) = (at_least_2(full.0 >> 2), at_least_2(full.1 >> 2))
+    d.bloom.fit(bw, bh, false)
+    d.bloom.toward(bw, bh)
+    let bloom = w.programs[P_BLOOM]
+    bloom.start()
+    bloom.int(I_LIGHT, 0)
+    bloom.f2(U_USED, fw, fh)
+    bloom.f2(U_RES, bw.to_f64(), bh.to_f64())
+    bloom.f1(I_EXPOSURE, e.light)
+    bind(0, new)
+    w.screen(mut c)
+    bind(1, d.bloom.tex)
+    Gl.generate_mipmap(TEXTURE_2D)
+    // and everything together
+    Gl.bind_framebuffer(FRAMEBUFFER, 0)
+    Gl.viewport(0, 0, full.0, full.1)
+    let last = w.programs[P_FINAL]
+    last.start()
+    last.int(I_LIGHT, 0)
+    last.int(I_BLOOM, 1)
+    last.int(I_SOFT, 2)
+    last.f2(U_USED, fw, fh)
+    last.f2(U_USED_B, hw, hh)
+    last.f2(U_RES, full.0.to_f64(), full.1.to_f64())
+    last.f2(U_TAN, fw / 2.0 / f, fh / 2.0 / f)
+    last.f1(I_EXPOSURE, e.light)
+    last.f1(I_HAZE, e.haze)
+    last.f1(I_FRAME, (tick % 64).to_f64())
+    bind(0, new)
+    bind(2, d.soft.tex)
+    w.screen(mut c)
+}

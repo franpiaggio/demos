@@ -1,0 +1,376 @@
+/// Drawing a level: its meshes, the leaves of the trees, the glass, and the sky behind.
+namespace velador
+
+/// What was drawn in this frame.
+pub struct Tally {
+    pub on: bool
+    pub calls: u32
+    pub tris: u32
+}
+pub fn Tally.add(mut c: Tally, tris: u32) {
+    if c.on {
+        c.calls += 1
+        c.tris += tris
+    }
+}
+
+/// How a batch goes to the screen: its faces, its edges, or a flat colour of its own.
+pub const FACES: u32 = 0
+pub const EDGES: u32 = 1
+pub const COLORS: u32 = 2
+
+/// What changes from one frame to another, or from one view to another.
+@derive(Copy)
+pub struct Ink {
+    /// Light of the globe as a moon, and of the globe as a lamp.
+    pub moon: V3
+    pub lamp: V3
+    /// Moment of the take from 0 to 1, and the turn of the fan.
+    pub time: f64
+    pub spin: f64
+    pub alone: f64
+    pub cube: f64
+    pub normal: f64
+    /// Without reflections, to draw the reflections themselves.
+    pub bare: bool
+    /// Smallest thing worth drawing, in pixels.
+    pub least: f64
+    /// With `views`, the programs that can show more than the final picture, and what they show.
+    pub views: bool
+    pub mode: i32
+    pub keep: (f64, f64)
+    pub focal: f64
+    pub how: u32
+}
+pub const MOONLIGHT: V3 = V3 { x: 0.86, y: 0.71, z: 0.55 }
+pub const LEAST: f64 = 1.2
+
+pub fn Ink.new(w: World) -> Ink {
+    Ink { moon: ZERO, lamp: w.lamp, time: 0.0, spin: 0.0, alone: 0.0, cube: 1.0, normal: 1.0, bare: false, least: LEAST, views: false, mode: 0, keep: (0.0, 0.0), focal: 1.0, how: FACES }
+}
+
+/// The edges of a batch, each one once: a buffer and how many indices it has.
+pub struct Edges {
+    pub buffer: u32
+    pub n: u32
+}
+
+priv const GOLD: V3 = V3 { x: 1.0, y: 0.62, z: 0.27 }
+priv const BLUE: V3 = V3 { x: 0.24, y: 0.47, z: 1.0 }
+/// A colour per draw call, all equally bright. It is OKLCH turned into linear RGB.
+priv fn hue(i: f64) -> V3 {
+    let h: f64 = i * 2.39996
+    let l: f64 = 0.60 + 0.10 * rem(i * 7.0, 3.0)
+    let a: f64 = 0.105 * std.f64.cos(h)
+    let b: f64 = 0.105 * std.f64.sin(h)
+    let p: f64 = l + 0.3963 * a + 0.2158 * b
+    let q: f64 = l - 0.1056 * a - 0.0639 * b
+    let r: f64 = l - 0.0895 * a - 1.2915 * b
+    let (x, y, z): (f64, f64, f64) = (p * p * p, q * q * q, r * r * r)
+    v3(
+        clamp(4.0767 * x - 3.3077 * y + 0.2310 * z, 0.01, 1.0), clamp(-1.2685 * x + 2.6098 * y - 0.3413 * z, 0.01, 1.0),
+        clamp(-0.0042 * x - 0.7034 * y + 1.7076 * z, 0.01, 1.0)
+    )
+}
+priv fn index_at(b: [u8], i: u64, wide: bool) -> u32 {
+    if wide { b[i * 4].to_u32() | (b[i * 4 + 1].to_u32() << 8) | (b[i * 4 + 2].to_u32() << 16) | (b[i * 4 + 3].to_u32() << 24) } else { b[i * 2].to_u32() | (b[i * 2 + 1].to_u32() << 8) }
+}
+/// Finds the edges from the triangles that are already on the GPU.
+@overflow(wrap)
+priv fn find_edges(b: Batch) -> Edges needs { Gl } {
+    let wide: bool = b.kind == UNSIGNED_INT
+    let n: u64 = b.n.to_u64()
+    let ix: Vec<u8> = Vec.filled<u8>(n * (if wide { 4u64 } else { 2u64 }), 0)
+    Gl.bind_buffer(COPY_READ_BUFFER, b.index)
+    Gl.get_buffer_sub_data(COPY_READ_BUFFER, mut ix)
+    let size: u64 = 64
+    while size < n * 2 { size = size * 2 }
+    let seen: Vec<u64> = Vec.filled<u64>(size, std.u64.MAX)
+    let o: std.bytes.Bytes = std.bytes.Bytes.with_capacity(n * 4)
+    let count: u32 = 0
+    let i: u64 = 0
+    while i < n {
+        for k: u64 in 0..3 {
+            let p: u32 = index_at(ix, i + k, wide)
+            let q: u32 = index_at(ix, i + (k + 1) % 3, wide)
+            if p > q {
+                let t: u32 = p
+                p = q
+                q = t
+            }
+            let key: u64 = (p.to_u64() << 32) | q.to_u64()
+            let h: u64 = (p * 73856093 ^ q * 19349663).to_u64() & (size - 1)
+            while seen[h] != std.u64.MAX && seen[h] != key { h = (h + 1) & (size - 1) }
+            if seen[h] == key { continue }
+            seen[h] = key
+            if wide {
+                o.push_u32_le(p)
+                o.push_u32_le(q)
+            } else {
+                o.push_u16_le(p.to_u16())
+                o.push_u16_le(q.to_u16())
+            }
+            count += 2
+        }
+        i += 3
+    }
+    let e: u32 = Gl.create_buffer()
+    Gl.bind_buffer(ELEMENT_BUFFER, e)
+    Gl.buffer_data(ELEMENT_BUFFER, o, STATIC_DRAW)
+    Edges { buffer: e, n: count }
+}
+
+priv fn draw_batch(b: Batch, mut e: Edges, mut c: Tally, p: Program, i: u32, how: u32) needs { Gl } {
+    if how == COLORS {
+        let h: V3 = hue(i.to_f64() + 1.0)
+        p.f4(U_COLOR, h.x, h.y, h.z, 1.0)
+    }
+    if how == EDGES { // the dark face goes first, so it hides what is behind
+        let k: V3 = if b.group == ROOM || b.group == BLADES { GOLD } else { BLUE }
+        p.f4(U_COLOR, k.x, k.y, k.z, 1.0)
+        p.int(U_MODE, 1)
+        Gl.enable(POLYGON_OFFSET_FILL)
+        Gl.polygon_offset(1.0, 1.0)
+    }
+    Gl.draw_elements(TRIANGLES, b.n, b.kind)
+    c.add(b.n / 3)
+    if how == EDGES {
+        Gl.disable(POLYGON_OFFSET_FILL)
+        p.int(U_MODE, 5)
+        if e.buffer == 0 { e = find_edges(b) }
+        Gl.bind_buffer(ELEMENT_BUFFER, e.buffer)
+        Gl.draw_elements(LINES, e.n, b.kind)
+        c.add(0)
+        Gl.bind_buffer(ELEMENT_BUFFER, b.index)
+    }
+}
+
+/// The numbers that every surface of a level shares.
+priv fn surround(p: Program, v: View, shift: V3, a: Around, ink: Ink) needs { Gl } {
+    p.start()
+    p.m4(U_VP, v.vp)
+    p.f3(U_EYE, v.eye)
+    p.f1(U_SCALE, v.unit)
+    p.f3(U_SHIFT, shift)
+    p.f3(U_BOX_A, a.a)
+    p.f3(U_BOX_B, a.b)
+    p.f3(U_CUBE_AT, a.at)
+    p.f1(U_CUBE, if ink.bare { 0.0 } else { a.k * ink.cube })
+    p.f4(U_LAMP, a.globe.x, a.globe.y, a.globe.z, a.globe_r)
+}
+priv fn samplers(p: Program, ink: Ink) needs { Gl } {
+    p.int(T_A, 0)
+    p.int(T_B, 1)
+    p.int(T_LIGHT, 2)
+    p.int(T_CUBE, 3)
+    p.int(T_MOON, 4)
+    if ink.views {
+        p.int(U_MODE, ink.mode)
+        p.f2(U_KEEP, ink.keep.0, ink.keep.1)
+        p.f1(U_FOCAL, ink.focal)
+    }
+}
+
+/// The solid meshes of group g, moved by `shift`, with the programs `ps`.
+pub fn World.group(w: World, ps: Vec<Program>, mut edges: Vec<Edges>, mut c: Tally, v: View, g: u64, shift: V3, a: Around, ink: Ink) needs { Gl } {
+    bind(4, w.moon)
+    bind(5, w.night)
+    bind(2, a.map)
+    if !ink.bare { bind_cube(3, a.cube) }
+    let program: u64 = 99
+    let tex: i32 = -2
+    let look: u32 = std.u32.MAX
+    for i in w.solid[g] {
+        let k: u64 = i.to_u64()
+        let b = w.batches[k]
+        let m = w.mats[b.mat]
+        if !v.sees(b.middle, b.reach, shift, ink.least) || ink.bare && m.paper { continue }
+        let p = ps[b.program]
+        if b.program != program {
+            program = b.program
+            tex = -2
+            look = std.u32.MAX
+            surround(p, v, shift, a, ink)
+            p.f3(U_LAMP_COLOR, ink.lamp)
+            p.f1(U_SEED, v.seed)
+            p.f1(U_LIGHT_TOP, w.light_top[g])
+            p.f1(U_MAP_TOP, a.map_top)
+            p.f1(U_DIRECT, 1.0)
+            p.f1(U_ALONE, ink.alone)
+            samplers(p, ink)
+            p.int(T_NIGHT, 5)
+        }
+        if m.tex != tex && m.tex >= 0 {
+            tex = m.tex
+            bind(0, w.tex[tex.to_u64()].0)
+            bind(1, w.tex[tex.to_u64()].1)
+        }
+        p.f3(U_LO, b.lo)
+        p.f3(U_SIZE, b.size)
+        p.f4(U_UV, b.uv[0], b.uv[1], b.uv[2], b.uv[3])
+        if look != b.look {
+            look = b.look
+            if g == BLADES { p.f4(U_SPIN, 0.0, 2.95, ink.spin, 1.0) } else { p.f4(U_SPIN, 0.0, 0.0, 0.0, 0.0) }
+            if m.linen && g == ROOM { p.f2(U_BREEZE, ink.time, 1.0) } else { p.f2(U_BREEZE, 0.0, 0.0) }
+            p.f3(U_TINT, m.tint)
+            p.f2(U_ROUGH, m.rough.0, m.rough.1)
+            p.f1(U_METAL, m.metal)
+            p.f1(U_NORMAL, m.normal * ink.normal)
+            p.f1(U_THROUGH, m.through)
+            p.f1(U_BOTH, if b.both { 1.0 } else { 0.0 })
+            p.f3(U_GLOW, if m.globe { if ink.bare { ZERO } else { ink.moon } } else { m.glow })
+            p.f1(U_GLOW_MAP, if m.globe { 0.0 } else { 1.0 })
+            p.f1(U_MOON, if m.globe { 1.0 } else { 0.0 })
+        }
+        Gl.bind_vertex_array(b.vao)
+        draw_batch(b, mut edges[k], mut c, p, w.rank[k], ink.how)
+    }
+}
+
+pub fn World.leaves(w: World, ps: Vec<Program>, mut c: Tally, v: View, a: Around, ink: Ink) needs { Gl } {
+    let b = w.branches
+    let middle: V3 = v3(b.lo.x + b.size.x / 2.0, b.lo.y + b.size.y / 2.0, b.lo.z + b.size.z / 2.0)
+    if !v.sees(middle, b.size.len() / 2.0, ZERO, LEAST) { return }
+    let p = ps[P_THR]
+    let m = w.mats[b.mat]
+    surround(p, v, ZERO, a, ink)
+    p.f3(U_LAMP_COLOR, ink.lamp)
+    p.f1(U_SEED, v.seed)
+    p.f1(U_LIGHT_TOP, b.top)
+    p.f1(U_DIRECT, 1.0)
+    samplers(p, ink)
+    p.f3(U_LO, b.lo)
+    p.f3(U_SIZE, b.size)
+    p.f3(U_TINT, m.tint)
+    p.f2(U_ROUGH, m.rough.0, m.rough.1)
+    p.f1(U_METAL, 0.0)
+    p.f1(U_NORMAL, m.normal * ink.normal)
+    p.f1(U_THROUGH, m.through)
+    p.f1(U_BOTH, 1.0)
+    p.f3(U_GLOW, ZERO)
+    p.f1(U_GLOW_MAP, 0.0)
+    p.f1(U_MOON, 0.0)
+    p.f1(U_TIME, ink.time)
+    p.f1(U_LEAF, b.leaf)
+    bind(0, w.tex[m.tex.to_u64()].0)
+    bind(1, w.tex[m.tex.to_u64()].1)
+    if !ink.bare { bind_cube(3, a.cube) }
+    Gl.bind_vertex_array(b.vao)
+    if ink.how == EDGES {
+        p.f4(U_COLOR, BLUE.x, BLUE.y, BLUE.z, 1.0)
+        p.int(U_MODE, 1)
+        Gl.enable(POLYGON_OFFSET_FILL)
+        Gl.polygon_offset(1.0, 1.0)
+    }
+    if ink.how == COLORS {
+        let h: V3 = hue(5.3)
+        p.f4(U_COLOR, h.x, h.y, h.z, 1.0)
+    }
+    Gl.draw_instanced(TRIANGLE_STRIP, 6, b.n)
+    c.add(4 * b.n)
+    if ink.how == EDGES {
+        Gl.disable(POLYGON_OFFSET_FILL)
+        p.int(U_MODE, 5)
+        Gl.draw_instanced(LINE_STRIP, 6, b.n)
+        c.add(0)
+    }
+}
+
+pub fn World.panes(w: World, mut c: Tally, v: View, g: u64, a: Around, ink: Ink) needs { Gl } {
+    let p = w.programs[P_GLASS]
+    let ready: bool = false
+    for i in w.glass[g] {
+        let b = w.batches[i.to_u64()]
+        if !v.sees(b.middle, b.reach, ZERO, LEAST) { continue }
+        if !ready {
+            ready = true
+            surround(p, v, ZERO, a, ink)
+            p.f3(U_LAMP_COLOR, ink.moon)
+            p.f1(U_LIGHT_TOP, 1.0)
+            p.int(T_CUBE, 3)
+            p.f1(U_FORCE, 1.0)
+            p.f1(U_GLASS, 1.0)
+            bind_cube(3, a.cube)
+        }
+        p.f3(U_LO, b.lo)
+        p.f3(U_SIZE, b.size)
+        p.f4(U_UV, b.uv[0], b.uv[1], b.uv[2], b.uv[3])
+        Gl.bind_vertex_array(b.vao)
+        Gl.draw_elements(TRIANGLES, b.n, b.kind)
+        c.add(b.n / 3)
+    }
+}
+
+pub fn World.screen(w: World, mut c: Tally) needs { Gl } {
+    full_screen(w)
+    c.add(1)
+}
+/// The night, and an empty depth.
+pub fn World.sky(w: World, mut c: Tally, v: View, edge: f64) needs { Gl } {
+    Gl.disable(DEPTH_TEST)
+    Gl.disable(BLEND)
+    let p = w.programs[P_SKY]
+    p.start()
+    p.m3(U_M, v.turn())
+    p.f2(U_RES, v.w, v.h)
+    p.f2(U_FOCAL, v.fx, v.fy)
+    p.f2(U_JITTER, v.jitter.0, v.jitter.1)
+    p.int(T_NIGHT, 0)
+    p.f1(U_EDGE, edge)
+    bind(0, w.night)
+    w.screen(mut c)
+    Gl.clear(DEPTH_BIT)
+}
+
+/// Right, up and ahead of each face of a cube.
+priv const SIDES: [f64; 54] = [
+    0.0, 0.0, -1.0, 0.0, -1.0, 0.0, 1.0, 0.0, 0.0,
+    0.0, 0.0, 1.0, 0.0, -1.0, 0.0, -1.0, 0.0, 0.0,
+    1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 1.0, 0.0,
+    1.0, 0.0, 0.0, 0.0, 0.0, -1.0, 0.0, -1.0, 0.0,
+    1.0, 0.0, 0.0, 0.0, -1.0, 0.0, 0.0, 0.0, 1.0,
+    -1.0, 0.0, 0.0, 0.0, -1.0, 0.0, 0.0, 0.0, -1.0
+]
+priv const CUBE: u32 = 256
+/// General reflections: the room seen from its middle and from the desk, drawn once at the start.
+pub fn World.reflections(mut w: World, mut edges: Vec<Edges>, mut c: Tally) needs { Gl } {
+    for k: u64 in 0..2 {
+        let t: u32 = Gl.create_texture()
+        bind_cube(15, t)
+        Gl.tex_storage(TEXTURE_CUBE, levels(CUBE, CUBE), RGBA16F, CUBE, CUBE)
+        Gl.tex_parameter(TEXTURE_CUBE, MIN_FILTER, LINEAR_MIPS)
+        Gl.tex_parameter(TEXTURE_CUBE, MAG_FILTER, LINEAR)
+        Gl.tex_parameter(TEXTURE_CUBE, WRAP_S, CLAMP_TO_EDGE)
+        Gl.tex_parameter(TEXTURE_CUBE, WRAP_T, CLAMP_TO_EDGE)
+        w.cubes[k] = t
+    }
+    let (room, city): (Around, Around) = (w.around_room(), w.around_city())
+    let f: u32 = Gl.create_framebuffer()
+    let z: u32 = Gl.create_renderbuffer()
+    Gl.bind_renderbuffer(RENDERBUFFER, z)
+    Gl.depth_storage(CUBE, CUBE)
+    let ink: Ink = Ink { bare: true, ..Ink.new(w) }
+    let n: f64 = CUBE.to_f64()
+    for k: u64 in 0..2 {
+        let at: V3 = if k == 0 { ROOM_EYE } else { DESK_EYE }
+        for i: u64 in 0..6 {
+            Gl.bind_framebuffer(FRAMEBUFFER, f)
+            Gl.framebuffer_texture(CUBE_FACE + i.to_u32(), w.cubes[k])
+            Gl.framebuffer_depth(z)
+            Gl.viewport(0, 0, CUBE, CUBE)
+            let s: u64 = i * 9
+            let v: View = View.new(at, v3(SIDES[s], SIDES[s + 1], SIDES[s + 2]), v3(SIDES[s + 3], SIDES[s + 4], SIDES[s + 5]), v3(-SIDES[s + 6], -SIDES[s + 7], -SIDES[s + 8]), n / 2.0, n / 2.0, n, n, (0.0, 0.0), 0.01, 60.0)
+            w.sky(mut c, v, 0.0)
+            Gl.enable(DEPTH_TEST)
+            w.group(w.programs, mut edges, mut c, v, ROOM, ZERO, room, ink)
+            if k == 0 { w.group(w.programs, mut edges, mut c, v.level(1), CITY, ZERO, city, ink) }
+            Gl.disable(DEPTH_TEST)
+        }
+    }
+    for k: u64 in 0..2 {
+        bind_cube(3, w.cubes[k])
+        Gl.generate_mipmap(TEXTURE_CUBE)
+    }
+    Gl.delete_framebuffer(f)
+    Gl.delete_renderbuffer(z)
+}

@@ -1,0 +1,202 @@
+/// From files to the GPU: textures, meshes, leaves and lights.
+namespace velador
+
+priv fn levels(w: u32, h: u32) -> u32 {
+    let n: u32 = 0
+    let m: u32 = if w > h { w } else { h }
+    while m > 0 {
+        n += 1
+        m = m >> 1
+    }
+    n
+}
+pub fn full_screen(w: World) needs { Gl } {
+    Gl.bind_vertex_array(w.empty)
+    Gl.draw_arrays(TRIANGLES, 0, 3)
+}
+/// The alpha comes in its own opaque image, because iPhones wipe the colour wherever alpha is zero. Here it goes back to
+/// its channel.
+priv fn World.put_alpha(mut w: World, t: u32, wide: u32, high: u32, slot: u32, aw: u32, ah: u32) needs { Gl } {
+    if w.programs[P_ALPHA].at[T_A] == 0 { w.programs[P_ALPHA].settle() }
+    let a: u32 = Gl.create_texture()
+    let f: u32 = Gl.create_framebuffer()
+    bind(15, a)
+    Gl.tex_storage(TEXTURE_2D, 1, RGBA8, aw, ah)
+    Gl.tex_bitmap(TEXTURE_2D, slot)
+    Gl.tex_parameter(TEXTURE_2D, MIN_FILTER, LINEAR)
+    Gl.tex_parameter(TEXTURE_2D, MAG_FILTER, LINEAR)
+    Gl.tex_parameter(TEXTURE_2D, WRAP_S, CLAMP_TO_EDGE)
+    Gl.tex_parameter(TEXTURE_2D, WRAP_T, CLAMP_TO_EDGE)
+    Gl.bind_framebuffer(FRAMEBUFFER, f)
+    Gl.framebuffer_texture(TEXTURE_2D, t)
+    Gl.viewport(0, 0, wide, high)
+    Gl.color_mask(0, 0, 0, 1)
+    w.programs[P_ALPHA].start()
+    w.programs[P_ALPHA].int(T_A, 15)
+    w.programs[P_ALPHA].f2(U_T, wide.to_f64(), high.to_f64())
+    full_screen(w)
+    Gl.color_mask(1, 1, 1, 1)
+    Gl.bind_framebuffer(FRAMEBUFFER, 0)
+    Gl.delete_framebuffer(f)
+    Gl.delete_texture(a)
+    bind(15, t)
+}
+/// Uploads the bitmap that waits in `slot`, and its alpha if `aw` is not 0.
+pub fn World.texture(mut w: World, slot: u32, wide: u32, high: u32, srgb: bool, tiled: bool, alpha: u32, aw: u32, ah: u32) -> u32 needs { Gl } {
+    let t: u32 = Gl.create_texture()
+    bind(15, t)
+    Gl.tex_storage(TEXTURE_2D, levels(wide, high), if srgb { SRGB8_ALPHA8 } else { RGBA8 }, wide, high)
+    Gl.tex_bitmap(TEXTURE_2D, slot)
+    if aw > 0 { w.put_alpha(t, wide, high, alpha, aw, ah) }
+    Gl.generate_mipmap(TEXTURE_2D)
+    Gl.tex_parameter(TEXTURE_2D, MIN_FILTER, LINEAR_MIPS)
+    let edge: u32 = if tiled { REPEAT } else { CLAMP_TO_EDGE }
+    Gl.tex_parameter(TEXTURE_2D, WRAP_S, edge)
+    Gl.tex_parameter(TEXTURE_2D, WRAP_T, edge)
+    if w.anisotropy > 0.0 { Gl.tex_parameter(TEXTURE_2D, ANISOTROPY, if w.coarse { 4u32 } else { 8u32 }) }
+    t
+}
+
+/// Undoes the differences column by column and joins the split bytes. `o` gets `stride` numbers per row.
+@overflow(wrap)
+priv fn undo(b: [u8], n: u64, k: u64, wide: u64, mut o: [u8], stride: u64) {
+    for c: u64 in 0..k {
+        let a: u32 = 0
+        let f: u64 = c * wide * n
+        for i: u64 in 0..n {
+            let v: u32 = b[f + i].to_u32()
+            if wide > 1 { v = v | (b[f + n + i].to_u32() << 8) }
+            if wide > 2 { v = v | (b[f + 2 * n + i].to_u32() << 16) | (b[f + 3 * n + i].to_u32() << 24) }
+            a = a + v
+            let at: u64 = (i * stride + c) * wide
+            o[at] = a.to_u8()
+            if wide > 1 { o[at + 1] = (a >> 8).to_u8() }
+            if wide > 2 {
+                o[at + 2] = (a >> 16).to_u8()
+                o[at + 3] = (a >> 24).to_u8()
+            }
+        }
+    }
+}
+/// One packed column set of the file, ready for the GPU.
+priv fn World.unpack(w: World, k: u32, n: u64, cols: u64, wide: u64, stride: u64) -> Vec<u8> fails { std.compress.deflate.Error } {
+    let (at, len): (u64, u64) = w.spans[k.to_u64()]
+    let size: u64 = n * cols * wide
+    let b: Vec<u8> = std.compress.deflate.inflate(w.pack.view_of()[at..at + len], std.compress.deflate.Options { max_out: size, max_blocks: std.u64.MAX, size_hint: size })?
+    if b.len() != size { fail std.compress.deflate.Error.Malformed }
+    let o: Vec<u8> = Vec.filled<u8>(n * stride * wide, 0)
+    undo(b, n, cols, wide, mut o, stride)
+    o
+}
+priv fn attribute(i: u32, data: [u8], size: u32, kind: u32, stride: u32) needs { Gl } {
+    Gl.bind_buffer(ARRAY_BUFFER, Gl.create_buffer())
+    Gl.buffer_data(ARRAY_BUFFER, data, STATIC_DRAW)
+    Gl.vertex_attrib(i, size, kind, 1, stride, 0)
+}
+/// Meshes `from` to `to`. A few at a time, so the page can keep breathing.
+pub fn World.build(mut w: World, from: u64, to: u64) needs { Gl } fails { std.compress.deflate.Error } {
+    for i: u64 in from..to {
+        if i >= w.batches.len() { break }
+        let s: [u32; 5] = w.batches[i].src
+        let (nv, ni): (u64, u64) = (w.batches[i].verts.to_u64(), w.batches[i].n.to_u64())
+        let (mapped, big): (bool, bool) = (w.batches[i].mapped, w.batches[i].kind == UNSIGNED_INT)
+        let v: u32 = Gl.create_vertex_array()
+        Gl.bind_vertex_array(v)
+        attribute(0, w.unpack(s[0], nv, 3, 2, 4)?, 4, UNSIGNED_SHORT, 0)
+        attribute(1, w.unpack(s[1], nv, 2, 2, 2)?, 2, SHORT, 0)
+        attribute(2, w.unpack(s[2], nv, 2, 2, 2)?, 2, UNSIGNED_SHORT, 0)
+        if mapped { attribute(3, w.unpack(s[3], nv, 2, 2, 2)?, 2, UNSIGNED_SHORT, 0) } else { attribute(3, w.unpack(s[3], nv, 4, 1, 4)?, 4, UNSIGNED_BYTE, 0) }
+        let b: u32 = Gl.create_buffer()
+        Gl.bind_buffer(ELEMENT_BUFFER, b)
+        Gl.buffer_data(ELEMENT_BUFFER, w.unpack(s[4], ni, 1, if big { 4 } else { 2 }, 1)?, STATIC_DRAW)
+        Gl.bind_vertex_array(0)
+        w.batches[i].vao = v
+        w.batches[i].index = b
+    }
+}
+/// The leaves of the trees: one small curved blade, drawn many times. Phones get half of them, a bit bigger.
+priv fn World.build_branches(mut w: World) needs { Gl } fails { std.compress.deflate.Error } {
+    let s: [u32; 4] = w.branches.src
+    let n: u64 = w.branches.all.to_u64()
+    let k: u32 = if w.coarse { 2 } else { 0 }
+    let v: u32 = Gl.create_vertex_array()
+    Gl.bind_vertex_array(v)
+    attribute(0, w.unpack(s[0], n, 3, 2, 4)?, 4, UNSIGNED_SHORT, 8 * k)
+    attribute(1, w.unpack(s[1], n, 4, 1, 4)?, 4, BYTE, 4 * k)
+    attribute(2, w.unpack(s[2], n, 4, 1, 4)?, 4, UNSIGNED_BYTE, 4 * k)
+    attribute(3, w.unpack(s[3], n, 1, 1, 1)?, 1, UNSIGNED_BYTE, k)
+    for i: u32 in 0..4 { Gl.vertex_divisor(i, 1) }
+    Gl.bind_vertex_array(0)
+    w.branches.vao = v
+    w.branches.leaf = if w.coarse { 1.38 } else { 1.0 }
+    w.branches.n = if w.coarse { w.branches.all >> 1 } else { w.branches.all }
+}
+priv fn read_f32(b: [u8], i: u64) -> f64 {
+    let k: u64 = i * 4
+    std.f32.from_bits(b[k].to_u32() | (b[k + 1].to_u32() << 8) | (b[k + 2].to_u32() << 16) | (b[k + 3].to_u32() << 24)).to_f64()
+}
+/// The lights of the city outside: two angles, size, rhythm and colour.
+priv fn World.build_lights(mut w: World) needs { Gl } fails { std.compress.deflate.Error } {
+    let (at, len): (u64, u64) = w.spans[w.lights_src.to_u64()]
+    let b: Vec<u8> = std.compress.deflate.inflate(w.pack.view_of()[at..at + len], std.compress.deflate.Options {})?
+    let n: u64 = b.len() / 32
+    let g: f64 = std.f64.PI / 180.0
+    let o: std.bytes.Bytes = std.bytes.Bytes.with_capacity(b.len())
+    for i: u64 in 0..n {
+        for k in [0u64, 1, 6, 7, 2, 3, 4, 5] {
+            let x: f64 = read_f32(b, i * 8 + k)
+            o.push_u32_le((if k < 2 { x * g } else { x }).to_f32().to_bits())
+        }
+    }
+    let v: u32 = Gl.create_vertex_array()
+    Gl.bind_vertex_array(v)
+    Gl.bind_buffer(ARRAY_BUFFER, Gl.create_buffer())
+    Gl.buffer_data(ARRAY_BUFFER, o, STATIC_DRAW)
+    for i: u32 in 0..2 { Gl.vertex_attrib(i, 4, FLOAT, 0, 32, 16 * i) }
+    Gl.bind_vertex_array(0)
+    w.lights = v
+    w.lights_n = n.to_u32()
+}
+/// Plain colours first, then textures, and the ones with a light map apart.
+priv const RANK: [u64; 5] = [2, 4, 0, 1, 3]
+/// Batches in the order that changes the GPU state the least: by program, by texture, by material.
+priv fn World.earlier(w: World, a: u32, b: u32) -> bool {
+    let (x, y) = (a.to_u64(), b.to_u64())
+    let (p, q): (u64, u64) = (RANK[w.batches[x].program], RANK[w.batches[y].program])
+    if p != q { return p < q }
+    let (i, j): (u64, u64) = (w.batches[x].mat, w.batches[y].mat)
+    if w.mats[i].tex != w.mats[j].tex { return w.mats[i].tex < w.mats[j].tex }
+    let n: str = "${w.mats[i].name}${w.batches[x].look % 2}"
+    let m: str = "${w.mats[j].name}${w.batches[y].look % 2}"
+    if n == m { a < b } else { before(n, m) }
+}
+pub fn World.finish(mut w: World) needs { Gl } fails { std.compress.deflate.Error } {
+    w.build_branches()?
+    w.build_lights()?
+    w.pack = []
+    let order: Vec<u32> = []
+    for i: u64 in 0..w.batches.len() {
+        // one by one, each into its place
+        let k: u64 = order.len()
+        order.push(i.to_u32())
+        while k > 0 && w.earlier(i.to_u32(), order[k - 1]) {
+            order[k] = order[k - 1]
+            k -= 1
+        }
+        order[k] = i.to_u32()
+    }
+    for g: u64 in 0..GROUPS {
+        let solid: Vec<u32> = []
+        let glass: Vec<u32> = []
+        for i in order {
+            let b = w.batches[i.to_u64()]
+            if b.group == g { if w.mats[b.mat].glass { glass.push(i) } else { solid.push(i) } }
+        }
+        w.solid.push(move solid)
+        w.glass.push(move glass)
+    }
+    let rank: Vec<u32> = Vec.filled<u32>(order.len(), 0)
+    for k: u64 in 0..order.len() { rank[order[k].to_u64()] = k.to_u32() }
+    w.rank = move rank
+    w.order = move order
+}

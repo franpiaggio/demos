@@ -1,0 +1,8 @@
+/// Velador: a moon over a building, a room, a lamp, and the same building again. This is the whole engine.
+Package {
+    name: "velador"
+    src: "."
+    entry: "velador.raiz"
+    caps: []
+    ffi: Ffi { symbols: ["gl_*", "host_*", "v_*"], common: Link { ld_flags: ["--allow-undefined"] } }
+}
