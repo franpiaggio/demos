@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#000000">
 <title>Péndola · Space</title>
-<meta name="description" content="Un peso de hormigón del tamaño de una montaña va y viene colgado de un cable, y su punta deja cañones en un desierto de sal. Desde arriba se ve el dibujo entero. Una sola toma de 54 segundos en WebGL 2, en bucle.">
+<meta name="description" content="Un peso de hormigón del tamaño de una montaña va y viene colgado de un cable, y su punta deja cañones en un desierto de sal. Desde arriba se ve el dibujo entero. Una sola toma de 36 segundos en WebGL 2, en bucle.">
 <meta property="og:image" content="https://franpiaggio.github.io/demos/space/pendola/cover.jpg">
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
@@ -486,7 +486,8 @@ const BLOQUE=8,CANT='#define PASOS 96\n#define SOMBRAS 18\n#define PARADAS 12\n#
 const PRE=vista('previa','',CANT+src('forma')+src('comun')),ESC=vista('escena','',CANT+src('azar')+src('forma')+src('comun'),OUT2),EST=vista('estrella',''),NAV=vista('nave','','',OUT2),TIE=vista('tiempo','');
 const BRI=prog(HEAD+OUT+src('brillo'),null,'brillo'),FIN=prog(HEAD+OUT+src('color')+src('final'),null,'final');
 // ---- el péndulo. Da menos de una vuelta por bucle: al terminar, el chico está justo donde estaba el grande al empezar
-const KE=48,YD=.960417,YT=-2.62,HK=97.9,AF=8.6,BF=2,KF=12,PSI=-.0576,LT=HK+.34,LOOP=54,FI0=33,VEL=237/LOOP;
+// LOOP: lo que dura la vuelta en segundos del guion. DURA: en cuántos segundos de verdad se pasa
+const KE=48,YD=.960417,YT=-2.62,HK=97.9,AF=8.6,BF=2,KF=12,PSI=-.0576,LT=HK+.34,LOOP=54,DURA=36,FI0=33,VEL=237/LOOP;
 const figura=f=>{const p=f/KF+PSI,c=Math.cos(p),s=Math.sin(p),x=AF*Math.cos(f),z=BF*Math.sin(f);return [x*c-z*s,x*s+z*c]};
 function pendulo(u,derecho=0){
  const fi=(FI0+u*VEL)*rad,[x0,z0]=figura(fi),h=.004,a=figura(fi-h),b=figura(fi+h),vx=(b[0]-a[0])/2/h,vz=(b[1]-a[1])/2/h,ax=(a[0]+b[0]-2*x0)/h/h,az=(a[1]+b[1]-2*z0)/h/h,ve=Math.hypot(vx,vz),v=[x0/LT,-Math.sqrt(LT*LT-x0*x0-z0*z0)/LT,z0/LT],c=mas([0,HK,0],v,LT+YT),y=norma(mez(v.map(k=>-k),[0,1,0],derecho)),x=norma(mas([1,0,0],y,-y[0]));
@@ -499,58 +500,65 @@ function asoma(o,{c,y},S){
 }
 const por2=(P,p)=>porT(P.G,p).map(v=>v*KE);
 const porT=(G,v)=>G.map(e=>punto(e,v)),por=(G,v)=>[0,1,2].map(i=>G[0][i]*v[0]+G[1][i]*v[1]+G[2][i]*v[2]);
-// ---- la toma. Dos recorridos que se empalman: uno pegado al suelo del cuenco, y otro que baja en espiral hacia el cuenco de arriba del peso.
-// Como los dos cuencos son iguales, donde termina uno empieza el otro
-// segundo, x, altura, z, a dónde mira respecto del centro del peso (x, y, z), lente, exposición
+// ---- la toma. Dos recorridos que se empalman: uno a ras del suelo del cuenco, y otro que cae en espiral hacia el cuenco de arriba del peso.
+// Como los dos cuencos son iguales, donde termina uno empieza el otro. La cámara se inclina en las curvas, como un avión
+// segundo del guion, x, altura, z, a dónde mira respecto del centro del peso (x, y, z), lente, exposición, inclinación en grados
 const SUELO=[
- [-5,-10.9,1.85,-1.75, 0,.50,-.5, 1.25,.92],
- [0,-9.35,1.30,-1.30, 0,.42,-.4, 1.22,.95],
- [4.5,-7.0,.98,-.75, 0,.15,-.45, 1.14,1.05],
- [8.5,-4.7,.74,-.15, 0,-.35,-.5, 1.0,1.2],
- [11.5,-3.1,.58,.25, -.05,-.75,-.35, .89,1.35],
- [14,-2.15,.50,.35, -.25,-.45,-.15, .76,1.5],
- [16,-1.75,.62,.28, -.05,-.15,0, .70,1.45],
- [18,-.75,1.02,.22, .25,-.45,0, .73,1.25],
- [20,.9,1.68,.10, .7,-1.05,-.2, .78,1.12],
- [22,2.7,3.0,-.1, 1.6,-1.7,-.3, .82,1.05],
- [24.5,3.9,7.2,-.35, 3.0,-2.2,-.2, .85,1.0],
- [27,3.7,14,-.55, 4.2,-2.4,.2, .87,1.0],
- [29.5,3.2,18.2,-.9, 4.6,-2.4,.4, .88,1.0],
- [33,3.5,22,-1.6, 5.0,-2.4,.6, .9,1.0],
+ [-6,-17.6,4.7,4.9, 0,.50,-.5, 1.24,.92, -4],
+ [-3,-12.4,1.80,-.10, 0,.46,-.45, 1.22,.93, -6],
+ [0,-9.45,.92,-1.22, 0,.40,-.4, 1.20,.95, -3],
+ [3,-7.45,.62,-.66, 0,.25,-.42, 1.13,1.02, 0],
+ [6,-5.60,.52,-.20, 0,-.02,-.47, 1.05,1.12, -3],
+ [9,-3.98,.54,.12, 0,-.42,-.5, .97,1.24, -5],
+ [11.3,-2.98,.55,.26, -.05,-.78,-.40, .88,1.36, -7],
+ [13.4,-2.28,.56,.30, -.2,-.66,-.24, .78,1.48, -8],
+ [15.3,-1.66,.66,.24, -.08,-.44,-.08, .72,1.46, -6],
+ [17,-.90,.88,.08, .15,-.40,0, .73,1.31, -3],
+ [18.8,.24,1.16,-.30, .5,-.80,-.1, .77,1.17, 1],
+ [20.6,1.55,1.85,-1.0, 1.3,-1.45,-.2, .82,1.07, 4],
+ [22.4,2.95,4.4,-2.1, 2.4,-1.95,-.2, .85,1.0, 7],
+ [24.2,4.1,10.5,-3.0, 3.5,-2.3,0, .87,1.0, 7],
+ [26,4.75,16.8,-3.1, 4.3,-2.4,.3, .88,1.0, 5],
+ [28,4.8,20.6,-2.4, 4.7,-2.4,.45, .88,1.0, 3],
+ [31,4.4,22.5,-1.2, 5.0,-2.4,.6, .9,1.0, 0],
 ];
-// segundos que faltan, giro, altura en grados, distancia; a dónde mira (x, y, z) en medidas del cuenco; lente, exposición
+// segundos que faltan, giro, altura en grados, distancia; a dónde mira (x, y, z) en medidas del cuenco chico; lente, exposición, inclinación
 const BAJADA=[
- [-30,-2,60,1150, 120,-90,0, .88,1.0],
- [-25.5,3,57,860, 170,-90,0, .88,1.0],
- [-20.5,14,53,400, 40,-50,0, .95,1.0],
- [-16,44,47,165, 0,-20,0, 1.0,1.0],
- [-11.5,96,37,62, 0,-3,0, 1.02,1.0],
- [-8.4,134,27,32, 0,0,0, 1.05,1.0],
- [-5,166,15.5,16.5, 2.8,.5,.2, 1.13,.98],
- [-2,184,9.3,11.1, 6.2,2.1,.35, 1.20,.95],
- [1,187.6,7.8,9.0, 6.84,2.90,.82, 1.21,.96],
- [5,185.7,8.0,6.8, 4.9,2.6,1.3, 1.13,1.06],
+ [-31,-26,62,1180, 150,-100,0, .88,1.0, 5],
+ [-27,-14,61,1060, 175,-95,0, .88,1.0, 3],
+ [-23.5,0,58.5,800, 140,-80,0, .90,1.0, -1],
+ [-20,20,55,470, 60,-52,0, .94,1.0, -6],
+ [-17,46,50,236, 10,-26,0, .97,1.0, -10],
+ [-14,80,42,111, 0,-9,0, 1.0,1.0, -11],
+ [-11,114,32.5,55, 0,-2,0, 1.02,1.0, -9],
+ [-8.2,142,22.5,30.5, .3,0,0, 1.05,1.0, -5],
+ [-5.4,165,14,18.4, 2.6,.6,.2, 1.11,.98, -4],
+ [-2.6,180,8.1,12.4, 5.7,1.8,.35, 1.18,.95, -6],
+ [0,187.3,5.5,9.6, 6.9,2.86,.60, 1.20,.95, -3],
+ [3,185.0,4.7,7.5, 5.8,2.72,1.05, 1.13,1.02, 0],
+ [6,182.0,5.3,5.62, 4.3,2.38,1.33, 1.05,1.12, -3],
 ];
+const pasa=(a,b,x)=>{x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*x*(x*(6*x-15)+10)};
 function tramo(K,T,j,f){const n=K.length,v=i=>K[Math.min(n-1,Math.max(0,i))],z=(k)=>f?f(k[j]):k[j];let i=0;while(i<n-2&&K[i+1][0]<=T)i++;const a=v(i-1),b=v(i),c=v(i+1),d=v(i+2),h=c[0]-b[0],u=(T-b[0])/h,m=(z(c)-z(a))/(c[0]-a[0])*h,q=(z(d)-z(b))/(d[0]-b[0]||1)*h,u2=u*u,u3=u2*u;return (2*u3-3*u2+1)*z(b)+(u3-2*u2+u)*m+(-2*u3+3*u2)*z(c)+(u3-u2)*q}
 const derecho=T=>sua(-20,-3,T-LOOP);
 // un momento cualquiera del recorrido, en medidas del cuenco. u<0: todavía está bajando
-const lugar=u=>{const q=[.12,.23,.30,.23,.12].map((w,i)=>[w,crudo(u+(i-2)*.24)]),s=f=>q.reduce((a,[w,x])=>a+w*f(x),0);return {p:[0,1,2].map(i=>s(x=>x.p[i])),m:[0,1,2].map(i=>s(x=>x.m[i])),f:s(x=>x.f),x:s(x=>x.x)}};
+const PESOS=[.05,.12,.20,.26,.20,.12,.05],lugar=u=>{const q=PESOS.map((w,i)=>[w,crudo(u+(i-3)*.26)]),s=f=>q.reduce((a,[w,x])=>a+w*f(x),0);return {p:[0,1,2].map(i=>s(x=>x.p[i])),m:[0,1,2].map(i=>s(x=>x.m[i])),f:s(x=>x.f),x:s(x=>x.x),r:s(x=>x.r)}};
 function crudo(u){
  let A=null,B=null;
- if(u<4){const r=Math.exp(tramo(BAJADA,u,3,Math.log)),e=esfera(tramo(BAJADA,u,2),tramo(BAJADA,u,1)).map(v=>v*r);A={p:e,m:[4,5,6].map(j=>tramo(BAJADA,u,j)),f:Math.exp(tramo(BAJADA,u,7,Math.log)),x:Math.exp(tramo(BAJADA,u,8,Math.log))}}
- if(u>-4){const p=[tramo(SUELO,u,1),Math.exp(tramo(SUELO,u,2,Math.log)),tramo(SUELO,u,3)];B={p,m:mas(pendulo(u).c,[4,5,6].map(j=>tramo(SUELO,u,j))),f:Math.exp(tramo(SUELO,u,7,Math.log)),x:Math.exp(tramo(SUELO,u,8,Math.log))}}
- return A&&B?junta(A,B,sua(-4,4,u)):A||B;
+ if(u<4){const r=Math.exp(tramo(BAJADA,u,3,Math.log)),e=esfera(tramo(BAJADA,u,2),tramo(BAJADA,u,1)).map(v=>v*r);A={p:e,m:[4,5,6].map(j=>tramo(BAJADA,u,j)),f:Math.exp(tramo(BAJADA,u,7,Math.log)),x:Math.exp(tramo(BAJADA,u,8,Math.log)),r:tramo(BAJADA,u,9)*rad}}
+ if(u>-4){const p=[tramo(SUELO,u,1),Math.exp(tramo(SUELO,u,2,Math.log)),tramo(SUELO,u,3)];B={p,m:mas(pendulo(u).c,[4,5,6].map(j=>tramo(SUELO,u,j))),f:Math.exp(tramo(SUELO,u,7,Math.log)),x:Math.exp(tramo(SUELO,u,8,Math.log)),r:tramo(SUELO,u,9)*rad}}
+ return A&&B?junta(A,B,pasa(-4,4,u)):A||B;
 }
-const junta=(a,b,w)=>({p:mez(a.p,b.p,w),m:mez(a.m,b.m,w),f:a.f+(b.f-a.f)*w,x:a.x+(b.x-a.x)*w});
+const junta=(a,b,w)=>({p:mez(a.p,b.p,w),m:mez(a.m,b.m,w),f:a.f+(b.f-a.f)*w,x:a.x+(b.x-a.x)*w,r:a.r+(b.r-a.r)*w});
 function toma(T){
- const w=sua(22,31,T);if(w<=0)return lugar(T);const b=lugar(T-LOOP),P=pendulo(T,derecho(T)),a=v=>mas(P.techo,por(P.G,v),1/KE),q={...b,p:a(b.p),m:a(b.m)};return w>=1?q:junta(lugar(T),q,w);
+ const w=pasa(22.5,31,T);if(w<=0)return lugar(T);const b=lugar(T-LOOP),P=pendulo(T,derecho(T)),a=v=>mas(P.techo,por(P.G,v),1/KE),q={...b,p:a(b.p),m:a(b.m)};return w>=1?q:junta(lugar(T),q,w);
 }
 // La nave: te pasa por arriba, se va hasta el peso y entra en la galería del cinturón
 const NAVE=[[-1,-12.6,2.0,-1.95],[.6,-10.2,1.68,-1.42],[1.6,-8.62,1.50,-1.06],[2.4,-7.36,1.43,-.78],[3.4,-5.86,1.42,-.42],[4.8,-4.0,1.50,.10],[6.6,-2.06,1.66,.78],[8.6,-.5,1.86,1.42],[10.6,.42,2.04,1.93],[12,.6,2.05,2.0]];
 function flota(T){if(T>10.6)return [];const en=u=>[1,2,3].map(j=>tramo(NAVE,u,j)),a=en(T-.15),b=en(T+.15),eje=norma(menos(b,a)),l=norma(cruz(eje,[.06,1,.18]));return [{p:en(T),e:[eje,cruz(l,eje),l],t:.085,v:1-sua(9.9,10.6,T)}]}
 function estado(T,alto=0){
  T=((T%LOOP)+LOOP)%LOOP;const u=T-LOOP,peso=pendulo(T,derecho(T)),chico=pendulo(u),e=toma(T),esc=Math.pow(KE,-sua(-15,-1,u));
- return {T,peso,chico,cam:e.p,hacia:menos(e.m,e.p),f:e.f*(1-.17*(1-alto)*sua(5,11,T)*(1-sua(20,24,T))),rol:0,x:e.x,yaw:0,pit:0,cu:u>-23?3:2,esc,bru:[1,sua(-23,-13,u)],naves:flota(T)};
+ return {T,peso,chico,cam:e.p,hacia:menos(e.m,e.p),f:e.f*(1-.17*(1-alto)*sua(5,11,T)*(1-sua(20,24,T))),rol:e.r,x:e.x,yaw:0,pit:0,cu:u>-23?3:2,esc,bru:[1,sua(-23,-13,u)],naves:flota(T)};
 }
 let antes=null,giro=0;
 // nuevo: olvida lo que venía sumando
@@ -571,7 +579,7 @@ function dibujar(e,W,H,cuadro,nuevo){
  gl.bindFramebuffer(gl.FRAMEBUFFER,luz.fb);mezcla('suma');gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,lejosT);
  for(let k=e.cu>2?1:0;k>=0;k--){set(PUE,{...g,iLejos:3,iK:k,iFuerza:1.5/e.x});gl.drawArrays(gl.POINTS,0,PUEBLOS)}
  for(let b=e.cu-1;b>=0;b--){set(BAL,{...g,iLejos:3,iB:b,iFuerza:1/e.x});gl.drawArrays(gl.POINTS,0,b?58:41)}
- const ver=asoma(e.cam,P,S)*asoma(por2(P,pos),Q,porT(P.G,S));
+ const ver=(e.esc<.03?1:asoma(e.cam,P,S))*asoma(por2(P,pos),Q,porT(P.G,S));   // al ras del cuenco chico, el peso que está abajo no puede taparla
  if(ver>0&&punto(S,B[2])>.3){gl.bindFramebuffer(gl.FRAMEBUFFER,luz.fb);mezcla('suma');set(EST,{...g,iVer:ver});todo()}
  // sumar con lo anterior
  const de=paso[giro&1],a=paso[giro&1^1];medida(a,luz.w,luz.h);a.uso=[W,H];mezcla();hacia(a,W,H);const v=antes&&!nuevo&&de.w===a.w&&de.h===a.h?antes:null;
@@ -590,8 +598,8 @@ function terminar(e,W,H,cuadro,luz){
  const cw=canvas.width,ch=canvas.height;hacia(null,cw,ch);set(FIN,{iUso:luz.uso,iResolution:[cw,ch,1],iLuz:0,iBrillo:1,iExp:e.x,iNiebla:e.b||.08,iCuadro:cuadro%64});gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,luz.tex);todo();
 }
 // ---- página: tamaño, ritmo, gestos
-const MAX=coarse?2.6e6:3.7e6,PISO=.45,FIJO=.12,RITMO=Math.min(3,Math.max(.25,parseFloat(query.get('ritmo'))||1)),MOMENTOS=[0,6.5,12.5,16.5,20.5,27,35,41,46.5,51];
-let segundos=(parseFloat(location.hash.slice(1))||0)%LOOP,pausa=matchMedia('(prefers-reduced-motion: reduce)').matches,ultimo=0,quieto=0,lento=false,cambio=-1e4,escala=0,ancho=0,holgura=1,tardo=16.7;
+const MAX=coarse?2.6e6:3.7e6,PISO=.45,FIJO=.12,RITMO=LOOP/DURA*Math.min(3,Math.max(.25,parseFloat(query.get('ritmo'))||1)),MOMENTOS=[0,6.5,12.5,16.5,20.5,27,35,41,46.5,51];
+let segundos=(parseFloat(location.hash.slice(1))||0)*LOOP/DURA%LOOP,pausa=matchMedia('(prefers-reduced-motion: reduce)').matches,ultimo=0,quieto=0,lento=false,cambio=-1e4,escala=0,ancho=0,holgura=1,tardo=16.7;
 let ultT=-9,mira=[0,0],meta=[0,0],dedo=null;if(pausa&&!segundos)segundos=7;
 // Lo que se calcula que tarda cada momento a tamaño completo, en milisegundos, en una placa como la M2 Pro. Al abrir se ve cuánto más rápida o más lenta es la
 // de este equipo, y mientras corre se corrige con lo que tarda cada cuadro
