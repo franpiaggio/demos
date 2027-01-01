@@ -65,9 +65,9 @@ const env={
 const DATA='../datos/',STAMP='?v=777aa136';
 async function get(u,tell){const r=await fetch(DATA+u+STAMP);if(!r.ok)throw new Error('Missing '+u);if(!r.body||!tell){const b=await r.arrayBuffer();tell&&tell(b.byteLength);return new Uint8Array(b)}const rd=r.body.getReader(),P=[];let n=0;for(;;){const {done,value}=await rd.read();if(done)break;P.push(value);n+=value.length;tell(value.length)}const o=new Uint8Array(n);let k=0;for(const p of P){o.set(p,k);k+=p.length}return o}
 async function load(progress){
- let got=0,total=2e7;const add=n=>{got+=n;progress(Math.min(1,got/total)*.92)},file=get('mallas.json',add),wasm=fetch('velador.wasm?v=15918ea7').then(r=>{if(!r.ok)throw new Error('Missing velador.wasm');return r.arrayBuffer()});file.catch(()=>{});
+ let got=0,total=2e7;const add=n=>{got+=n;progress(Math.min(1,got/total)*.92)},file=get('mallas.json',add),wasm=fetch('velador.wasm?v=1178d5cc').then(r=>{if(!r.ok)throw new Error('Missing velador.wasm');return r.arrayBuffer()});file.catch(()=>{});
  E=(await WebAssembly.instantiate(await wasm,{env})).instance.exports;if(E.__wasm_call_ctors)E.__wasm_call_ctors();
- h=E.v_new(coarse|!!floats<<1|!!clock<<2|matchMedia('(prefers-reduced-motion: reduce)').matches<<3,aniso?8:0,parseFloat(location.hash.replace(/^#(t=)?/,''))||2.1,Math.min(3,Math.max(.25,parseFloat(query.get('speed'))||1)));
+ h=E.v_new(coarse|!!floats<<1|!!clock<<2|matchMedia('(prefers-reduced-motion: reduce)').matches<<3,aniso?8:0,parseFloat(location.hash.replace(/^#(t=)?/,''))||1.91,Math.min(3,Math.max(.25,parseFloat(query.get('speed'))||1)));
  const f=await file,n=f.length,p=E.blood_alloc(n,16)>>>0;bytes(p,n).set(f);const bad=E.v_read(h,p,n);E.blood_free(p,n);if(bad)throw new Error('The meshes file is broken');
  const q=E.blood_alloc(65536,16)>>>0,W=JSON.parse(text(q,E.v_wish(h,q,65536)));E.blood_free(q,65536);total=got+W.bytes;add(0);
  // on phones, textures at half size
@@ -93,7 +93,7 @@ function hands(){
 }
 // ---- debug mode: with ?debug in the address or with the D key. The panel downloads only when needed
 let panel=null;
-async function debug(){panel=panel||import('./debug.js?'+Date.parse(document.lastModified)).then(m=>m.default({E,h,gl,canvas,floats:(p,n)=>new Float32Array(E.memory.buffer,p,n),doubles:(p,n)=>new Float64Array(E.memory.buffer,p,n)}));lab=await panel;lab.open()}
+async function debug(){panel=panel||import('./debug.js?'+Date.parse(document.lastModified)).then(m=>m.default({E,h,canvas,pill:DEBUG,doubles:(p,n)=>new Float64Array(E.memory.buffer,p,n)}));lab=await panel;lab.open()}
 const fail=(e,t)=>{bar.remove();note.textContent=t||'The piece could not start on this device.';note.hidden=false;console.error(e)};
 async function start(){
  try{await load(x=>{bar.style.width=100*x+'px'})}catch(e){fail(e,e instanceof WebAssembly.CompileError?'This browser is too old for the piece.':'The data could not be downloaded. Try reloading.');return}

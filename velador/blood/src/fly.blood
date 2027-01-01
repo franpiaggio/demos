@@ -42,7 +42,7 @@ pub struct Fly {
 }
 pub fn Shot.nothing() -> Shot {
     Shot {
-        t: 0.0, u: 0.0, eye: ZERO, yaw: 0.0, pitch: 0.0, look: (0.0, 0.0), focus: 1.0, hole: 0.0, glow: 0.017, light: 1.0, lens: 1.0, alone: 0.0,
+        t: 0.0, u: 0.0, wind: 0.0, eye: ZERO, yaw: 0.0, pitch: 0.0, look: (0.0, 0.0), focus: 1.0, hole: 0.0, glow: 0.017, light: 1.0, lens: 1.0, alone: 0.0,
         free: false, still: false, near: 0.0, haze: HAZE, from: 0.0
     }
 }

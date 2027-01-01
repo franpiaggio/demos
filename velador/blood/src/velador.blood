@@ -12,7 +12,7 @@ pub fn v_new(bits: u32, anisotropy: f64, seconds: f64, rhythm: f64) -> u64 needs
     let empty: u32 = Gl.create_vertex_array()
     std.hot.box_new<Engine>(Engine {
         world: World.empty(coarse, anisotropy, move programs, empty), take: Take.new(), dark: Darkroom.new((bits & 2) != 0), first: Series.new(), lab: Lab.new(),
-        pace: Pace.new(coarse, (bits & 4) != 0, (bits & 8) != 0, rem(seconds, LOOP), rhythm), tally: Tally { on: false, calls: 0, tris: 0 }, full: (0, 0)
+        pace: Pace.new(coarse, (bits & 4) != 0, (bits & 8) != 0, rem(seconds * PACE, LOOP), rhythm), tally: Tally { on: false, calls: 0, tris: 0 }, full: (0, 0)
     })
 }
 /// Reads the header of the meshes file. 0 if everything is fine.
@@ -122,7 +122,7 @@ pub fn v_do(h: u64, what: u32) {
 @export("v_seek")
 pub fn v_seek(h: u64, t: f64) {
     let e: Engine = std.hot.box_take<Engine>(h)
-    e.pace.go(t)
+    e.pace.go(t * PACE)
     std.hot.box_put<Engine>(h, move e)
 }
 
@@ -149,13 +149,13 @@ pub fn v_lab_ready(h: u64) -> u32 needs { Gl } {
     std.hot.box_put<Engine>(h, move e)
     r
 }
+/// Opens or closes the panel. If the camera is on its way back, it gets there first.
 @export("v_lab_open")
 pub fn v_lab_open(h: u64, on: u32) {
     let e: Engine = std.hot.box_take<Engine>(h)
-    e.lab.on = on != 0
+    if on != 0 { e.lab.leaving = false } else { e.lab.leaving = e.lab.fly.back > 0.0 }
+    e.lab.on = on != 0 || e.lab.leaving
     e.lab.stale = true
-    e.lab.fly.on = false
-    e.lab.fly.back = 0.0
     e.pace.idle = 0
     std.hot.box_put<Engine>(h, move e)
 }
@@ -180,10 +180,12 @@ pub fn v_fly(h: u64, on: u32) needs { Host } {
         e.lab.fly.release(s)
         e.lab.fly.on = true
         e.pace.look = (0.0, 0.0)
-    } else {
+        e.pace.keep()
+    } else if e.lab.fly.on {
         e.lab.fly.on = false
         e.lab.fly.back = 1.0
         e.lab.fly.rest()
+        e.pace.recall()
     }
     e.lab.stale = true
     e.pace.idle = 0
@@ -198,6 +200,7 @@ pub fn v_fly_from(h: u64, x: f64, y: f64, z: f64, yaw: f64, pitch: f64, far: f64
     e.lab.fly.place(v3(x, y, z).along(back, far), yaw, pitch, far)
     e.lab.fly.on = true
     e.pace.look = (0.0, 0.0)
+    e.pace.keep()
     e.lab.stale = true
     e.pace.idle = 0
     std.hot.box_put<Engine>(h, move e)
@@ -233,17 +236,16 @@ pub fn v_reshape(h: u64) {
     e.pace.idle = 0
     std.hot.box_put<Engine>(h, move e)
 }
-/// What the panel shows: second, paused, width drawn, canvas, clock, milliseconds, calls, triangles, flying, position,
-/// heading, tilt, milliseconds of processor. And how long each part of the take took.
+/// What the panel shows: second, seconds in a lap, paused, whether the GPU lends its clock, milliseconds of the GPU and of
+/// the processor, draw calls, triangles, and the free camera: position, heading and tilt.
 @export("v_state")
-pub fn v_state(h: u64, mut out: [f64], mut times: [f32]) {
+pub fn v_state(h: u64, mut out: [f64]) {
     let e: Engine = std.hot.box_take<Engine>(h)
     let c: V3 = e.lab.fly.eye
-    let v: [f64; 16] = [
-        e.pace.seconds, if e.pace.paused { 1.0 } else { 0.0 }, e.pace.wide.to_f64(), e.full.0.to_f64(), e.full.1.to_f64(), if e.pace.clock { 1.0 } else { 0.0 }, e.lab.last_ms,
-        e.tally.calls.to_f64(), e.tally.tris.to_f64(), if e.lab.fly.on { 1.0 } else { 0.0 }, c.x, c.y, c.z, e.lab.fly.yaw, e.lab.fly.pitch, e.pace.cpu
+    let v: [f64; 13] = [
+        e.pace.seconds / PACE, LOOP / PACE, if e.pace.paused { 1.0 } else { 0.0 }, if e.pace.clock { 1.0 } else { 0.0 }, e.lab.last_ms, e.pace.cpu,
+        e.tally.calls.to_f64(), e.tally.tris.to_f64(), c.x, c.y, c.z, e.lab.fly.yaw, e.lab.fly.pitch
     ]
-    for i: u64 in 0..16 { if i < out.len() { out[i] = v[i] } }
-    for i: u64 in 0..BARS { if i < times.len() { times[i] = e.lab.times[i] } }
+    for i: u64 in 0..13 { if i < out.len() { out[i] = v[i] } }
     std.hot.box_put<Engine>(h, move e)
 }

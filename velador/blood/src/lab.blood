@@ -17,7 +17,6 @@ pub const L_DOF: u32 = 32
 pub const L_BLOOM: u32 = 64
 pub const L_AA: u32 = 128
 
-pub const BARS: u64 = 220
 priv const STEPS: u32 = 520
 /// Colour of the far windows and of the background in each flat view, in linear light.
 priv const FLAT: [f64; 30] = [
@@ -49,14 +48,15 @@ pub struct Lab {
     priv path: u32
     priv marker: u32
     priv marker_buffer: u32
-    pub times: [f32; 220]
+    /// The panel closed while the camera was on its way back.
+    pub leaving: bool
     pub last_ms: f64
 }
 
 pub fn Lab.new() -> Lab {
     Lab {
         on: false, view: V_WIRE, compare: true, split: 0.5, off: 0, programs: [], edges: [], flat: false, window: ZERO, ground: ZERO, stale: true,
-        second: Series.new(), film: Shot.nothing(), fly: Fly.new(), path: 0, marker: 0, marker_buffer: 0, times: [0.0; 220], last_ms: 0.0
+        second: Series.new(), film: Shot.nothing(), fly: Fly.new(), path: 0, marker: 0, marker_buffer: 0, leaving: false, last_ms: 0.0
     }
 }
 pub fn Lab.without(l: Lab, k: u32) -> bool { l.on && (l.off & k) != 0 }
@@ -69,7 +69,7 @@ pub fn Lab.wipe(l: Lab) needs { Gl } {
 }
 /// What the layers change in the picture.
 pub fn Lab.ink(l: Lab, w: World, e: Shot) -> Ink {
-    let k: Ink = Ink { moon: MOONLIGHT, time: e.u, spin: e.u * 2.0 * std.f64.PI * 20.0, alone: e.alone, ..Ink.new(w) }
+    let k: Ink = Ink { moon: MOONLIGHT, time: e.wind, spin: e.wind * 2.0 * std.f64.PI * 20.0, alone: e.alone, ..Ink.new(w) }
     if !l.on { return k }
     k.views = true
     k.keep = (if l.without(L_TEXTURES) { 0.0 } else { 1.0 }, if l.without(L_BAKED) { 0.0 } else { 1.0 })
@@ -144,11 +144,8 @@ pub fn Lab.overlay(mut l: Lab, w: World, mut c: Tally, mut raw: Target, e: Shot,
     c.on = false
 }
 
-/// A frame took `ms` at second t.
-pub fn Lab.timed(mut l: Lab, t: f64, ms: f64) {
-    let i: u64 = floor(t / LOOP * BARS.to_f64()).to_u64() % BARS
-    let b: f64 = l.times[i].to_f64()
-    l.times[i] = (if b != 0.0 { b + (ms - b) * 0.35 } else { ms }).to_f32()
+/// A frame took the GPU this long.
+pub fn Lab.timed(mut l: Lab, ms: f64) {
     l.last_ms = if l.last_ms != 0.0 { l.last_ms + (ms - l.last_ms) * 0.12 } else { ms }
 }
 
@@ -195,6 +192,11 @@ pub fn Lab.draw_path(mut l: Lab, w: World, mut c: Tally, v: View, shot: Shot) ne
     let e: Shot = l.film
     let (right, up, back) = axes(e.yaw, e.pitch)
     let far: f64 = from_center(e.eye)
+    // it shows up as the camera leaves it, so the picture does not change at the start
+    let away: f64 = 1.0
+    for j: i32 in -1..2 { away = std.f64.min(away, v.level(j).eye.sub(e.eye).len() / far) }
+    let seen: f64 = (if l.fly.on { 1.0 } else { l.fly.back }) * smooth(0.06, 0.40, away)
+    if seen < 0.004 { return }
     let z: f64 = 0.085 * far
     let (fw, fh): (f64, f64) = (l.fly.full.0.to_f64(), l.fly.full.1.to_f64())
     let f: f64 = e.lens / (1.0 + (fw / fh + fh / fw) / (64.0 * e.lens * e.lens))
@@ -211,7 +213,7 @@ pub fn Lab.draw_path(mut l: Lab, w: World, mut c: Tally, v: View, shot: Shot) ne
     }
     Gl.bind_buffer(ARRAY_BUFFER, l.marker_buffer)
     Gl.buffer_sub_data(ARRAY_BUFFER, 0, s)
-    let bright: f64 = (if l.fly.on { 1.0 } else { l.fly.back }) * (if l.flat { 1.0 } else { 1.5 / l.fly.last.light })
+    let bright: f64 = seen * (if l.flat { 1.0 } else { 1.5 / l.fly.last.light })
     let p = l.programs[7]
     for j: i32 in -1..2 {
         let o: View = v.level(j)

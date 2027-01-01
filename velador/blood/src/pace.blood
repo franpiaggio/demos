@@ -1,6 +1,8 @@
 /// Pace: how big each frame can be drawn so that it arrives on time, the clock of the take and the finger of the visitor.
 namespace velador
 
+/// The take has 44 seconds and goes by in 40.
+pub const PACE: f64 = 1.1
 priv const LEAST_SIZE: f64 = 0.45
 /// Part of the cost of a frame that does not depend on its size.
 priv const FIXED: f64 = 0.30
@@ -27,6 +29,8 @@ pub struct Pace {
     pub seconds: f64
     pub paused: bool
     pub rhythm: f64
+    /// How far ahead of the take the clock of the world is. The take waits while the camera flies, the world does not.
+    priv ahead: f64
     priv most: f64
     priv last: f64
     pub idle: u32
@@ -47,6 +51,7 @@ pub struct Pace {
     priv from: (f64, f64)
     priv since: f64
     priv costs: [f64; 10]
+    priv kept: [f64; 10]
     priv known: [bool; 10]
     pub clock: bool
     priv silent: u32
@@ -55,9 +60,9 @@ pub struct Pace {
 }
 pub fn Pace.new(coarse: bool, clock: bool, paused: bool, seconds: f64, rhythm: f64) -> Pace {
     Pace {
-        seconds: seconds, paused: paused, rhythm: rhythm, most: if coarse { 2000000.0 } else { 3700000.0 }, last: 0.0, idle: 0, slow: false, changed: -10000.0, scale: 0.0,
+        seconds: seconds, paused: paused, rhythm: rhythm, ahead: 0.0, most: if coarse { 2000000.0 } else { 3700000.0 }, last: 0.0, idle: 0, slow: false, changed: -10000.0, scale: 0.0,
         wide: 0, slack: 1.0, took: 16.7, cpu: 0.0, last_t: -9.0, look: (0.0, 0.0), goal: (0.0, 0.0), touch: false, dragging: false, holding: false, from: (0.0, 0.0), since: 0.0,
-        costs: [11.0, 11.0, 11.0, 12.0, 10.0, 9.0, 10.0, 11.0, 11.0, 11.0], known: [false; 10], clock: clock, silent: 0, asked: [], polls: []
+        costs: [11.0, 11.0, 11.0, 12.0, 10.0, 9.0, 10.0, 11.0, 11.0, 11.0], kept: [11.0; 10], known: [false; 10], clock: clock, silent: 0, asked: [], polls: []
     }
 }
 /// The stretch of the take where t is, and how far along.
@@ -125,6 +130,7 @@ pub fn Engine.picture(mut e: Engine, s: Shot, w: u32, h: u32, tick: u64, fresh: 
 /// The camera of this frame: the take, the free one, or the way back.
 pub fn Engine.camera(mut e: Engine, t: f64) -> Shot needs { Host } {
     let s: Shot = Shot { look: e.pace.look, ..e.shot(t) }
+    if e.pace.ahead != 0.0 { s.wind = rem(s.t + e.pace.ahead, LOOP) / LOOP }
     if !e.lab.on { return s }
     let form: f64 = e.form()
     e.lab.film = s
@@ -134,6 +140,11 @@ pub fn Engine.camera(mut e: Engine, t: f64) -> Shot needs { Host } {
     if e.lab.fly.moved {
         e.lab.fly.moved = false
         e.pace.idle = 0
+    }
+    if e.lab.leaving && e.lab.fly.back <= 0.0 {
+        e.lab.leaving = false
+        e.lab.on = false
+        e.tally.on = false
     }
     if e.lab.without(L_DOF) { r.hole = 0.0 }
     if e.lab.without(L_BLOOM) { r.haze = 0.0 }
@@ -157,7 +168,6 @@ priv fn Engine.paint(mut e: Engine, ms: f64, whole: bool) needs { Gl, Host } {
     let query: u32 = if e.pace.clock && !e.pace.paused && e.pace.asked.len() < 3 { Gl.create_query() } else { 0 }
     if query != 0 { Gl.begin_timer(query) }
     e.picture(s, wide, high, floor(ms * 0.024).to_u64(), fresh)
-    if e.lab.on && !e.pace.clock && !e.pace.paused { e.lab.timed(t, e.pace.took) }
     if query != 0 {
         Gl.end_timer()
         e.pace.asked.push(Asked { query: query, t: t, size: wide.to_f64() / w })
@@ -201,7 +211,7 @@ priv fn Engine.collect(mut e: Engine) needs { Gl } {
         if ms > 0.05 {
             e.pace.silent = 0
             e.pace.learn(t, z, ms)
-            if e.lab.on { e.lab.timed(t, ms) }
+            if e.lab.on { e.lab.timed(ms) }
         } else {
             e.pace.silent += 1
         }
@@ -257,7 +267,10 @@ pub fn Engine.beat(mut e: Engine, ms: f64, cw: f64, ch: f64, dpr: f64) -> bool n
     let (mx, my): (bool, bool) = (dx.abs() > 0.0001, dy.abs() > 0.0001)
     e.pace.look = (if mx { e.pace.look.0 + dx * k } else { e.pace.look.0 }, if my { e.pace.look.1 + dy * k } else { e.pace.look.1 })
     let stop: bool = e.pace.paused || e.pace.touch && e.pace.holding
-    if !stop { e.pace.seconds = rem(e.pace.seconds + dt * e.pace.rhythm, LOOP) }
+    if !stop {
+        let step: f64 = dt * PACE * e.pace.rhythm
+        if e.lab.fly.on { e.pace.ahead = rem(e.pace.ahead + step, LOOP) } else { e.pace.seconds = rem(e.pace.seconds + step, LOOP) }
+    }
     e.pace.idle = if stop && !mx && !my { e.pace.idle + 1 } else { 0 }
     if e.pace.idle >= 26 { return false }
     e.fit(cw, ch, dpr)
@@ -267,6 +280,10 @@ pub fn Engine.beat(mut e: Engine, ms: f64, cw: f64, ch: f64, dpr: f64) -> bool n
     e.pace.cpu = if e.pace.cpu == 0.0 { cpu } else { e.pace.cpu + (cpu - e.pace.cpu) * 0.04 }
     true
 }
+
+/// What a frame costs in the flight is not what it costs in the take, so the take keeps its own numbers.
+pub fn Pace.keep(mut p: Pace) { p.kept = p.costs }
+pub fn Pace.recall(mut p: Pace) { p.costs = p.kept }
 
 /// The next moment worth stopping at, or the previous one.
 pub fn Pace.jump(mut p: Pace, forward: bool) {

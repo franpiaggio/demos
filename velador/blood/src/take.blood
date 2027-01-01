@@ -140,6 +140,9 @@ pub struct Shot {
     /// Second of the take, and the same from 0 to 1.
     pub t: f64
     pub u: f64
+    /// The clock of what moves on its own, from 0 to 1: the fan, the curtains, the steam and the lights. It goes on while
+    /// the take waits.
+    pub wind: f64
     pub eye: V3
     pub yaw: f64
     pub pitch: f64
@@ -201,7 +204,7 @@ pub fn Take.at(k: Take, t: f64, f: f64, form: f64) -> Shot {
     let g: f64 = f * (1.0 + zoom(form) * (if p < 0.03 { smooth(-0.17, 0.010, p) } else { 1.0 - smooth(0.085, 0.37, p) }))
     let c: (f64, f64) = if w > 0.0 { framing(if u > 0.5 { into_model(eye) } else { eye }, g, form) } else { (0.0, 0.0) }
     Shot {
-        t: t, u: u, eye: eye,
+        t: t, u: u, wind: u, eye: eye,
         yaw: k.yaw.at(u) * (1.0 - w) + c.0 * w, pitch: k.pitch.at(u) * (1.0 - w) + c.1 * w, look: (0.0, 0.0),
         focus: focus, hole: focus * std.f64.exp(k.hole.at(u)), glow: 0.017, light: 1.12 * std.f64.exp(k.light.at(u)), lens: g,
         alone: if u > 0.5 { smooth(ALONE - 0.042, ALONE, u) } else { 1.0 - smooth(0.26, 0.36, u) },
