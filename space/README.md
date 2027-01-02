@@ -66,3 +66,9 @@ Si WebGL 2 está desactivado, el visor reproduce una versión horizontal en vide
 [<img src="relampago/cover.jpg" alt="Un planeta de nubes envuelto en un cierre en espiral. Alrededor, la cáscara de hormigón que lo tenía adentro, abierta en una tira con dientes" width="100%">](https://franpiaggio.github.io/demos/space/relampago/)
 
 [Relámpago](https://franpiaggio.github.io/demos/space/relampago/) es una sola toma lenta de 60 segundos. Un planeta de nubes es un solo cierre en espiral, y una máquina con una ciudad encima lo recorre y lo abre. Adentro cuelga otro, todo de hormigón, con su propio cierre, y adentro de ese está otra vez el primero. Los gestos y cómo está hecha están en [sus notas](relampago/NOTAS.md).
+
+## Púa
+
+[<img src="pua/cover.jpg" alt="Un disco dorado con un planeta celeste de etiqueta. Un brazo enorme, con una ciudad encima y una luna de contrapeso, apoya en el surco una púa de diamante" width="100%">](https://franpiaggio.github.io/demos/space/pua/)
+
+[Púa](https://franpiaggio.github.io/demos/space/pua/) es una sola toma lenta de 92 segundos. Un planeta con anillos es un disco, con un solo surco en espiral y un brazo que apoya la púa. La cámara se aleja y todo eso estaba adentro del diamante de otra púa, apoyada en un disco dorado, que a su vez está adentro del diamante de la que toca el disco negro del principio. Los gestos y cómo está hecha están en [sus notas](pua/NOTAS.md).
