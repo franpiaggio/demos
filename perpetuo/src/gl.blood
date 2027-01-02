@@ -1,0 +1,168 @@
+/// WebGL 2, one line per call. The page only lends these functions: what gets drawn, where and when is decided in Blood.
+namespace perpetuo
+
+pub extern service Gl {
+    fn create_texture() -> u32 = "gl_createTexture"
+    fn delete_texture(t: u32) -> () = "gl_deleteTexture"
+    fn create_framebuffer() -> u32 = "gl_createFramebuffer"
+    fn delete_framebuffer(f: u32) -> () = "gl_deleteFramebuffer"
+    fn create_renderbuffer() -> u32 = "gl_createRenderbuffer"
+    fn delete_renderbuffer(r: u32) -> () = "gl_deleteRenderbuffer"
+    fn create_vertex_array() -> u32 = "gl_createVertexArray"
+    fn create_buffer() -> u32 = "gl_createBuffer"
+    fn delete_buffer(b: u32) -> () = "gl_deleteBuffer"
+
+    fn create_program() -> u32 = "gl_createProgram"
+    fn create_shader(kind: u32) -> u32 = "gl_createShader"
+    fn shader_source(s: u32, text: [u8]) -> () = "gl_shaderSource"
+    fn compile_shader(s: u32) -> () = "gl_compileShader"
+    fn attach_shader(p: u32, s: u32) -> () = "gl_attachShader"
+    fn link_program(p: u32) -> () = "gl_linkProgram"
+    fn program_ready(p: u32) -> u32 = "gl_programReady"
+    fn program_linked(p: u32) -> u32 = "gl_programLinked"
+    fn uniform_location(p: u32, name: [u8]) -> u32 = "gl_getUniformLocation"
+
+    fn active_texture(unit: u32) -> () = "gl_activeTexture"
+    fn bind_texture(target: u32, t: u32) -> () = "gl_bindTexture"
+    fn bind_framebuffer(target: u32, f: u32) -> () = "gl_bindFramebuffer"
+    fn bind_renderbuffer(target: u32, r: u32) -> () = "gl_bindRenderbuffer"
+    fn bind_vertex_array(v: u32) -> () = "gl_bindVertexArray"
+    fn bind_buffer(target: u32, b: u32) -> () = "gl_bindBuffer"
+    fn use_program(p: u32) -> () = "gl_useProgram"
+
+    fn buffer_data(target: u32, data: [u8], hint: u32) -> () = "gl_bufferData"
+    fn buffer_size(target: u32, bytes: u32, hint: u32) -> () = "gl_bufferSize"
+    fn index_data(target: u32, data: [u32], hint: u32) -> () = "gl_indexData"
+    fn buffer_sub_data(target: u32, offset: u32, data: [f32]) -> () = "gl_bufferSubData"
+    fn get_buffer_sub_data(target: u32, mut data: [u8]) -> () = "gl_getBufferSubData"
+    fn vertex_attrib(i: u32, size: u32, kind: u32, normal: u32, stride: u32, offset: u32) -> () = "gl_vertexAttrib"
+    fn vertex_divisor(i: u32, n: u32) -> () = "gl_vertexAttribDivisor"
+    fn tex_storage(target: u32, levels: u32, format: u32, w: u32, h: u32) -> () = "gl_texStorage2D"
+    fn tex_bitmap(target: u32, slot: u32) -> () = "gl_texBitmap"
+    fn tex_storage_3d(target: u32, levels: u32, format: u32, w: u32, h: u32, layers: u32) -> () = "gl_texStorage3D"
+    fn tex_bitmap_layer(target: u32, layer: u32, slot: u32) -> () = "gl_texBitmapLayer"
+    fn tex_parameter(target: u32, name: u32, v: u32) -> () = "gl_texParameteri"
+    fn generate_mipmap(target: u32) -> () = "gl_generateMipmap"
+    fn framebuffer_texture(target: u32, t: u32) -> () = "gl_framebufferTexture2D"
+    /// A depth picture that can be read later, with no colour next to it.
+    fn framebuffer_shadow(t: u32) -> () = "gl_framebufferShadow"
+    fn framebuffer_depth(r: u32) -> () = "gl_framebufferRenderbuffer"
+    fn depth_storage(w: u32, h: u32) -> () = "gl_renderbufferStorage"
+
+    fn enable(cap: u32) -> () = "gl_enable"
+    fn disable(cap: u32) -> () = "gl_disable"
+    fn cull_face(side: u32) -> () = "gl_cullFace"
+    fn depth_func(f: u32) -> () = "gl_depthFunc"
+    fn depth_mask(on: u32) -> () = "gl_depthMask"
+    fn color_mask(r: u32, g: u32, b: u32, a: u32) -> () = "gl_colorMask"
+    fn blend_func(s: u32, d: u32) -> () = "gl_blendFunc"
+    fn blend_func_separate(s: u32, d: u32, sa: u32, da: u32) -> () = "gl_blendFuncSeparate"
+    fn polygon_offset(a: f32, b: f32) -> () = "gl_polygonOffset"
+    fn viewport(x: i32, y: i32, w: u32, h: u32) -> () = "gl_viewport"
+    fn scissor(x: i32, y: i32, w: u32, h: u32) -> () = "gl_scissor"
+    fn clear_color(r: f32, g: f32, b: f32, a: f32) -> () = "gl_clearColor"
+    fn clear(mask: u32) -> () = "gl_clear"
+
+    fn uniform1i(l: u32, x: i32) -> () = "gl_uniform1i"
+    fn uniform1f(l: u32, x: f32) -> () = "gl_uniform1f"
+    fn uniform2f(l: u32, x: f32, y: f32) -> () = "gl_uniform2f"
+    fn uniform3f(l: u32, x: f32, y: f32, z: f32) -> () = "gl_uniform3f"
+    fn uniform4f(l: u32, x: f32, y: f32, z: f32, w: f32) -> () = "gl_uniform4f"
+    fn uniform_matrix3(l: u32, m: [f32]) -> () = "gl_uniformMatrix3fv"
+    fn uniform_matrix4(l: u32, m: [f32]) -> () = "gl_uniformMatrix4fv"
+
+    fn draw_arrays(mode: u32, first: u32, n: u32) -> () = "gl_drawArrays"
+    fn draw_elements(mode: u32, n: u32, kind: u32) -> () = "gl_drawElements"
+    fn draw_instanced(mode: u32, n: u32, copies: u32) -> () = "gl_drawArraysInstanced"
+
+    /// Waits for everything that was asked so far.
+    fn finish() -> () = "gl_sync"
+    fn flush() -> () = "gl_flush"
+    fn fence() -> u32 = "gl_fenceSync"
+    fn fence_passed(s: u32) -> u32 = "gl_fencePassed"
+    fn delete_fence(s: u32) -> () = "gl_deleteSync"
+    fn create_query() -> u32 = "gl_createQuery"
+    fn delete_query(q: u32) -> () = "gl_deleteQuery"
+    fn begin_timer(q: u32) -> () = "gl_beginTimer"
+    fn end_timer() -> () = "gl_endTimer"
+    fn timer_ready(q: u32) -> u32 = "gl_timerReady"
+    /// Milliseconds.
+    fn timer_result(q: u32) -> f64 = "gl_timerResult"
+    fn timer_disjoint() -> u32 = "gl_timerDisjoint"
+    /// One pixel of the bound frame, into the bound pack buffer.
+    fn read_pixel(x: u32, y: u32, offset: u32) -> () = "gl_readPixel"
+}
+
+/// What the page does for the engine.
+pub extern service Host {
+    fn now() -> f64 = "host_now"
+    fn resize(w: u32, h: u32) -> () = "host_resize"
+    /// Calls `v_alarm(id)` after a while.
+    fn alarm(ms: f64, id: u32) -> () = "host_alarm"
+}
+
+pub const TEXTURE_2D: u32 = 0x0DE1
+pub const TEXTURE_2D_ARRAY: u32 = 0x8C1A
+pub const TEXTURE0: u32 = 0x84C0
+pub const MIN_FILTER: u32 = 0x2801
+pub const MAG_FILTER: u32 = 0x2800
+pub const WRAP_S: u32 = 0x2802
+pub const WRAP_T: u32 = 0x2803
+pub const ANISOTROPY: u32 = 0x84FE
+pub const NEAREST: u32 = 0x2600
+pub const LINEAR: u32 = 0x2601
+pub const LINEAR_MIPS: u32 = 0x2703
+pub const REPEAT: u32 = 0x2901
+pub const CLAMP_TO_EDGE: u32 = 0x812F
+pub const RGBA8: u32 = 0x8058
+pub const SRGB8_ALPHA8: u32 = 0x8C43
+pub const RGB8: u32 = 0x8051
+pub const DEPTH_32F: u32 = 0x8CAC
+pub const RGBA16F: u32 = 0x881A
+pub const R11F_G11F_B10F: u32 = 0x8C3A
+pub const FRAMEBUFFER: u32 = 0x8D40
+pub const RENDERBUFFER: u32 = 0x8D41
+pub const ARRAY_BUFFER: u32 = 0x8892
+pub const ELEMENT_BUFFER: u32 = 0x8893
+pub const COPY_READ_BUFFER: u32 = 0x8F36
+pub const PIXEL_PACK_BUFFER: u32 = 0x88EB
+pub const STATIC_DRAW: u32 = 0x88E4
+pub const DYNAMIC_DRAW: u32 = 0x88E8
+pub const STREAM_READ: u32 = 0x88E1
+pub const VERTEX_SHADER: u32 = 0x8B31
+pub const FRAGMENT_SHADER: u32 = 0x8B30
+pub const BYTE: u32 = 0x1400
+pub const UNSIGNED_BYTE: u32 = 0x1401
+pub const SHORT: u32 = 0x1402
+pub const UNSIGNED_SHORT: u32 = 0x1403
+pub const UNSIGNED_INT: u32 = 0x1405
+pub const FLOAT: u32 = 0x1406
+/// Three numbers of ten bits and one of two.
+pub const PACKED_10: u32 = 0x8368
+pub const POINTS: u32 = 0
+pub const LINES: u32 = 1
+pub const LINE_STRIP: u32 = 3
+pub const TRIANGLES: u32 = 4
+pub const TRIANGLE_STRIP: u32 = 5
+pub const CULL_FACE: u32 = 0x0B44
+pub const FRONT: u32 = 0x0404
+pub const BACK: u32 = 0x0405
+pub const DEPTH_TEST: u32 = 0x0B71
+pub const BLEND: u32 = 0x0BE2
+pub const SCISSOR_TEST: u32 = 0x0C11
+pub const POLYGON_OFFSET_FILL: u32 = 0x8037
+pub const LEQUAL: u32 = 0x0203
+pub const ONE: u32 = 1
+pub const SRC_ALPHA: u32 = 0x0302
+pub const ONE_MINUS_SRC_ALPHA: u32 = 0x0303
+pub const COLOR_BIT: u32 = 0x4000
+pub const DEPTH_BIT: u32 = 0x0100
+
+pub fn bind(unit: u32, t: u32) needs { Gl } {
+    Gl.active_texture(TEXTURE0 + unit)
+    Gl.bind_texture(TEXTURE_2D, t)
+}
+pub fn bind_layers(unit: u32, t: u32) needs { Gl } {
+    Gl.active_texture(TEXTURE0 + unit)
+    Gl.bind_texture(TEXTURE_2D_ARRAY, t)
+}

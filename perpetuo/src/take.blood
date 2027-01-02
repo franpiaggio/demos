@@ -1,0 +1,160 @@
+/// The take: one camera move. Places are given around the tower. At the end the camera is eight hundred times closer to the
+/// same point, next to the small tower, and it is the same frame.
+namespace perpetuo
+
+pub const LOOP: f64 = 34.0
+priv const EXPOSURE: f64 = 0.46
+priv const N: u64 = 13
+/// Moment; level it is measured in, distance to the axis of the tower, bearing from it, height; level and point where it
+/// looks; focus (0 is that point), exposure, aperture.
+priv const ROUTE: [f64; 156] = [
+    0.000, 0.0, 92.0, 155.0, 7.0, 0.0, 69.0, 23.5, 161.0, 0.0, 0.86, 0.0012,
+    0.090, 0.0, 71.0, 160.0, 8.5, 0.0, 69.0, 25.0, 161.0, 0.0, 0.90, 0.0012,
+    0.180, 0.0, 46.0, 166.0, 14.0, 0.0, 69.0, 30.0, 161.0, 0.0, 1.02, 0.0014,
+    0.270, 0.0, 30.0, 167.0, 28.0, 0.0, 69.0, 40.0, 161.0, 0.0, 1.00, 0.0016,
+    0.350, 0.0, 21.5, 160.0, 44.5, 0.0, 66.0, 47.0, 155.0, 0.0, 0.92, 0.0018,
+    0.425, 0.0, 15.2, 155.5, 49.2, 0.0, 65.5, 46.4, 153.5, 0.0, 0.84, 0.0022,
+    0.500, 0.0, 10.0, 155.0, 47.6, 0.0, 68.6, 45.3, 160.0, 0.0, 0.82, 0.0030,
+    0.580, 0.0, 4.9, 153.0, 47.1, 0.0, 69.0, 45.33, 161.0, 0.0, 0.84, 0.0042,
+    0.665, 0.0, 2.15, 150.0, 46.22, 0.0, 69.02, 45.32, 161.03, 0.0, 0.88, 0.0060,
+    0.750, 0.0, 0.98, 147.0, 45.78, 0.0, 69.03, 45.325, 161.06, 0.0, 0.92, 0.0070,
+    0.830, 1.0, 330.0, 148.0, 148.0, 1.0, 50.0, 10.0, 90.0, 0.0, 0.95, 0.0056,
+    0.905, 1.0, 190.0, 151.0, 50.0, 1.0, 64.0, 18.0, 150.0, 0.0, 0.98, 0.0032,
+    0.960, 1.0, 122.0, 153.5, 15.0, 1.0, 69.0, 22.0, 161.0, 0.0, 0.88, 0.0018
+]
+priv fn route(i: u64, c: u64) -> f64 { ROUTE[i * 12 + c] }
+
+/// A closed cubic curve: goes through its points and joins the next lap without a kink.
+@derive(Copy)
+pub struct Curve {
+    priv y: [f64; 13]
+    priv m: [f64; 13]
+}
+priv fn gap(i: u64) -> f64 { (if i < N - 1 { route(i + 1, 0) } else { route(0, 0) + 1.0 }) - route(i, 0) }
+priv fn curve(y: [f64; 13]) -> Curve {
+    let a: [f64; 169] = [0.0; 169]
+    let r: [f64; 13] = [0.0; 13]
+    for i: u64 in 0..N {
+        let p: u64 = (i + N - 1) % N
+        let q: u64 = (i + 1) % N
+        a[i * N + p] += gap(p)
+        a[i * N + i] += 2.0 * (gap(p) + gap(i))
+        a[i * N + q] += gap(i)
+        r[i] = 6.0 * ((y[q] - y[i]) / gap(i) - (y[i] - y[p]) / gap(p))
+    }
+    for i: u64 in 0..N {
+        let k: u64 = i
+        for j: u64 in i..N {
+            if a[j * N + i].abs() > a[k * N + i].abs() { k = j }
+        }
+        for c: u64 in 0..N {
+            let t: f64 = a[i * N + c]
+            a[i * N + c] = a[k * N + c]
+            a[k * N + c] = t
+        }
+        let t: f64 = r[i]
+        r[i] = r[k]
+        r[k] = t
+        for j: u64 in i + 1..N {
+            let f: f64 = a[j * N + i] / a[i * N + i]
+            for c: u64 in i..N { a[j * N + c] -= f * a[i * N + c] }
+            r[j] -= f * r[i]
+        }
+    }
+    let m: [f64; 13] = [0.0; 13]
+    let i: u64 = N
+    while i > 0 {
+        i -= 1
+        let s: f64 = r[i]
+        for c: u64 in i + 1..N { s -= a[i * N + c] * m[c] }
+        m[i] = s / a[i * N + i]
+    }
+    Curve { y: y, m: m }
+}
+pub fn Curve.at(k: Curve, t: f64) -> f64 {
+    let x: f64 = t - floor(t)
+    let i: u64 = N - 1
+    while i > 0 && route(i, 0) > x { i -= 1 }
+    let j: u64 = (i + 1) % N
+    let h: f64 = gap(i)
+    let a: f64 = (route(i, 0) + h - x) / h
+    let b: f64 = 1.0 - a
+    a * k.y[i] + b * k.y[j] + ((a * a * a - a) * k.m[i] + (b * b * b - b) * k.m[j]) * h * h / 6.0
+}
+
+pub struct Take {
+    priv x: Curve
+    priv y: Curve
+    priv z: Curve
+    priv yaw: Curve
+    priv pitch: Curve
+    priv focus: Curve
+    priv light: Curve
+    priv hole: Curve
+}
+priv fn place(i: u64) -> V3 {
+    let p: V3 = TOWER.add(bearing(route(i, 3)).scale(route(i, 2))).add(v3(0.0, route(i, 4), 0.0))
+    if route(i, 1) > 0.5 { out_of_next(p) } else { p }
+}
+priv fn target(i: u64) -> V3 {
+    let p: V3 = v3(route(i, 6), route(i, 7), route(i, 8))
+    if route(i, 5) > 0.5 { out_of_next(p) } else { p }
+}
+pub fn Take.new() -> Take {
+    let w: [[f64; 13]; 8] = [[0.0; 13]; 8]
+    let o: V3 = fixed_point()
+    for i: u64 in 0..N {
+        let k: f64 = std.f64.pow(K, route(i, 0))
+        let p: V3 = place(i)
+        let d: V3 = target(i).sub(p)
+        w[0][i] = (p.x - o.x) * k
+        w[1][i] = (p.y - o.y) * k
+        w[2][i] = (p.z - o.z) * k
+        w[3][i] = std.f64.atan2(d.x, -d.z)
+        w[4][i] = std.f64.atan2(d.y, hypot2(d.x, d.z))
+        w[5][i] = std.f64.ln((if route(i, 9) > 0.0 { route(i, 9) } else { d.len() }) * k)
+        w[6][i] = std.f64.ln(route(i, 10))
+        w[7][i] = std.f64.ln(route(i, 11))
+    }
+    Take { x: curve(w[0]), y: curve(w[1]), z: curve(w[2]), yaw: curve(w[3]), pitch: curve(w[4]), focus: curve(w[5]), light: curve(w[6]), hole: curve(w[7]) }
+}
+
+/// Everything the camera needs to know about one moment.
+@derive(Copy)
+pub struct Shot {
+    pub t: f64
+    pub u: f64
+    pub eye: V3
+    pub yaw: f64
+    pub pitch: f64
+    /// What the visitor's finger adds.
+    pub look: (f64, f64)
+    pub focus: f64
+    pub hole: f64
+    pub light: f64
+    pub lens: f64
+    /// How many laps have gone by: each one is a move of the game.
+    pub lap: u64
+    pub still: bool
+}
+/// How open the lens is for a screen of this shape.
+pub fn lens(form: f64) -> f64 { (1.10 - 0.16 * smooth(0.75, 1.6, form)) * std.f64.max(1.0, form / 1.78).sqrt() }
+
+pub fn Take.at(k: Take, t: f64, lap: u64, form: f64) -> Shot {
+    let u: f64 = t / LOOP
+    let s: f64 = std.f64.pow(K, -u)
+    let o: V3 = fixed_point()
+    let focus: f64 = std.f64.exp(k.focus.at(u)) * s
+    Shot {
+        t: t, u: u, eye: v3(o.x + k.x.at(u) * s, o.y + k.y.at(u) * s, o.z + k.z.at(u) * s), yaw: k.yaw.at(u), pitch: k.pitch.at(u), look: (0.0, 0.0),
+        focus: focus, hole: focus * std.f64.exp(k.hole.at(u)), light: EXPOSURE * std.f64.exp(k.light.at(u)), lens: lens(form), lap: lap, still: false
+    }
+}
+/// Right, up and backwards, for a heading and a tilt.
+pub fn axes(yaw: f64, pitch: f64) -> (V3, V3, V3) {
+    let (sy, cy) = (std.f64.sin(yaw), std.f64.cos(yaw))
+    let (sp, cp) = (std.f64.sin(pitch), std.f64.cos(pitch))
+    let ahead: V3 = v3(sy * cp, sp, -cy * cp)
+    let right: V3 = v3(cy, 0.0, sy)
+    (right, right.cross(ahead), ahead.neg())
+}

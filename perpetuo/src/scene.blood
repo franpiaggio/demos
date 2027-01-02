@@ -1,0 +1,636 @@
+/// What there is in each level: a board with its game, the tower on f1, and on top of the tower the table that holds the
+/// next board. Everything on a table is measured at tower scale: one millimetre there is 0.8 metres here.
+namespace perpetuo
+
+/// Each level fits inside the previous one, eight hundred times smaller.
+pub const K: f64 = 800.0
+pub const SQUARE: f64 = 46.0
+pub const MM: f64 = 0.8
+pub const TOWER: V3 = V3 { x: 69.0, y: 0.0, z: 161.0 }
+/// The terrace, and the top of its table, in metres above the board.
+pub const TERRACE: f64 = 44.56
+pub const DESK: f64 = 0.76
+/// Half the side of a tabletop.
+pub const HALF: f64 = 344.0
+/// Where the sun is, clockwise from the far side of the board, and how high.
+pub const SUN_AT: f64 = -25.0
+pub const SUN_UP: f64 = 12.5
+/// The door, the gap the camera goes through and the first frame are all on this side of the tower.
+pub const DOOR_AT: f64 = 155.0
+
+/// The middle of the next board.
+pub fn heart() -> V3 { v3(TOWER.x, TERRACE + DESK, TOWER.z) }
+/// The point that all the levels share.
+pub fn fixed_point() -> V3 { heart().scale(K / (K - 1.0)) }
+pub fn into_next(p: V3) -> V3 { p.sub(heart()).scale(K) }
+pub fn out_of_next(p: V3) -> V3 { heart().along(p, 1.0 / K) }
+/// A direction on the ground, in degrees clockwise from the far side of the board.
+pub fn bearing(a: f64) -> V3 { v3(std.f64.sin(a * DEG), 0.0, -std.f64.cos(a * DEG)) }
+pub fn sun() -> V3 { bearing(SUN_AT).scale(std.f64.cos(SUN_UP * DEG)).add(v3(0.0, std.f64.sin(SUN_UP * DEG), 0.0)) }
+/// Turns something that faces south so that it faces that way.
+pub fn face(a: f64) -> Turn { around_y(PI - a * DEG) }
+
+// ---- shapes
+
+pub const PAWN: u64 = 0
+pub const ROOK: u64 = 1
+pub const KNIGHT: u64 = 2
+pub const BISHOP: u64 = 3
+pub const QUEEN: u64 = 4
+pub const KING: u64 = 5
+pub const CROSS: u64 = 6
+pub const MERLONS: u64 = 7
+pub const PAVING: u64 = 8
+pub const TABLE: u64 = 9
+pub const STOOLS: u64 = 10
+pub const FLASK: u64 = 11
+pub const MATE: u64 = 12
+pub const METAL: u64 = 13
+pub const HERB: u64 = 14
+pub const CLOCK: u64 = 15
+pub const DIALS: u64 = 16
+pub const HANDS: u64 = 17
+pub const FRAMES: u64 = 18
+pub const PANES: u64 = 19
+pub const BIKES: u64 = 20
+pub const HATCH: u64 = 21
+pub const RAIL: u64 = 22
+pub const SHEET: u64 = 23
+pub const PENCIL: u64 = 24
+pub const TABLETOP: u64 = 25
+/// The turned pieces again, with fewer corners, for when they are far.
+pub const FAR: u64 = 26
+pub const SHAPES: u64 = 32
+
+pub fn rook_outline(fine: f64) -> Vec<Ring> {
+    outline([
+        17.8, 0.0, 1.0, 18.4, 0.5, 1.0, 18.4, 5.4, 1.0, 18.0, 5.8, 1.0, 17.3, 5.8, 1.0, 17.2, 8.8, 1.0, 17.55, 9.3, 0.0, 17.8, 11.6, 0.0, 17.5, 13.9, 0.0, 16.7, 15.1, 1.0,
+        16.1, 15.1, 1.0, 14.4, 17.7, 0.0, 12.4, 20.8, 0.0, 10.85, 24.9, 0.0, 9.98, 29.5, 0.0, 9.62, 34.2, 0.0, 9.64, 39.6, 0.0, 10.0, 43.9, 1.0, 10.75, 43.9, 1.0,
+        10.95, 44.9, 1.0, 11.2, 45.6, 0.0, 12.1, 47.0, 0.0, 13.5, 48.1, 1.0, 14.1, 48.1, 1.0, 14.3, 48.9, 1.0, 14.6, 56.35, 1.0, 14.45, 56.6, 1.0, 11.95, 56.6, 1.0,
+        11.8, 56.45, 1.0, 11.8, 55.7, 1.0
+    ], MM, fine)
+}
+priv fn pawn_outline(fine: f64) -> Vec<Ring> {
+    outline([
+        13.9, 0.0, 1.0, 14.5, 0.6, 1.0, 14.55, 3.6, 0.0, 14.1, 4.7, 1.0, 13.7, 4.9, 1.0, 14.3, 6.8, 0.0, 14.15, 8.7, 0.0, 13.1, 10.9, 0.0, 11.2, 12.9, 0.0, 9.6, 13.9, 1.0,
+        9.35, 14.5, 1.0, 9.3, 15.5, 0.0, 8.2, 16.8, 0.0, 7.1, 17.4, 1.0, 6.4, 18.4, 0.0, 5.45, 21.6, 0.0, 4.75, 26.2, 0.0, 4.5, 31.1, 1.0, 6.4, 31.5, 1.0, 8.3, 32.4, 0.0,
+        9.0, 33.6, 0.0, 8.4, 34.7, 0.0, 6.9, 35.6, 0.0, 4.3, 36.4, 1.0, 4.15, 37.2, 1.0, 6.1, 39.1, 0.0, 7.55, 41.2, 0.0, 8.35, 43.5, 0.0, 8.5, 45.3, 0.0, 8.2, 47.4, 0.0,
+        7.25, 49.6, 0.0, 5.7, 51.5, 0.0, 3.5, 53.0, 0.0, 0.0, 53.75, 1.0
+    ], MM, fine)
+}
+priv fn bishop_outline(fine: f64) -> Vec<Ring> {
+    outline([
+        15.5, 0.0, 1.0, 16.1, 0.6, 1.0, 16.25, 3.4, 0.0, 15.9, 5.4, 1.0, 15.3, 6.1, 1.0, 16.0, 7.8, 0.0, 15.95, 9.5, 0.0, 15.0, 11.2, 0.0, 13.3, 13.3, 1.0, 12.5, 14.3, 1.0,
+        12.25, 15.8, 0.0, 12.75, 17.1, 0.0, 13.3, 18.2, 1.0, 12.5, 19.1, 0.0, 10.3, 21.1, 0.0, 8.45, 23.6, 0.0, 6.85, 27.0, 0.0, 5.8, 31.8, 0.0, 5.5, 36.3, 0.0, 5.85, 40.5, 0.0,
+        6.9, 44.9, 1.0, 8.3, 46.3, 0.0, 10.7, 47.2, 1.0, 11.5, 48.0, 0.0, 11.6, 49.1, 0.0, 10.9, 50.2, 0.0, 8.6, 51.6, 1.0, 8.05, 52.5, 1.0, 8.7, 53.9, 0.0, 8.5, 55.2, 0.0,
+        7.75, 56.0, 1.0, 9.2, 57.5, 0.0, 10.1, 59.3, 0.0, 10.5, 61.6, 0.0, 10.2, 63.8, 0.0, 9.25, 66.1, 0.0, 7.6, 68.5, 0.0, 5.5, 71.0, 0.0, 3.55, 73.3, 0.0, 2.5, 75.1, 0.0,
+        2.0, 77.0, 1.0, 2.5, 78.1, 1.0, 3.9, 79.4, 0.0, 4.6, 81.3, 0.0, 4.4, 83.2, 0.0, 3.2, 84.9, 0.0, 1.5, 85.9, 0.0, 0.0, 86.2, 1.0
+    ], MM, fine)
+}
+priv fn queen_outline(fine: f64) -> Vec<Ring> {
+    outline([
+        17.7, 0.0, 1.0, 18.4, 0.7, 1.0, 19.4, 2.8, 0.0, 20.0, 5.1, 0.0, 19.5, 6.9, 1.0, 18.5, 8.0, 1.0, 19.7, 9.7, 0.0, 20.45, 11.8, 0.0, 19.9, 13.1, 0.0, 17.8, 14.2, 1.0,
+        15.6, 16.8, 0.0, 14.0, 19.9, 0.0, 13.35, 22.3, 1.0, 14.6, 23.7, 0.0, 15.6, 25.6, 0.0, 15.4, 27.2, 0.0, 14.2, 28.2, 1.0, 12.9, 28.6, 1.0, 11.6, 31.8, 0.0, 10.4, 35.0, 0.0,
+        8.9, 39.6, 0.0, 8.05, 43.6, 0.0, 7.5, 48.4, 0.0, 7.3, 52.8, 0.0, 7.6, 55.5, 1.0, 9.0, 57.3, 0.0, 11.4, 58.2, 1.0, 12.35, 59.3, 0.0, 12.3, 60.6, 0.0, 11.4, 61.3, 0.0,
+        9.0, 61.9, 1.0, 8.5, 62.7, 1.0, 8.5, 65.6, 0.0, 9.3, 68.5, 0.0, 10.6, 71.0, 0.0, 12.3, 73.7, 0.0, 14.1, 75.9, 1.0, 14.4, 77.0, 1.0, 13.7, 77.5, 1.0, 11.6, 77.2, 0.0,
+        8.9, 76.7, 1.0, 8.5, 79.0, 0.0, 7.35, 81.5, 0.0, 5.2, 83.7, 0.0, 2.8, 84.9, 1.0, 1.7, 85.3, 1.0, 2.45, 86.4, 0.0, 2.8, 87.9, 0.0, 2.4, 89.3, 0.0, 1.35, 90.35, 0.0, 0.0, 90.7, 1.0
+    ], MM, fine)
+}
+priv fn king_outline(fine: f64) -> Vec<Ring> {
+    outline([
+        18.6, 0.0, 1.0, 20.1, 0.5, 1.0, 20.9, 2.1, 0.0, 20.4, 3.6, 0.0, 19.3, 4.5, 1.0, 19.2, 5.7, 1.0, 18.3, 6.7, 1.0, 18.9, 7.7, 0.0, 19.35, 9.6, 0.0, 18.9, 11.4, 0.0, 17.5, 12.7, 1.0,
+        15.6, 13.9, 0.0, 14.5, 15.0, 1.0, 15.05, 16.3, 0.0, 14.4, 17.6, 1.0, 13.1, 18.1, 1.0, 12.0, 20.4, 0.0, 10.3, 24.2, 0.0, 8.55, 30.0, 0.0, 7.6, 35.5, 0.0, 6.95, 42.7, 0.0,
+        6.7, 50.5, 0.0, 7.0, 55.0, 1.0, 9.8, 55.3, 1.0, 11.4, 56.1, 0.0, 12.0, 57.6, 0.0, 11.35, 59.1, 0.0, 10.0, 60.0, 1.0, 9.6, 61.2, 1.0, 8.7, 62.2, 1.0, 8.05, 63.5, 1.0,
+        6.75, 64.2, 1.0, 7.0, 66.2, 0.0, 8.4, 69.6, 0.0, 10.2, 72.9, 0.0, 11.5, 75.5, 1.0, 11.65, 76.6, 1.0, 11.2, 77.4, 1.0, 8.3, 78.4, 0.0, 4.4, 80.3, 1.0, 4.2, 80.7, 1.0,
+        4.5, 81.6, 0.0, 4.1, 82.6, 1.0, 2.7, 83.5, 1.0, 2.35, 84.7, 1.0, 0.0, 85.0, 1.0
+    ], MM, fine)
+}
+/// The outline of a turned piece, by its number.
+pub fn outline_of(shape: u64, fine: f64) -> Vec<Ring> {
+    if shape == PAWN { return pawn_outline(fine) }
+    if shape == ROOK { return rook_outline(fine) }
+    if shape == BISHOP { return bishop_outline(fine) }
+    if shape == QUEEN { return queen_outline(fine) }
+    king_outline(fine)
+}
+/// The crown of the queen: its rim goes up and down nine times.
+priv fn scallop(mut m: Mesh) {
+    for k: u64 in 0..m.v.len() / 8 {
+        let p: V3 = m.at(k)
+        let r: f64 = hypot2(p.x, p.z) / MM
+        let y: f64 = p.y / MM
+        if y < 73.0 || y > 78.0 || r < 10.0 { continue }
+        let c: f64 = 0.5 - 0.5 * std.f64.cos(std.f64.atan2(p.x, p.z) * 9.0)
+        let n: V3 = m.facing(k)
+        m.put(k, v3(p.x, p.y - MM * 2.1 * c * c * smooth(73.0, 76.5, y), p.z), n)
+    }
+}
+/// One arm of the cross, thin in the middle and wide at the end.
+priv fn arm(mut m: Mesh, long: f64, wide: f64, t: Turn, to: V3) {
+    let from: u32 = m.count()
+    m.block(v3(0.0, long / 2.0, 0.0), v3(wide, long / 2.0, 1.55 * MM), 0.32 * MM, (2, 4, 1))
+    for k: u64 in from.to_u64()..m.v.len() / 8 {
+        let (p, n): (V3, V3) = (m.at(k), m.facing(k))
+        let q: f64 = clamp(p.y / long, 0.0, 1.0)
+        let f: f64 = 0.36 + 0.64 * q * q
+        m.put(k, v3(p.x * f, p.y, p.z), v3(n.x, n.y - n.x.abs() * wide * 1.28 * q / long, n.z).unit())
+    }
+    m.move_from(from, t, to)
+}
+priv fn cross() -> Mesh {
+    let m: Mesh = Mesh.new()
+    let c: V3 = v3(0.0, 89.3 * MM, 0.0)
+    arm(mut m, 5.7 * MM, 2.9 * MM, STRAIGHT, c)
+    arm(mut m, 4.9 * MM, 2.6 * MM, around_z(PI), c)
+    arm(mut m, 5.3 * MM, 2.7 * MM, around_z(PI / 2.0), c)
+    arm(mut m, 5.3 * MM, 2.7 * MM, around_z(-PI / 2.0), c)
+    m
+}
+
+/// Six blocks around the terrace. The sun comes in through one gap and the camera through the opposite one.
+priv fn merlons() -> Mesh {
+    let m: Mesh = Mesh.new()
+    let r: f64 = 13.2 * MM
+    for k: u64 in 0..6 {
+        let from: u32 = m.count()
+        let high: f64 = 1.56 + 0.02 * chance(k.to_f64())
+        m.block(v3(0.0, 56.5 * MM + high, 0.0), v3(0.318 * r, high, 1.06), 0.09, (12, 5, 3))
+        m.bend_from(from, r)
+        m.move_from(from, face(SUN_AT + 30.0 + 60.0 * k.to_f64()), ZERO)
+    }
+    m
+}
+/// A flat disc: the floor of the terrace.
+priv fn paving() -> Mesh {
+    let m: Mesh = Mesh.new()
+    // rings get closer towards the table, where the light changes more
+    let o: Vec<Ring> = []
+    for i: u64 in 0..=34 {
+        let t: f64 = 1.0 - i.to_f64() / 34.0
+        o.push(Ring { r: 11.8 * MM * (0.25 * t + 0.75 * t * t * t), y: 55.7 * MM, nr: 0.0, ny: 1.0, s: t })
+    }
+    m.turned(o, 72)
+    m
+}
+/// The table of a square, in metres, from the floor of the terrace up. The top is drawn apart: it is the next board.
+priv fn table() -> Mesh {
+    let m: Mesh = Mesh.new()
+    m.block(v3(0.0, DESK - 0.0505, 0.0), v3(0.43, 0.05, 0.43), 0.012, (12, 2, 12))
+    m.block(v3(0.0, DESK - 0.125, 0.0), v3(0.20, 0.03, 0.20), 0.008, (4, 1, 4))
+    let from: u32 = m.count()
+    m.block(v3(0.0, 0.345, 0.0), v3(0.145, 0.305, 0.145), 0.014, (4, 8, 4))
+    for k: u64 in from.to_u64()..m.v.len() / 8 {
+        let (p, n): (V3, V3) = (m.at(k), m.facing(k))
+        let f: f64 = mix(1.22, 0.86, p.y / 0.65)
+        m.put(k, v3(p.x * f, p.y, p.z * f), v3(n.x, n.y + 0.08 * (n.x.abs() + n.z.abs()), n.z).unit())
+    }
+    m.block(v3(0.0, 0.03, 0.0), v3(0.27, 0.035, 0.27), 0.01, (5, 1, 5))
+    m
+}
+priv fn stools() -> Mesh {
+    let m: Mesh = Mesh.new()
+    let o: Vec<Ring> = outline([
+        162.0, 0.0, 1.0, 168.0, 8.0, 1.0, 166.0, 40.0, 1.0, 140.0, 62.0, 1.0, 124.0, 120.0, 0.0, 118.0, 205.0, 0.0, 126.0, 300.0, 0.0, 146.0, 372.0, 1.0, 171.0, 388.0, 1.0,
+        176.0, 396.0, 1.0, 176.0, 436.0, 1.0, 170.0, 446.0, 1.0, 120.0, 449.0, 0.0, 0.0, 450.0, 1.0
+    ], 0.001, 9.0)
+    for a in [180.0f64, 0.0] {
+        let from: u32 = m.count()
+        m.turned(o, 48)
+        m.move_from(from, STRAIGHT, bearing(a).scale(0.74))
+    }
+    m
+}
+
+// ---- what the players left on the table
+
+priv const FLASK_AT: V3 = V3 { x: 262.0, y: 0.0, z: -84.0 }
+priv const MATE_AT: V3 = V3 { x: 250.0, y: 0.0, z: 62.0 }
+priv const CLOCK_AT: V3 = V3 { x: -264.0, y: 0.0, z: -26.0 }
+
+/// A steel flask: as tall as a skyscraper from the board.
+priv fn flask() -> Mesh {
+    let m: Mesh = Mesh.new()
+    m.turned(outline([
+        41.0, 0.0, 1.0, 44.0, 1.5, 1.0, 45.0, 4.0, 1.0, 45.0, 17.0, 1.0, 44.2, 18.0, 1.0, 44.2, 19.5, 1.0, 45.0, 20.5, 1.0, 45.0, 206.0, 1.0, 44.6, 214.0, 0.0, 42.6, 223.0, 0.0,
+        38.0, 232.0, 0.0, 34.0, 237.0, 1.0, 33.4, 239.0, 1.0, 33.4, 242.0, 1.0, 35.2, 243.0, 1.0, 35.4, 245.0, 1.0, 34.2, 286.0, 1.0, 33.2, 292.0, 0.0, 30.0, 296.5, 0.0,
+        24.0, 298.6, 1.0, 0.0, 299.0, 1.0
+    ], MM, 7.0), 80)
+    m.move_from(0, STRAIGHT, FLASK_AT)
+    m
+}
+priv fn gourd() -> Mesh {
+    let m: Mesh = Mesh.new()
+    m.turned(outline([
+        0.0, 0.0, 1.0, 17.0, 0.0, 1.0, 24.0, 2.5, 0.0, 34.0, 13.0, 0.0, 40.0, 28.0, 0.0, 41.0, 42.0, 0.0, 38.0, 57.0, 0.0, 33.0, 69.0, 0.0, 30.0, 78.0, 0.0, 29.6, 84.0, 1.0
+    ], MM, 7.0), 56)
+    m.move_from(0, STRAIGHT, MATE_AT)
+    m
+}
+/// The rim of the gourd and the straw.
+priv fn metal() -> Mesh {
+    let m: Mesh = Mesh.new()
+    m.turned(outline([30.2, 76.0, 1.0, 31.4, 77.0, 1.0, 31.8, 88.0, 1.0, 33.0, 90.0, 0.0, 32.4, 92.0, 0.0, 30.6, 92.4, 0.0, 29.0, 91.0, 1.0, 28.4, 80.0, 1.0], MM, 9.0), 56)
+    let p: Vec<V3> = []
+    for q in rounded([v3(-7.0, 74.0, 3.0), v3(-1.0, 98.0, 1.0), v3(9.0, 128.0, -1.0), v3(19.0, 148.0, -3.0), v3(33.0, 158.0, -5.0), v3(46.0, 159.0, -7.0)], 7) { p.push(q.scale(MM)) }
+    m.tube(p, 3.1 * MM, 14)
+    m.move_from(0, around_y(-0.9), MATE_AT)
+    m
+}
+priv fn herb() -> Mesh {
+    let m: Mesh = Mesh.new()
+    m.turned(outline([28.8, 82.0, 1.0, 20.0, 83.6, 0.0, 10.0, 86.0, 0.0, 0.0, 86.6, 1.0], MM, 9.0), 40)
+    m.move_from(0, STRAIGHT, MATE_AT)
+    m
+}
+/// A chess clock, facing the board.
+priv fn clock_turn() -> Turn { face(97.0) }
+priv fn clock() -> Mesh {
+    let m: Mesh = Mesh.new()
+    m.block(v3(0.0, 60.0 * MM, 0.0), v3(92.0 * MM, 53.0 * MM, 27.0 * MM), 5.0 * MM, (10, 6, 3))
+    for x in [-74.0f64, 74.0] { m.block(v3(x * MM, 4.0 * MM, 0.0), v3(9.0 * MM, 4.5 * MM, 22.0 * MM), 1.5 * MM, (2, 1, 3)) }
+    for x in [-46.0f64, 46.0] {
+        let from: u32 = m.count()
+        m.turned(outline([35.0, 0.0, 1.0, 39.5, 0.0, 1.0, 40.0, 1.5, 0.0, 39.0, 3.6, 0.0, 37.0, 4.0, 0.0, 35.4, 2.8, 1.0, 35.2, 0.0, 1.0], MM, 9.0), 64)
+        m.move_from(from, around_x(PI / 2.0), v3(x * MM, 60.0 * MM, 26.9 * MM))
+        let top: u32 = m.count()
+        let down: f64 = if x < 0.0 { 4.0 } else { 0.0 }
+        m.turned(outline([5.0, 0.0, 1.0, 5.0, 11.0, 1.0, 4.2, 12.2, 1.0, 0.0, 12.4, 1.0], MM, 9.0), 24)
+        m.move_from(top, STRAIGHT, v3(x * MM, (112.5 - down) * MM, 0.0))
+    }
+    m.move_from(0, clock_turn(), CLOCK_AT)
+    m
+}
+priv fn dials() -> Mesh {
+    let m: Mesh = Mesh.new()
+    for x in [-46.0f64, 46.0] {
+        let from: u32 = m.count()
+        m.corner(ZERO, v3(0.0, 0.0, 1.0), 0.5, 0.5)
+        for r in [33.0f64, 35.3] {
+            for j: u32 in 0..=48 {
+                let a: f64 = j.to_f64() / 48.0 * 2.0 * PI
+                let (s, c): (f64, f64) = (std.f64.sin(a), std.f64.cos(a))
+                m.corner(v3(r * MM * c, r * MM * s, 0.0), v3(0.0, 0.0, 1.0), 0.5 + 0.5 * c * r / 35.3, 0.5 - 0.5 * s * r / 35.3)
+            }
+        }
+        for j: u32 in 1..49 {
+            m.tri(from, from + j, from + j + 1)
+            m.tri(from + j, from + j + 49, from + j + 1)
+            m.tri(from + j + 1, from + j + 49, from + j + 50)
+        }
+        m.move_from(from, STRAIGHT, v3(x * MM, 60.0 * MM, 27.4 * MM))
+    }
+    m.move_from(0, clock_turn(), CLOCK_AT)
+    m
+}
+/// Five to twelve on one side, two to twelve on the other.
+priv fn hands() -> Mesh {
+    let m: Mesh = Mesh.new()
+    for h: u64 in 0..2 {
+        let x: f64 = if h == 0 { -46.0 } else { 46.0 }
+        let min: f64 = if h == 0 { 55.0 } else { 58.0 }
+        for l: u64 in 0..2 {
+            let a: f64 = if l == 0 { min / 60.0 } else { (11.0 + min / 60.0) / 12.0 }
+            let (long, wide): (f64, f64) = if l == 0 { (27.0, 0.75) } else { (18.0, 1.15) }
+            let from: u32 = m.count()
+            m.block(v3(0.0, (long / 2.0 - 3.0) * MM, 0.0), v3(wide * MM, long / 2.0 * MM, 0.35 * MM), 0.2 * MM, (1, 1, 1))
+            m.move_from(from, around_z(-a * 2.0 * PI), v3(x * MM, 60.0 * MM, (29.0 + l.to_f64()) * MM))
+        }
+    }
+    m.move_from(0, clock_turn(), CLOCK_AT)
+    m
+}
+
+// ---- the signs that somebody lives in the tower
+
+pub const WINDOWS: u64 = 22
+/// A point on the wall of the tower at that height, and how to stand against it.
+pub fn on_wall(o: Vec<Ring>, a: f64, y: f64) -> (V3, Turn) {
+    let (r, nr, ny) = wall_at(o, y)
+    (bearing(a).scale(r).add(v3(0.0, y, 0.0)), around_x(-std.f64.asin(clamp(ny, -1.0, 1.0)) * (if nr > 0.0 { 1.0 } else { -1.0 })).then(face(a)))
+}
+/// Where window i is: they follow the stairs, which go up from the door.
+pub fn window_at(i: u64) -> (f64, f64) { (DOOR_AT + 14.0 + 21.5 * i.to_f64(), 13.6 + 0.98 * i.to_f64()) }
+/// The frames of the windows and of the door, and a lamp over it.
+priv fn frames(o: Vec<Ring>) -> Mesh {
+    let m: Mesh = Mesh.new()
+    for i: u64 in 0..WINDOWS {
+        let (a, y) = window_at(i)
+        let (p, t) = on_wall(o, a, y)
+        let from: u32 = m.count()
+        m.block(v3(0.0, 0.84, 0.14), v3(0.72, 0.09, 0.30), 0.02, (1, 1, 1))
+        m.block(v3(0.0, -0.84, 0.10), v3(0.72, 0.07, 0.24), 0.02, (1, 1, 1))
+        for x in [-0.63f64, 0.63] { m.block(v3(x, 0.0, 0.08), v3(0.08, 0.77, 0.20), 0.02, (1, 4, 1)) }
+        m.block(v3(0.0, 0.0, 0.07), v3(0.025, 0.76, 0.03), 0.008, (1, 4, 1))
+        m.move_from(from, t, p)
+    }
+    let (p, t) = on_wall(o, DOOR_AT, 1.3)
+    let from: u32 = m.count()
+    for x in [-0.98f64, 0.98] { m.block(v3(x, 0.05, 0.25), v3(0.18, 1.36, 0.42), 0.03, (1, 2, 1)) }
+    m.block(v3(0.0, 1.50, 0.38), v3(1.30, 0.12, 0.62), 0.03, (2, 1, 1))
+    m.block(v3(0.0, -1.18, 0.7), v3(1.5, 0.10, 0.9), 0.03, (2, 1, 2))
+    m.block(v3(0.0, -1.26, 1.1), v3(1.9, 0.06, 1.3), 0.03, (2, 1, 2))
+    m.move_from(from, t, p)
+    m
+}
+/// What shines in them. The second number of each corner says which window it is.
+priv fn panes(o: Vec<Ring>) -> Mesh {
+    let m: Mesh = Mesh.new()
+    for i: u64 in 0..WINDOWS + 1 {
+        let door: bool = i == WINDOWS
+        let (a, y): (f64, f64) = if door { (DOOR_AT, 1.3) } else { window_at(i) }
+        let (p, t) = on_wall(o, a, y)
+        let (w, h): (f64, f64) = if door { (0.80, 1.28) } else { (0.56, 0.77) }
+        let from: u32 = m.count()
+        for c: u64 in 0..4 {
+            let (x, z): (f64, f64) = ((c % 2).to_f64(), (c / 2).to_f64())
+            m.corner(v3((x - 0.5) * 2.0 * w, (z - 0.5) * 2.0 * h, if door { 0.06 } else { 0.05 }), v3(0.0, 0.0, 1.0), i.to_f64() + x * 0.98 + 0.01, z)
+        }
+        m.tri(from, from + 1, from + 2)
+        m.tri(from + 1, from + 3, from + 2)
+        m.move_from(from, t, p)
+    }
+    m
+}
+/// The two bicycles of the players, against the foot of the tower.
+priv fn bicycle(mut m: Mesh) {
+    let (back, front): (V3, V3) = (v3(-0.52, 0.34, 0.0), v3(0.53, 0.34, 0.0))
+    let (crank, seat, head): (V3, V3, V3) = (v3(-0.08, 0.30, 0.0), v3(-0.22, 0.80, 0.0), v3(0.36, 0.84, 0.0))
+    for l in [(crank, seat), (crank, head.add(v3(0.03, -0.12, 0.0))), (seat.along(crank.sub(seat), 0.1), head), (back, crank), (back, seat.along(crank.sub(seat), 0.14)), (head.add(v3(-0.02, 0.12, 0.0)), front)] { m.tube([l.0, l.1], 0.026, 6) }
+    // the rest is black: the first number of the light map says so
+    let dark: u32 = m.count()
+    for w in [back, front] {
+        let tyre: Vec<V3> = []
+        for i: u64 in 0..=22 {
+            let a: f64 = i.to_f64() / 22.0 * 2.0 * PI
+            tyre.push(w.add(v3(0.325 * std.f64.cos(a), 0.325 * std.f64.sin(a), 0.0)))
+        }
+        m.tube(tyre, 0.032, 6)
+        for i: u64 in 0..6 {
+            let d: V3 = v3(std.f64.cos(i.to_f64() * PI / 6.0), std.f64.sin(i.to_f64() * PI / 6.0), 0.0).scale(0.31)
+            m.tube([w.sub(d), w.add(d)], 0.005, 3)
+        }
+    }
+    m.tube([v3(0.28, 1.0, -0.28), v3(0.36, 1.0, -0.10), v3(0.34, 0.97, 0.0), v3(0.36, 1.0, 0.10), v3(0.28, 1.0, 0.28)], 0.020, 6)
+    m.block(v3(-0.25, 0.86, 0.0), v3(0.14, 0.035, 0.07), 0.02, (1, 1, 1))
+    m.tube([v3(-0.08, 0.30, 0.10), v3(0.02, 0.18, 0.10)], 0.016, 5)
+    m.tube([v3(-0.08, 0.30, -0.10), v3(-0.18, 0.42, -0.10)], 0.016, 5)
+    for k: u64 in dark.to_u64()..m.v.len() / 8 { m.v[k * 8 + 6] = 1.0 }
+}
+priv fn bikes() -> Mesh {
+    let m: Mesh = Mesh.new()
+    for i: u64 in 0..2 {
+        let from: u32 = m.count()
+        bicycle(mut m)
+        let a: f64 = DOOR_AT + (if i == 0 { 10.5 } else { -11.5 })
+        m.move_from(from, around_x(-0.20).then(around_y(if i == 0 { 0.05 } else { PI - 0.08 })).then(face(a)), bearing(a).scale(15.06 + 0.10 * i.to_f64()))
+    }
+    m
+}
+/// The stairs of the tower come out on the terrace through a hatch on the east side, with a rail around it.
+pub const HATCH_AT: f64 = 96.0
+priv fn hatch() -> Mesh {
+    let m: Mesh = Mesh.new()
+    // built facing north: it goes down as it moves away from the table
+    for x in [-0.58f64, 0.58] { m.block(v3(x, -0.55, -6.0), v3(0.09, 0.67, 1.32), 0.015, (1, 4, 8)) }
+    m.block(v3(0.0, -0.55, -7.24), v3(0.5, 0.67, 0.08), 0.015, (4, 4, 1))
+    m.block(v3(0.0, 0.03, -4.76), v3(0.66, 0.05, 0.08), 0.015, (4, 1, 1))
+    for i: u64 in 0..9 { m.block(v3(0.0, -0.17 - 0.19 * i.to_f64(), -4.98 - 0.27 * i.to_f64()), v3(0.5, 0.10, 0.15), 0.012, (3, 1, 1)) }
+    m.move_from(0, face(HATCH_AT + 180.0), ZERO)
+    m
+}
+priv fn rail() -> Mesh {
+    let m: Mesh = Mesh.new()
+    let p: [V3; 4] = [v3(-0.58, 0.0, -4.8), v3(-0.58, 0.0, -7.24), v3(0.58, 0.0, -7.24), v3(0.58, 0.0, -4.8)]
+    for h in [0.98f64, 0.55] { for i: u64 in 0..3 { m.tube([p[i].add(v3(0.0, h, 0.0)), p[i + 1].add(v3(0.0, h, 0.0))], if h > 0.9 { 0.021 } else { 0.013 }, 8) } }
+    for q in [p[0], p[1], p[2], p[3], v3(-0.58, 0.0, -6.0), v3(0.58, 0.0, -6.0)] { m.tube([q.add(v3(0.0, 0.1, 0.0)), q.add(v3(0.0, 0.99, 0.0))], 0.018, 8) }
+    m.move_from(0, face(HATCH_AT + 180.0), ZERO)
+    m
+}
+/// The score of the game, and a pencil. The corner of the paper lifts a little.
+priv fn sheet() -> Mesh {
+    let m: Mesh = Mesh.new()
+    for j: u32 in 0..=12 {
+        for i: u32 in 0..=9 {
+            let (u, w): (f64, f64) = (i.to_f64() / 9.0, j.to_f64() / 12.0)
+            let c: f64 = std.f64.max(0.0, u + (1.0 - w) - 1.45)
+            let y: f64 = 0.4 + 26.0 * c * c + 0.5 * std.f64.sin(w * 7.0 + u * 2.0)
+            let d: f64 = 52.0 * c
+            m.corner(v3((u - 0.5) * 105.0 * MM, y * MM, (w - 0.5) * 148.5 * MM), v3(-d / 105.0, 1.0, d / 148.5).unit(), u, w)
+        }
+    }
+    for j: u32 in 0..12 {
+        for i: u32 in 0..9 {
+            let k: u32 = j * 10 + i
+            m.tri(k, k + 10, k + 1)
+            m.tri(k + 1, k + 10, k + 11)
+        }
+    }
+    m.move_from(0, around_y(0.24), v3(-158.0, 0.0, 268.0))
+    m
+}
+priv fn pencil() -> Mesh {
+    let m: Mesh = Mesh.new()
+    m.tube([v3(0.0, 3.3 * MM, -74.0 * MM), v3(0.0, 3.3 * MM, 78.0 * MM)], 3.7 * MM, 6)
+    m.move_from(0, around_y(0.95), v3(-92.0, 0.0, 276.0))
+    m
+}
+/// The top of a table: flat, with room for the rounded edge of the slab.
+priv fn tabletop() -> Mesh {
+    let m: Mesh = Mesh.new()
+    let h: f64 = HALF - 9.0
+    for c: u64 in 0..4 {
+        let (x, z): (f64, f64) = ((c % 2).to_f64(), (c / 2).to_f64())
+        m.corner(v3((x - 0.5) * 2.0 * h, 0.0, (0.5 - z) * 2.0 * h), v3(0.0, 1.0, 0.0), x, z)
+    }
+    m.tri(0, 1, 2)
+    m.tri(1, 3, 2)
+    m
+}
+
+priv fn u16_at(b: [u8], i: u64) -> u64 { b[i].to_u64() | (b[i + 1].to_u64() << 8) }
+priv fn i16_at(b: [u8], i: u64) -> f64 {
+    let n: u64 = u16_at(b, i)
+    if n > 32767 { n.to_f64() - 65536.0 } else { n.to_f64() }
+}
+priv fn i8_at(b: [u8], i: u64) -> f64 { if b[i] > 127 { b[i].to_f64() - 256.0 } else { b[i].to_f64() } }
+/// The knight is the only one carved by someone else: a CC0 model, smoothed.
+priv fn knight(b: [u8]) -> Mesh {
+    let m: Mesh = Mesh.new()
+    if b.len() < 8 { return m }
+    let n: u64 = u16_at(b, 0) | (u16_at(b, 2) << 16)
+    let f: u64 = u16_at(b, 4) | (u16_at(b, 6) << 16)
+    for k: u64 in 0..n {
+        let o: u64 = 8 + k * 10
+        let p: V3 = v3(i16_at(b, o), i16_at(b, o + 2), i16_at(b, o + 4)).scale(0.01 * MM)
+        let d: V3 = v3(i8_at(b, o + 6), i8_at(b, o + 7), i8_at(b, o + 8)).scale(1.0 / 127.0)
+        // its light is kept by which way each point faces and how high it is
+        m.corner(p, d, b[o + 9].to_f64() / 255.0, p.y / (75.0 * MM))
+    }
+    let t: u64 = 8 + n * 10
+    for k: u64 in 0..f { m.tri(u16_at(b, t + k * 6).to_u32(), u16_at(b, t + k * 6 + 2).to_u32(), u16_at(b, t + k * 6 + 4).to_u32()) }
+    m
+}
+priv fn turned(o: Vec<Ring>, sides: u64) -> Mesh {
+    let m: Mesh = Mesh.new()
+    m.turned(o, sides)
+    m
+}
+/// Every shape, in the order of their numbers.
+pub fn shapes(horse: [u8]) -> Vec<Mesh> {
+    let o: Vec<Ring> = rook_outline(6.0)
+    let queen: Mesh = turned(queen_outline(7.0), 108)
+    scallop(mut queen)
+    let far_queen: Mesh = turned(queen_outline(22.0), 36)
+    scallop(mut far_queen)
+    let s: Vec<Mesh> = []
+    s.push(turned(pawn_outline(7.0), 80))
+    s.push(turned(o, 128))
+    s.push(knight(horse))
+    s.push(turned(bishop_outline(7.0), 88))
+    s.push(move queen)
+    s.push(turned(king_outline(7.0), 96))
+    s.push(cross())
+    s.push(merlons())
+    s.push(paving())
+    s.push(table())
+    s.push(stools())
+    s.push(flask())
+    s.push(gourd())
+    s.push(metal())
+    s.push(herb())
+    s.push(clock())
+    s.push(dials())
+    s.push(hands())
+    s.push(frames(o))
+    s.push(panes(o))
+    s.push(bikes())
+    s.push(hatch())
+    s.push(rail())
+    s.push(sheet())
+    s.push(pencil())
+    s.push(tabletop())
+    s.push(turned(pawn_outline(22.0), 28))
+    s.push(turned(rook_outline(22.0), 36))
+    s.push(Mesh.new())
+    s.push(turned(bishop_outline(22.0), 28))
+    s.push(move far_queen)
+    s.push(turned(king_outline(22.0), 32))
+    s
+}
+
+// ---- the game
+
+/// What things are made of.
+pub const PALE: u64 = 0
+pub const DARK: u64 = 1
+pub const CROWN: u64 = 2
+pub const PAVERS: u64 = 3
+pub const CAST: u64 = 4
+pub const STEEL: u64 = 5
+pub const GOURD: u64 = 6
+pub const LEAVES: u64 = 7
+pub const WOOD: u64 = 8
+pub const DIAL: u64 = 9
+pub const IRON: u64 = 10
+pub const GLOW: u64 = 11
+pub const GROUND: u64 = 12
+pub const PAINT: u64 = 13
+pub const PAPER: u64 = 14
+pub const LACQUER: u64 = 15
+
+/// Something to draw: which shape, what it is made of, where it is and how it is turned.
+@derive(Copy)
+pub struct Item {
+    pub shape: u64
+    pub stuff: u64
+    pub at: V3
+    pub turn: Turn
+    /// Which tile of the light map is its own. 0 if it has its own light in the corners.
+    pub tile: u32
+}
+/// The middle of a square. Files and ranks count from 0.
+pub fn square(file: u64, rank: u64) -> V3 { v3((file.to_f64() - 3.5) * SQUARE, 0.0, (3.5 - rank.to_f64()) * SQUARE) }
+
+/// The pieces that stay. White threatens mate on a6, so Black gives check for ever: queen g4, king h1, queen f3, king g1.
+/// Piece, colour (0 white, 1 black), file, rank and which way it looks.
+priv const STILL: [f64; 80] = [
+    1.0, 0.0, 5.0, 0.0, 0.0,
+    1.0, 0.0, 1.0, 0.0, 40.0,
+    2.0, 0.0, 3.0, 2.0, 62.0,
+    3.0, 0.0, 1.0, 4.0, 118.0,
+    4.0, 0.0, 0.0, 6.0, 20.0,
+    0.0, 0.0, 0.0, 3.0, 10.0,
+    0.0, 0.0, 3.0, 3.0, 70.0,
+    0.0, 0.0, 5.0, 1.0, 130.0,
+    0.0, 0.0, 7.0, 1.0, 200.0,
+    5.0, 1.0, 2.0, 7.0, 158.0,
+    1.0, 1.0, 3.0, 7.0, 15.0,
+    1.0, 1.0, 7.0, 7.0, 75.0,
+    2.0, 1.0, 3.0, 6.0, 208.0,
+    0.0, 1.0, 1.0, 5.0, 33.0,
+    0.0, 1.0, 4.0, 5.0, 90.0,
+    0.0, 1.0, 5.0, 6.0, 260.0
+]
+/// Captured pieces, next to the board: piece, colour, x, z, heading, and 1 if it fell over.
+priv const LOST: [f64; 84] = [
+    3.0, 0.0, -96.0, -236.0, 74.0, 1.0,
+    2.0, 0.0, 18.0, -246.0, 132.0, 0.0,
+    0.0, 0.0, -34.0, -268.0, 0.0, 0.0,
+    0.0, 0.0, -168.0, -262.0, 205.0, 1.0,
+    0.0, 0.0, 64.0, -286.0, 40.0, 0.0,
+    0.0, 0.0, -128.0, -300.0, 300.0, 0.0,
+    3.0, 1.0, -256.0, 118.0, 30.0, 0.0,
+    3.0, 1.0, -300.0, 96.0, 80.0, 0.0,
+    2.0, 1.0, -262.0, 176.0, 88.0, 1.0,
+    0.0, 1.0, -222.0, 222.0, 0.0, 0.0,
+    0.0, 1.0, -292.0, 232.0, 140.0, 1.0,
+    0.0, 1.0, -262.0, 262.0, 0.0, 0.0,
+    0.0, 1.0, -306.0, 284.0, 20.0, 0.0,
+    0.0, 1.0, -312.0, 190.0, 0.0, 0.0
+]
+/// Radius of the foot, radius of the head and how far up it is, to lay a piece on its side.
+priv const LYING: [f64; 18] = [14.5, 8.5, 45.3, 18.4, 14.6, 56.0, 19.0, 16.0, 52.0, 16.1, 10.5, 61.6, 20.0, 14.4, 76.0, 20.5, 11.6, 76.0]
+
+priv fn item(shape: u64, stuff: u64, at: V3, turn: Turn, tile: u32) -> Item { Item { shape: shape, stuff: stuff, at: at, turn: turn, tile: tile } }
+priv fn whole(x: f64) -> u64 { x.to_u64() }
+
+pub const TILES: u32 = 32
+/// Everything that stands on the board at move `ply` of the four that repeat.
+pub fn pieces(ply: u64) -> Vec<Item> {
+    let o: Vec<Item> = []
+    for i: u64 in 0..16 {
+        let p: u64 = i * 5
+        o.push(item(whole(STILL[p]), whole(STILL[p + 1]), square(whole(STILL[p + 2]), whole(STILL[p + 3])), face(STILL[p + 4]), i.to_u32() + 1))
+    }
+    let king: V3 = square(if ply == 0 || ply == 3 { 6 } else { 7 }, 0)
+    o.push(item(KING, PALE, king, face(150.0), 17))
+    o.push(item(QUEEN, DARK, if ply < 2 { square(6, 3) } else { square(5, 2) }, face(170.0), 18))
+    for i: u64 in 0..14 {
+        let p: u64 = i * 6
+        let k: u64 = whole(LOST[p])
+        let at: V3 = v3(LOST[p + 2], 0.0, LOST[p + 3])
+        let t: Turn = face(LOST[p + 4])
+        if LOST[p + 5] != 0.0 {
+            let (foot, head, high): (f64, f64, f64) = (LYING[k * 3], LYING[k * 3 + 1], LYING[k * 3 + 2])
+            let lean: f64 = std.f64.asin((foot - head) / hypot2(high, foot - head))
+            t = around_y(LOST[p + 4] * 2.0).then(around_x(PI / 2.0 + lean)).then(t)
+            at = at.add(v3(0.0, foot * std.f64.cos(lean) * MM, 0.0))
+        }
+        o.push(item(k, whole(LOST[p + 1]), at, t, i.to_u32() + 19))
+    }
+    // the crosses of the kings
+    o.push(item(CROSS, PALE, king, face(150.0), 0))
+    o.push(item(CROSS, DARK, square(2, 7), face(158.0), 0))
+    o
+}
+/// What is always there: what the players left on the table, the signs of life in the tower, and the terrace with its table.
+pub fn things() -> Vec<Item> {
+    let top: V3 = TOWER.add(v3(0.0, TERRACE, 0.0))
+    [
+        item(FLASK, STEEL, ZERO, STRAIGHT, 0), item(MATE, GOURD, ZERO, STRAIGHT, 0), item(METAL, STEEL, ZERO, STRAIGHT, 0), item(HERB, LEAVES, ZERO, STRAIGHT, 0),
+        item(CLOCK, WOOD, ZERO, STRAIGHT, 0), item(DIALS, DIAL, ZERO, STRAIGHT, 0), item(HANDS, IRON, ZERO, STRAIGHT, 0), item(FRAMES, CROWN, TOWER, STRAIGHT, 0),
+        item(PANES, GLOW, TOWER, STRAIGHT, 0), item(BIKES, PAINT, TOWER, STRAIGHT, 0), item(MERLONS, CROWN, TOWER, STRAIGHT, 0), item(PAVING, PAVERS, TOWER, STRAIGHT, 0), item(TABLE, CAST, top, STRAIGHT, 0),
+        item(STOOLS, CAST, top, STRAIGHT, 0), item(HATCH, CAST, top, STRAIGHT, 0), item(RAIL, IRON, top, STRAIGHT, 0), item(SHEET, PAPER, ZERO, STRAIGHT, 0),
+        item(PENCIL, LACQUER, ZERO, STRAIGHT, 0)
+    ]
+}

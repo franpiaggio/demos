@@ -1,0 +1,289 @@
+/// One frame: the levels that can be seen from here, the mist, the previous frames, the blur of the lens and the developing.
+namespace perpetuo
+
+/// A picture to draw into.
+pub struct Target {
+    priv format: u32
+    priv filter: u32
+    priv mips: bool
+    pub w: u32
+    pub h: u32
+    pub tex: u32
+    priv frame: u32
+    priv depth: u32
+}
+pub fn Target.new(format: u32, filter: u32, mips: bool) -> Target { Target { format: format, filter: filter, mips: mips, w: 0, h: 0, tex: 0, frame: 0, depth: 0 } }
+pub fn Target.fit(mut t: Target, w: u32, h: u32, depth: bool) needs { Gl } {
+    if t.w == w && t.h == h { return }
+    if t.tex != 0 {
+        Gl.delete_texture(t.tex)
+        Gl.delete_framebuffer(t.frame)
+    }
+    t.w = w
+    t.h = h
+    t.tex = Gl.create_texture()
+    bind(15, t.tex)
+    Gl.tex_storage(TEXTURE_2D, if t.mips { levels(w, h) } else { 1 }, t.format, w, h)
+    Gl.tex_parameter(TEXTURE_2D, MIN_FILTER, if t.mips { LINEAR_MIPS } else { t.filter })
+    Gl.tex_parameter(TEXTURE_2D, MAG_FILTER, t.filter)
+    Gl.tex_parameter(TEXTURE_2D, WRAP_S, CLAMP_TO_EDGE)
+    Gl.tex_parameter(TEXTURE_2D, WRAP_T, CLAMP_TO_EDGE)
+    t.frame = Gl.create_framebuffer()
+    Gl.bind_framebuffer(FRAMEBUFFER, t.frame)
+    Gl.framebuffer_texture(TEXTURE_2D, t.tex)
+    if depth {
+        if t.depth != 0 { Gl.delete_renderbuffer(t.depth) }
+        t.depth = Gl.create_renderbuffer()
+        Gl.bind_renderbuffer(RENDERBUFFER, t.depth)
+        Gl.depth_storage(w, h)
+        Gl.framebuffer_depth(t.depth)
+    }
+}
+pub fn Target.toward(t: Target, w: u32, h: u32) needs { Gl } {
+    Gl.bind_framebuffer(FRAMEBUFFER, t.frame)
+    Gl.viewport(0, 0, w, h)
+}
+
+/// The camera of the previous frame, to find where each point was.
+@derive(Copy)
+pub struct Before {
+    pub known: bool
+    pub turn: [f32; 9]
+    pub focal: f64
+    pub eye: V3
+    pub u: f64
+    pub w: f64
+    pub h: f64
+}
+/// A run of frames that lean on each other.
+pub struct Series {
+    pub a: Target
+    pub b: Target
+    pub before: Before
+    pub n: u64
+}
+pub fn Series.new() -> Series {
+    Series {
+        a: Target.new(RGBA16F, LINEAR, false), b: Target.new(RGBA16F, LINEAR, false),
+        before: Before { known: false, turn: [0.0; 9], focal: 1.0, eye: ZERO, u: 0.0, w: 1.0, h: 1.0 }, n: 0
+    }
+}
+/// The one that holds the newest frame.
+pub fn Series.newest(s: Series) -> u32 { if s.n % 2 == 0 { s.b.tex } else { s.a.tex } }
+
+pub struct Darkroom {
+    pub raw: Target
+    priv mirror: Target
+    priv mist: Target
+    priv half: Target
+    priv soft: Target
+    priv rough: Target
+    priv bloom: Target
+}
+pub fn Darkroom.new(small_floats: bool) -> Darkroom {
+    Darkroom {
+        raw: Target.new(RGBA16F, NEAREST, false), mirror: Target.new(RGBA16F, LINEAR, true), mist: Target.new(RGBA16F, NEAREST, false), half: Target.new(RGBA16F, LINEAR, true),
+        soft: Target.new(RGBA16F, LINEAR, false), rough: Target.new(RGBA16F, LINEAR, false), bloom: Target.new(if small_floats { R11F_G11F_B10F } else { RGBA16F }, LINEAR, true)
+    }
+}
+/// The real focal length in pixels: the lens counts for the shape of the screen.
+pub fn focal(lens: f64, w: f64, h: f64) -> f64 { lens * (w * h).sqrt() / (1.0 + (w / h + h / w) / (64.0 * lens * lens)) }
+
+/// How thick the air looks: it is measured in the size of the camera, so it is the same at every level.
+priv const AIR: f64 = 1.0 / 9000.0
+/// How much of what the board reflects is drawn: first the big one, then the small one.
+priv fn mirrored(u: f64) -> (i32, f64) { if u < 0.47 { (0, 1.0 - smooth(0.36, 0.46, u)) } else { (1, smooth(0.52, 0.64, u)) } }
+priv fn at_least_2(x: u32) -> u32 { if x < 2 { 2 } else { x } }
+
+/// The mist over the board of level j.
+priv fn World.mist(w: World, d: Darkroom, v: View, j: i32, force: f64, e: Shot, f: f64, fw: f64, fh: f64) needs { Gl } {
+    if force <= 0.001 { return }
+    let o: View = v.level(j)
+    let p = w.programs[P_MIST]
+    p.start()
+    w.weather(p, o, e.lap, j, 0.0, v.seed)
+    p.int(I_LIGHT, 3)
+    bind(3, d.raw.tex)
+    p.m3(U_M, v.turn())
+    p.f2(U_USED, fw, fh)
+    p.f2(U_FOCAL, f, f)
+    p.f2(U_JITTER, v.jitter.0, v.jitter.1)
+    p.f4(U_MIST, 7.0, 1.0 / 190.0, 1150.0, force)
+    p.f3(U_MIST_C, v3(0.34, 0.40, 0.50))
+    p.f1(U_FRAME, v.seed)
+    w.screen()
+}
+
+/// Draws the scene at wide × high and adds it to the series. Gives back the focal length and the widest blur.
+pub fn World.scene(mut w: World, mut d: Darkroom, mut s: Series, e: Shot, wide: u32, high: u32, full: (u32, u32), fresh: bool) -> (f64, f64) needs { Gl } {
+    s.n += 1
+    w.shadows(e.lap)
+    let (bw, bh): (u32, u32) = (if wide > full.0 { wide } else { full.0 }, if high > full.1 { high } else { full.1 })
+    d.raw.fit(bw, bh, true)
+    let (fw, fh): (f64, f64) = (wide.to_f64(), high.to_f64())
+    let (right, up, back) = axes(e.yaw + e.look.0, e.pitch + e.look.1)
+    let f: f64 = focal(e.lens, fw, fh)
+    let n: u64 = s.n % 16 + 1
+    let jitter: (f64, f64) = if e.still { (0.0, 0.0) } else { (halton(n, 2) - 0.5, halton(n, 3) - 0.5) }
+    let near: f64 = 0.0085 * std.f64.min(e.focus, 90.0 * std.f64.pow(K, -e.u))
+    let v: View = View.new(e.eye, right, up, back, f, f, fw, fh, jitter, near, 1e6)
+    v.seed = (s.n % 64).to_f64()
+    // near the table it takes longer to thicken, so what is at hand stays clear
+    let air: f64 = AIR * std.f64.pow(K, e.u - 0.27 * std.f64.pow(std.f64.sin(PI * e.u), 2.0))
+    let (of, strength) = mirrored(e.u)
+    Gl.enable(DEPTH_TEST)
+    Gl.depth_func(LEQUAL)
+    let (mw, mh): (u32, u32) = (at_least_2(wide >> 1), at_least_2(high >> 1))
+    d.mirror.fit(at_least_2(bw >> 1), at_least_2(bh >> 1), true)
+    let ink: Ink = Ink {
+        lap: e.lap, seed: v.seed, air: air, upside: false, mirror_of: of, mirror: strength, mirror_tex: d.mirror.tex,
+        part: (mw.to_f64() / d.mirror.w.to_f64(), mh.to_f64() / d.mirror.h.to_f64()), res: (fw, fh), least: 0.8
+    }
+    if strength > 0.0 {
+        let m: View = View.new(e.eye, right, up, back, f * 0.5, f * 0.5, mw.to_f64(), mh.to_f64(), (jitter.0 * 0.5, jitter.1 * 0.5), near, 1e6)
+        m.seed = v.seed
+        d.mirror.toward(mw, mh)
+        Gl.clear_color(0.0, 0.0, 0.0, 0.0)
+        Gl.clear(COLOR_BIT | DEPTH_BIT)
+        for j in (if of == 0 { [0i32, -1] } else { [1i32, 0] }) { w.level(m, j, Ink { upside: true, least: 3.0, mirror_tex: 0, ..ink }) }
+        bind(15, d.mirror.tex)
+        Gl.generate_mipmap(TEXTURE_2D)
+    }
+    d.raw.toward(wide, high)
+    Gl.clear(DEPTH_BIT)
+    Gl.disable(DEPTH_TEST)
+    let q = w.programs[P_SKY]
+    q.start()
+    w.weather(q, v, e.lap, 0, air, v.seed)
+    q.m3(U_M, v.turn())
+    q.f2(U_RES, fw, fh)
+    q.f2(U_FOCAL, f, f)
+    q.f2(U_JITTER, jitter.0, jitter.1)
+    q.f1(U_DISC, 34.0)
+    w.screen()
+    Gl.enable(DEPTH_TEST)
+    for j: i32 in -1..3 { w.level(v, j, ink) }
+    for j: i32 in 0..2 { w.alive(v, j, ink, e.u) }
+    Gl.enable(BLEND)
+    Gl.blend_func(ONE, ONE)
+    Gl.depth_mask(0)
+    Gl.color_mask(1, 1, 1, 0)
+    for j: i32 in 0..2 { w.steam(v, j, air, e.u) }
+    Gl.color_mask(1, 1, 1, 1)
+    Gl.depth_mask(1)
+    Gl.disable(BLEND)
+    Gl.disable(DEPTH_TEST)
+
+    d.mist.fit(at_least_2(bw >> 1), at_least_2(bh >> 1), false)
+    d.mist.toward(mw, mh)
+    Gl.clear_color(0.0, 0.0, 0.0, 1.0)
+    Gl.clear(COLOR_BIT)
+    Gl.enable(BLEND)
+    Gl.blend_func_separate(ONE, SRC_ALPHA, 0, SRC_ALPHA)
+    w.mist(d, v, 0, 1.0 - smooth(0.60, 0.86, e.u), e, f, fw, fh)
+    w.mist(d, v, 1, smooth(0.45, 0.76, e.u), e, f, fw, fh)
+    Gl.disable(BLEND)
+
+    let odd: bool = s.n % 2 == 1
+    if odd { s.a.fit(d.raw.w, d.raw.h, false) } else { s.b.fit(d.raw.w, d.raw.h, false) }
+    if odd { s.a.toward(wide, high) } else { s.b.toward(wide, high) }
+    let old: u32 = if odd { s.b.tex } else { s.a.tex }
+    let b: Before = s.before
+    let known: bool = b.known && !fresh && s.a.w == s.b.w && s.a.h == s.b.h
+    let move_: V3 = if known { e.eye.sub(if b.u > e.u + 0.5 { into_next(b.eye) } else { b.eye }) } else { ZERO }
+    let widest: f64 = std.f64.min(40.0, 0.020 * (fw * fh).sqrt())
+    let p = w.programs[P_SUM]
+    p.start()
+    p.int(I_LIGHT, 0)
+    p.int(I_BEFORE, 1)
+    p.int(I_MIST, 2)
+    p.f2(U_USED, fw, fh)
+    if known { p.f2(U_USED_A, b.w, b.h) } else { p.f2(U_USED_A, fw, fh) }
+    p.f2(U_JITTER, jitter.0, jitter.1)
+    p.f2(U_FOCAL, f, f)
+    if known { p.f2(U_FOCAL_A, b.focal, b.focal) } else { p.f2(U_FOCAL_A, f, f) }
+    p.f3(U_MOVE, move_)
+    p.m3(U_M, v.turn())
+    p.m3(U_MA, if known { b.turn } else { v.turn() })
+    p.f1(U_WEIGHT, if known { 0.10 } else { 1.0 })
+    p.f1(U_EXP, e.light)
+    p.f1(U_HOLE, e.hole)
+    p.f1(U_FOCUS, e.focus)
+    p.f1(U_MAX_C, widest)
+    bind(0, d.raw.tex)
+    bind(1, old)
+    bind(2, d.mist.tex)
+    w.screen()
+    s.before = Before { known: true, turn: v.turn(), focal: f, eye: e.eye, u: e.u, w: fw, h: fh }
+    (f, widest)
+}
+
+/// The final picture, on the canvas.
+pub fn World.develop(mut w: World, mut d: Darkroom, mut s: Series, e: Shot, wide: u32, high: u32, full: (u32, u32), tick: u64, fresh: bool) needs { Gl } {
+    let (f, widest) = w.scene(mut d, mut s, e, wide, high, full, fresh)
+    let (fw, fh): (f64, f64) = (wide.to_f64(), high.to_f64())
+    let new: u32 = s.newest()
+    // blur, at half resolution
+    let (mw, mh): (u32, u32) = (wide >> 1, high >> 1)
+    let (hw, hh): (f64, f64) = (mw.to_f64(), mh.to_f64())
+    d.half.fit(at_least_2(d.raw.w >> 1), at_least_2(d.raw.h >> 1), false)
+    d.soft.fit(d.half.w, d.half.h, false)
+    d.rough.fit(d.half.w, d.half.h, false)
+    d.half.toward(mw, mh)
+    let half = w.programs[P_HALF]
+    half.start()
+    half.int(I_LIGHT, 0)
+    half.f2(U_USED, fw, fh)
+    half.f1(U_EXP, e.light)
+    bind(0, new)
+    w.screen()
+    bind(0, d.half.tex)
+    Gl.generate_mipmap(TEXTURE_2D)
+    d.rough.toward(mw, mh)
+    let blur = w.programs[P_BLUR]
+    blur.start()
+    blur.int(I_LIGHT, 0)
+    blur.f2(U_USED, hw, hh)
+    blur.f1(U_MAX_C, widest)
+    bind(0, d.half.tex)
+    w.screen()
+    d.soft.toward(mw, mh)
+    let soft = w.programs[P_SOFT]
+    soft.start()
+    soft.int(I_LIGHT, 0)
+    soft.f2(U_USED, hw, hh)
+    bind(0, d.rough.tex)
+    w.screen()
+    // the glow around the lights
+    let (bw, bh): (u32, u32) = (at_least_2(full.0 >> 2), at_least_2(full.1 >> 2))
+    d.bloom.fit(bw, bh, false)
+    d.bloom.toward(bw, bh)
+    let bloom = w.programs[P_BLOOM]
+    bloom.start()
+    bloom.int(I_LIGHT, 0)
+    bloom.f2(U_USED, fw, fh)
+    bloom.f2(U_RES, bw.to_f64(), bh.to_f64())
+    bloom.f1(U_EXP, e.light)
+    bind(0, new)
+    w.screen()
+    bind(1, d.bloom.tex)
+    Gl.generate_mipmap(TEXTURE_2D)
+    // and everything together
+    Gl.bind_framebuffer(FRAMEBUFFER, 0)
+    Gl.viewport(0, 0, full.0, full.1)
+    let last = w.programs[P_FINAL]
+    last.start()
+    last.int(I_LIGHT, 0)
+    last.int(I_BLOOM, 1)
+    last.int(I_SOFT, 2)
+    last.f2(U_USED, fw, fh)
+    last.f2(U_USED_B, hw, hh)
+    last.f2(U_RES, full.0.to_f64(), full.1.to_f64())
+    last.f2(U_TAN, fw / 2.0 / f, fh / 2.0 / f)
+    last.f1(U_EXP, e.light)
+    last.f1(U_HAZE, 0.085)
+    last.f1(U_FRAME, (tick % 64).to_f64())
+    bind(0, new)
+    bind(2, d.soft.tex)
+    w.screen()
+}

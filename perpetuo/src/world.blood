@@ -1,0 +1,431 @@
+/// The shapes on the GPU, the shadows of the sun, and how each level is drawn.
+namespace perpetuo
+
+/// A shape on the GPU, and the ball that holds it.
+pub struct Shape {
+    pub vao: u32
+    pub n: u32
+    pub middle: V3
+    pub reach: f64
+    priv corners: u32
+}
+pub struct Stuff {
+    pub tint: V3
+    /// Roughness, metal, which stone, and how many metres one picture of it covers.
+    pub surf: (f64, f64, f64, f64)
+    /// How much shows of the grain, the stains, the streaks and the relief.
+    pub wear: (f64, f64, f64, f64)
+    pub kind: i32
+}
+priv fn stuff(r: f64, g: f64, b: f64, surf: (f64, f64, f64, f64), wear: (f64, f64, f64, f64), kind: i32) -> Stuff { Stuff { tint: v3(r, g, b), surf: surf, wear: wear, kind: kind } }
+priv fn stuffs() -> Vec<Stuff> {
+    [
+        stuff(0.455, 0.430, 0.390, (0.74, 0.0, 0.0, 4.2), (0.85, 0.90, 0.75, 0.42), 0),
+        stuff(0.058, 0.058, 0.063, (0.46, 0.0, 0.0, 4.2), (0.95, 1.00, 0.85, 0.34), 0),
+        stuff(0.430, 0.405, 0.365, (0.76, 0.0, 0.0, 2.4), (0.90, 1.00, 0.80, 0.50), 1),
+        stuff(0.290, 0.275, 0.250, (0.60, 0.0, 2.0, 1.9), (1.00, 0.90, 0.00, 0.55), 4),
+        stuff(0.400, 0.380, 0.350, (0.70, 0.0, 1.0, 0.9), (0.80, 0.70, 0.60, 0.35), 1),
+        stuff(0.620, 0.610, 0.595, (0.20, 1.0, 0.0, 1.0), (0.18, 0.00, 0.00, 0.02), 6),
+        stuff(0.235, 0.105, 0.042, (0.30, 0.0, 1.0, 60.0), (0.70, 0.00, 0.00, 0.06), 5),
+        stuff(0.150, 0.150, 0.040, (0.92, 0.0, 3.0, 11.0), (0.90, 0.00, 0.00, 0.90), 5),
+        stuff(0.150, 0.070, 0.034, (0.30, 0.0, 0.0, 64.0), (0.95, 0.50, 0.00, 0.08), 1),
+        stuff(0.700, 0.670, 0.600, (0.30, 0.0, 0.0, 1.0), (0.00, 0.00, 0.00, 0.00), 7),
+        stuff(0.022, 0.022, 0.024, (0.36, 0.0, 0.0, 1.0), (0.00, 0.00, 0.00, 0.00), 5),
+        stuff(1.000, 1.000, 1.000, (0.10, 0.0, 0.0, 1.0), (0.00, 0.00, 0.00, 0.00), 0),
+        stuff(1.000, 1.000, 1.000, (0.10, 0.0, 0.0, 1.0), (0.00, 0.00, 0.00, 0.00), 0),
+        stuff(0.620, 0.060, 0.030, (0.30, 0.0, 0.0, 1.0), (0.00, 0.00, 0.00, 0.00), 9),
+        stuff(0.860, 0.840, 0.790, (0.80, 0.0, 0.0, 1.0), (0.00, 0.00, 0.00, 0.00), 8),
+        stuff(0.620, 0.330, 0.045, (0.30, 0.0, 0.0, 1.0), (0.00, 0.00, 0.00, 0.00), 5)
+    ]
+}
+
+/// A picture of how far each thing is from the sun.
+pub struct Shadow {
+    pub tex: u32
+    priv frame: u32
+    priv w: u32
+    priv h: u32
+    /// Middle and sides of what it covers, divided by their length.
+    priv o: V3
+    priv x: V3
+    priv y: V3
+    priv z: V3
+    priv spread: (f64, f64)
+}
+/// How much a shadow blurs for each metre between what casts it and where it falls.
+priv const SOFT: f64 = 0.0080
+priv fn Shadow.new(w: u32, h: u32, o: V3, wide: f64, high: f64, deep: f64) -> Shadow needs { Gl } {
+    let s: V3 = sun()
+    let x: V3 = v3(0.0, 1.0, 0.0).cross(s).unit()
+    let y: V3 = s.cross(x)
+    let tex: u32 = Gl.create_texture()
+    bind(15, tex)
+    Gl.tex_storage(TEXTURE_2D, 1, DEPTH_32F, w, h)
+    for p in [MIN_FILTER, MAG_FILTER] { Gl.tex_parameter(TEXTURE_2D, p, NEAREST) }
+    for p in [WRAP_S, WRAP_T] { Gl.tex_parameter(TEXTURE_2D, p, CLAMP_TO_EDGE) }
+    let frame: u32 = Gl.create_framebuffer()
+    Gl.bind_framebuffer(FRAMEBUFFER, frame)
+    Gl.framebuffer_shadow(tex)
+    Shadow { tex: tex, frame: frame, w: w, h: h, o: o, x: x.scale(1.0 / wide), y: y.scale(1.0 / high), z: s.scale(-1.0 / deep), spread: (SOFT * deep / wide, SOFT * deep / high) }
+}
+
+pub struct World {
+    pub coarse: bool
+    pub anisotropy: f64
+    pub empty: u32
+    pub programs: Vec<Program>
+    pub shapes: Vec<Shape>
+    priv stuff: Vec<Stuff>
+    priv things: Vec<Item>
+    priv games: Vec<Vec<Item>>
+    pub stone: u32
+    pub sky: u32
+    pub sheet: u32
+    pub light: u32
+    pub map: u32
+    pub baked: f64
+    /// The shadows of two boards, and which move each one has. The one of the terrace never changes.
+    priv shade: Vec<Shadow>
+    priv shade_has: [u64; 2]
+    priv terrace: Option<Shadow>
+}
+pub fn World.empty(coarse: bool, anisotropy: f64, move programs: Vec<Program>, empty: u32) -> World {
+    World {
+        coarse: coarse, anisotropy: anisotropy, empty: empty, programs: move programs, shapes: [], stuff: stuffs(), things: things(), games: [pieces(0), pieces(1), pieces(2), pieces(3)],
+        stone: 0, sky: 0, sheet: 0, light: 0, map: 0, baked: 0.0, shade: [], shade_has: [9, 9], terrace: .None
+    }
+}
+pub fn World.corners_of(w: World, k: u64) -> u32 { if k < w.shapes.len() { w.shapes[k].corners } else { 0 } }
+/// Turns every shape and sends it to the GPU.
+pub fn World.build(mut w: World, horse: [u8]) needs { Gl } {
+    for m in shapes(horse) {
+        let vao: u32 = Gl.create_vertex_array()
+        Gl.bind_vertex_array(vao)
+        let b: u32 = Gl.create_buffer()
+        Gl.bind_buffer(ARRAY_BUFFER, b)
+        if m.v.len() == 0 {
+            w.shapes.push(Shape { vao: vao, n: 0, middle: ZERO, reach: 0.0, corners: 0 })
+            continue
+        }
+        Gl.buffer_size(ARRAY_BUFFER, (m.v.len() * 4).to_u32(), STATIC_DRAW)
+        Gl.buffer_sub_data(ARRAY_BUFFER, 0, m.v)
+        Gl.vertex_attrib(0, 3, FLOAT, 0, 32, 0)
+        Gl.vertex_attrib(1, 3, FLOAT, 0, 32, 12)
+        Gl.vertex_attrib(2, 2, FLOAT, 0, 32, 24)
+        let e: u32 = Gl.create_buffer()
+        Gl.bind_buffer(ELEMENT_BUFFER, e)
+        Gl.index_data(ELEMENT_BUFFER, m.i, STATIC_DRAW)
+        let (lo, hi): (V3, V3) = (m.at(0), m.at(0))
+        for k: u64 in 0..m.v.len() / 8 {
+            let p: V3 = m.at(k)
+            lo = v3(std.f64.min(lo.x, p.x), std.f64.min(lo.y, p.y), std.f64.min(lo.z, p.z))
+            hi = v3(std.f64.max(hi.x, p.x), std.f64.max(hi.y, p.y), std.f64.max(hi.z, p.z))
+        }
+        w.shapes.push(Shape { vao: vao, n: m.i.len().to_u32(), middle: lo.add(hi).scale(0.5), reach: hi.sub(lo).len() * 0.5, corners: m.count() })
+    }
+    let k: u32 = if w.coarse { 2 } else { 1 }
+    for _ in 0..2 { w.shade.push(Shadow.new(4096 / k, 1536 / k, v3(0.0, 40.0, 0.0), 800.0, 300.0, 1100.0)) }
+    w.terrace = .Some(Shadow.new(2048 / k, 1024 / k, v3(TOWER.x, TERRACE + 1.8, TOWER.z), 25.4, 11.6, 32.0))
+}
+
+priv fn World.cast(w: World, s: Shadow, items: Vec<Item>, cull: bool) needs { Gl } {
+    let p = w.programs[P_SHADE]
+    for i in items {
+        let q = w.shapes[i.shape]
+        if q.n == 0 || i.stuff == GLOW { continue }
+        if cull {
+            let c: V3 = i.turn.on(q.middle).add(i.at).sub(s.o)
+            if c.dot(s.x).abs() > 0.5 + q.reach * s.x.len() || c.dot(s.y).abs() > 0.5 + q.reach * s.y.len() { continue }
+        }
+        p.f3(U_AT, i.at)
+        p.m3(U_TURN, i.turn.columns())
+        Gl.bind_vertex_array(q.vao)
+        Gl.draw_elements(TRIANGLES, q.n, UNSIGNED_INT)
+    }
+}
+priv fn Shadow.open(s: Shadow, p: Program) needs { Gl } {
+    Gl.bind_framebuffer(FRAMEBUFFER, s.frame)
+    Gl.viewport(0, 0, s.w, s.h)
+    Gl.clear(DEPTH_BIT)
+    p.start()
+    p.f3(U_SH_O, s.o)
+    p.f3(U_SH_X, s.x)
+    p.f3(U_SH_Y, s.y)
+    p.f3(U_SH_Z, s.z)
+}
+/// Makes sure that the shadows of moves `a` and `b` are ready: each one is drawn once and kept.
+pub fn World.shadows(mut w: World, lap: u64) needs { Gl } {
+    for j: u64 in 0..2 {
+        let (slot, ply): (u64, u64) = ((lap + j) % 2, (lap + j) % 4)
+        if w.shade_has[slot] == ply { continue }
+        let first: bool = w.shade_has[slot] == 9
+        w.shade_has[slot] = ply
+        Gl.enable(DEPTH_TEST)
+        Gl.depth_func(LEQUAL)
+        Gl.disable(CULL_FACE)
+        w.shade[slot].open(w.programs[P_SHADE])
+        w.cast(w.shade[slot], w.games[ply], false)
+        w.cast(w.shade[slot], w.things, false)
+        if first && j == 0 && w.terrace is .Some(t) {
+            t.open(w.programs[P_SHADE])
+            w.cast(t, w.things, true)
+        }
+        Gl.disable(DEPTH_TEST)
+    }
+}
+pub fn Turn.columns(t: Turn) -> [f32; 9] {
+    [t.a.x.to_f32(), t.b.x.to_f32(), t.c.x.to_f32(), t.a.y.to_f32(), t.b.y.to_f32(), t.c.y.to_f32(), t.a.z.to_f32(), t.b.z.to_f32(), t.c.z.to_f32()]
+}
+
+/// What changes from one pass to another.
+@derive(Copy)
+pub struct Ink {
+    pub lap: u64
+    pub seed: f64
+    pub air: f64
+    /// Drawing what the board of level `mirror_of` reflects, or the picture itself.
+    pub upside: bool
+    pub mirror_of: i32
+    pub mirror: f64
+    pub mirror_tex: u32
+    pub part: (f64, f64)
+    pub res: (f64, f64)
+    /// Least size worth drawing, in pixels.
+    pub least: f64
+}
+pub const SUNLIGHT: V3 = V3 { x: 10.4, y: 6.7, z: 3.7 }
+pub const SKY_TINT: [f64; 4] = [1.0, 0.97, 0.98, 1.04]
+pub const BOUNCE: V3 = V3 { x: 0.34, y: 0.28, z: 0.22 }
+
+priv fn door_light() -> V3 { TOWER.add(bearing(DOOR_AT).scale(16.4)).add(v3(0.0, 2.5, 0.0)) }
+/// The sun, the sky, the air and the shadows of level j.
+pub fn World.weather(w: World, p: Program, o: View, lap: u64, j: i32, ink_air: f64, seed: f64) needs { Gl } {
+    p.f3(U_SUN, sun())
+    p.f3(U_SUN_C, SUNLIGHT)
+    p.f4(U_SKY_T, SKY_TINT[0], SKY_TINT[1], SKY_TINT[2], SKY_TINT[3])
+    p.f3(U_EYE, o.eye)
+    p.f1(U_UNIT, o.unit)
+    p.f1(U_AIR, ink_air)
+    p.f1(U_SEED, seed)
+    p.f3(U_DOOR, door_light())
+    p.int(T_SKY, 0)
+    p.int(T_SHADE, 1)
+    p.int(T_SHADE_T, 2)
+    bind(0, w.sky)
+    if w.shade.len() == 2 {
+        let s = w.shade[if j == 0 || j == 2 { lap % 2 } else { (lap + 1) % 2 }]
+        bind(1, s.tex)
+        p.f3(U_SH_O, s.o)
+        p.f3(U_SH_X, s.x)
+        p.f3(U_SH_Y, s.y)
+        p.f3(U_SH_Z, s.z)
+        p.f2(U_SH_S, s.spread.0, s.spread.1)
+    }
+    if w.terrace is .Some(t) {
+        bind(2, t.tex)
+        p.f3(U_TE_O, t.o)
+        p.f3(U_TE_X, t.x)
+        p.f3(U_TE_Y, t.y)
+        p.f3(U_TE_Z, t.z)
+        p.f2(U_TE_S, t.spread.0, t.spread.1)
+    }
+}
+/// The height of the mirror in the units of level j, when it is the board of level `of`.
+priv fn mirror_height(of: i32, j: i32) -> f64 {
+    let p: V3 = ZERO
+    let i: i32 = of
+    while i > j {
+        p = out_of_next(p)
+        i -= 1
+    }
+    while i < j {
+        p = into_next(p)
+        i += 1
+    }
+    p.y
+}
+/// The solid things of a list, seen from `o`.
+priv fn World.items(w: World, o: View, j: i32, items: Vec<Item>, ink: Ink, h: f64) needs { Gl } {
+    let program: u64 = 99
+    let last: u64 = 99
+    for i in items {
+        let c: V3 = i.turn.on(w.shapes[i.shape].middle).add(i.at)
+        if ink.upside {
+            c.y = 2.0 * h - c.y
+            if c.y - w.shapes[i.shape].reach > h || i.shape == PAVING || i.shape == TABLE || i.shape == STOOLS || i.shape == HATCH { continue }
+        }
+        let size: f64 = o.size(c, w.shapes[i.shape].reach)
+        if size < ink.least { continue }
+        let far: bool = i.shape < 6 && i.shape != KNIGHT && size < (if ink.upside { 260.0 } else { 130.0 })
+        let q = w.shapes[if far { FAR + i.shape } else { i.shape }]
+        if q.n == 0 { continue }
+        let want: u64 = if i.stuff == GLOW { P_GLOW } else { P_SOLID }
+        let p = w.programs[want]
+        if want != program {
+            program = want
+            last = 99
+            p.start()
+            w.weather(p, o, ink.lap, j, ink.air, ink.seed)
+            p.m4(U_VP, o.vp)
+            p.f3(U_FROM, o.eye)
+            p.f1(U_SIZE, o.unit)
+            p.f2(U_FLIP, if ink.upside { -1.0 } else { 1.0 }, if ink.upside { 2.0 * h } else { 0.0 })
+            if ink.upside { p.f3(U_EYE, v3(o.eye.x, 2.0 * h - o.eye.y, o.eye.z)) }
+            p.f1(U_BRIEF, if ink.upside { 1.0 } else { 0.0 })
+            p.f1(U_BAKED, w.baked)
+            p.f3(U_GROUND_C, BOUNCE)
+            p.int(T_STONE, 3)
+            p.int(T_LIGHT, 4)
+            p.int(T_SHEET, 7)
+            bind(7, w.sheet)
+            bind_layers(3, w.stone)
+            bind(4, w.light)
+            p.int(U_WHERE, 0)
+        }
+        if last != i.stuff * 8 + i.shape {
+            last = i.stuff * 8 + i.shape
+            let s = w.stuff[i.stuff]
+            p.f3(U_TINT, s.tint)
+            p.f4(U_SURF, s.surf.0, s.surf.1, s.surf.2, s.surf.3)
+            p.f4(U_WEAR, s.wear.0, s.wear.1, s.wear.2, s.wear.3)
+            p.int(U_KIND, if i.shape == KNIGHT { 2 } else if i.shape == BISHOP { 3 } else if i.shape == CROSS { 1 } else { s.kind })
+        }
+        p.f1(U_TILE, if i.tile == 0 { 0.0 } else { (i.tile + TILES * (((ink.lap.to_i64() + j.to_i64() + 4) % 4).to_u32())).to_f64() })
+        p.f3(U_AT, i.at)
+        p.m3(U_TURN, i.turn.columns())
+        Gl.bind_vertex_array(q.vao)
+        if i.shape == BISHOP || i.shape == SHEET { Gl.disable(CULL_FACE) }
+        // the stairs have their own light, down below
+        if i.shape == HATCH { p.f3(U_DOOR, TOWER.add(bearing(HATCH_AT).scale(6.9)).add(v3(0.0, TERRACE - 1.1, 0.0))) }
+        Gl.draw_elements(TRIANGLES, q.n, UNSIGNED_INT)
+        if i.shape == HATCH { p.f3(U_DOOR, door_light()) }
+        if i.shape == BISHOP || i.shape == SHEET { Gl.enable(CULL_FACE) }
+    }
+}
+/// One level: its board, its pieces, its tower and what is on top of it.
+pub fn World.level(w: World, v: View, j: i32, ink: Ink) needs { Gl } {
+    let o: View = v.level(j)
+    let h: f64 = mirror_height(ink.mirror_of, j)
+    let ply: u64 = ((ink.lap.to_i64() + j.to_i64() + 4) % 4).to_u64()
+    Gl.enable(CULL_FACE)
+    Gl.cull_face(if ink.upside { FRONT } else { BACK })
+    w.items(o, j, w.games[ply], ink, h)
+    w.items(o, j, w.things, ink, h)
+    if !ink.upside && o.size(ZERO, 480.0) > 1.5 && o.eye.y > 0.0 {
+        let p = w.programs[P_GROUND]
+        p.start()
+        w.weather(p, o, ink.lap, j, ink.air, ink.seed)
+        p.m4(U_VP, o.vp)
+        p.f3(U_FROM, o.eye)
+        p.f3(U_AT, ZERO)
+        p.m3(U_TURN, STRAIGHT.columns())
+        p.f1(U_SIZE, o.unit)
+        p.f2(U_FLIP, 1.0, 0.0)
+        p.f1(U_BAKED, w.baked)
+        p.f3(U_GROUND_C, BOUNCE)
+        p.int(T_STONE, 3)
+        p.int(T_MAP, 5)
+        p.int(T_MIRROR, 6)
+        bind_layers(3, w.stone)
+        bind(5, w.map)
+        bind(6, ink.mirror_tex)
+        p.f1(U_MIRROR, if ink.mirror_of == j { ink.mirror } else { 0.0 })
+        p.f2(U_PART, ink.part.0, ink.part.1)
+        p.f2(U_RES, ink.res.0, ink.res.1)
+        p.f4(U_MAP_AT, (ply % 2).to_f64() * 0.5, (ply / 2).to_f64() * 0.5, 0.5, 0.5)
+        let q = w.shapes[TABLETOP]
+        Gl.bind_vertex_array(q.vao)
+        Gl.draw_elements(TRIANGLES, q.n, UNSIGNED_INT)
+    }
+    Gl.disable(CULL_FACE)
+}
+/// What moves on its own: the birds of level j and the steam of the gourd. `time` goes from 0 to 1 in each lap.
+pub fn World.alive(w: World, v: View, j: i32, ink: Ink, time: f64) needs { Gl } {
+    let o: View = v.level(j)
+    if o.size(v3(100.0, 65.0, 105.0), 90.0) < 20.0 { return }
+    let p = w.programs[P_BIRDS]
+    p.start()
+    w.weather(p, o, ink.lap, j, ink.air, ink.seed)
+    p.m4(U_VP, o.vp)
+    p.f3(U_FROM, o.eye)
+    p.f1(U_SIZE, o.unit)
+    p.f1(U_TIME, time)
+    Gl.bind_vertex_array(w.empty)
+    Gl.draw_arrays(TRIANGLES, 0, 12 * 17)
+}
+pub fn World.steam(w: World, v: View, j: i32, air: f64, time: f64) needs { Gl } {
+    let o: View = v.level(j)
+    let foot: V3 = v3(250.0, 70.0, 62.0)
+    let size: f64 = o.size(foot.add(v3(0.0, 70.0, 0.0)), 90.0)
+    if size < 12.0 { return }
+    let d: V3 = o.eye.sub(foot)
+    let p = w.programs[P_STEAM]
+    p.start()
+    p.m4(U_VP, o.vp)
+    p.f3(U_FROM, o.eye)
+    p.f1(U_SIZE, o.unit)
+    p.f3(U_FOOT, foot)
+    p.f3(U_RIGHT, v3(d.z, 0.0, -d.x).unit())
+    p.f2(U_TALL, 74.0, 176.0)
+    p.f1(U_TIME, time)
+    p.f1(U_FORCE, 0.62 * std.f64.min(1.0, (size - 12.0) / 30.0) * std.f64.exp(-std.f64.pow(d.len() * o.unit * air, 0.62)))
+    p.f3(U_COLOR, v3(1.0, 0.80, 0.58))
+    Gl.bind_vertex_array(w.empty)
+    Gl.draw_arrays(TRIANGLE_STRIP, 0, 4)
+}
+pub fn World.screen(w: World) needs { Gl } {
+    Gl.bind_vertex_array(w.empty)
+    Gl.draw_arrays(TRIANGLES, 0, 3)
+}
+
+/// A downloaded picture, already open by the page in `slot`.
+pub fn World.picture(w: World, slot: u32, wide: u32, high: u32, format: u32, mips: bool, repeat: bool) -> u32 needs { Gl } {
+    let t: u32 = Gl.create_texture()
+    bind(15, t)
+    Gl.tex_storage(TEXTURE_2D, if mips { levels(wide, high) } else { 1 }, format, wide, high)
+    Gl.tex_bitmap(TEXTURE_2D, slot)
+    Gl.tex_parameter(TEXTURE_2D, MIN_FILTER, if mips { LINEAR_MIPS } else { LINEAR })
+    Gl.tex_parameter(TEXTURE_2D, MAG_FILTER, LINEAR)
+    Gl.tex_parameter(TEXTURE_2D, WRAP_S, if repeat { REPEAT } else { CLAMP_TO_EDGE })
+    Gl.tex_parameter(TEXTURE_2D, WRAP_T, CLAMP_TO_EDGE)
+    if mips { Gl.generate_mipmap(TEXTURE_2D) }
+    t
+}
+/// One of the stones. They all live in the same texture, one on top of the other.
+pub fn World.layer(mut w: World, slot: u32, k: u32, of: u32, side: u32) needs { Gl } {
+    if w.stone == 0 {
+        w.stone = Gl.create_texture()
+        bind_layers(15, w.stone)
+        Gl.tex_storage_3d(TEXTURE_2D_ARRAY, levels(side, side), RGBA8, side, side, of)
+        Gl.tex_parameter(TEXTURE_2D_ARRAY, MIN_FILTER, LINEAR_MIPS)
+        Gl.tex_parameter(TEXTURE_2D_ARRAY, MAG_FILTER, LINEAR)
+        Gl.tex_parameter(TEXTURE_2D_ARRAY, WRAP_S, REPEAT)
+        Gl.tex_parameter(TEXTURE_2D_ARRAY, WRAP_T, REPEAT)
+        if w.anisotropy > 1.0 { Gl.tex_parameter(TEXTURE_2D_ARRAY, ANISOTROPY, w.anisotropy.to_u32()) }
+    }
+    bind_layers(15, w.stone)
+    Gl.tex_bitmap_layer(TEXTURE_2D_ARRAY, k, slot)
+}
+pub fn levels(w: u32, h: u32) -> u32 {
+    let n: u32 = 1
+    let s: u32 = if w > h { w } else { h }
+    while s > 1 {
+        s = s / 2
+        n += 1
+    }
+    n
+}
+/// The light worked out beforehand of the shapes that keep it in their corners.
+pub fn World.corner_light(mut w: World, data: [u8]) needs { Gl } {
+    let at: u64 = 0
+    for k: u64 in CROSS..TABLETOP {
+        let n: u64 = w.shapes[k].corners.to_u64() * 4
+        if at + n > data.len() { return }
+        Gl.bind_vertex_array(w.shapes[k].vao)
+        let b: u32 = Gl.create_buffer()
+        Gl.bind_buffer(ARRAY_BUFFER, b)
+        Gl.buffer_data(ARRAY_BUFFER, data[at..at + n], STATIC_DRAW)
+        Gl.vertex_attrib(3, 4, PACKED_10, 1, 4, 0)
+        at += n
+    }
+}

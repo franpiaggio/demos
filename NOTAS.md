@@ -30,6 +30,12 @@ Un faro de setecientos metros en medio de una tormenta. La cámara pasa al lado 
 
 La luna llena sobre un edificio, de noche. La cámara sube por los balcones, entra en una pieza y ahí se entiende de dónde viene esa luz. 44 segundos, sin sonido. Está hecha con mallas y luz calculada de antemano, y la primera vez baja unos 17 MB.
 
+## Perpetuo
+
+[Ver la pieza](https://franpiaggio.github.io/demos/perpetuo/) · [Guía y código](perpetuo/)
+
+Una torre de hormigón al amanecer, con la puerta y las ventanas encendidas. La cámara la sube, y en la terraza hay una partida de ajedrez a medio jugar. En ese tablero está parada la misma torre, y ahí vuelve a empezar. Cada vuelta es una jugada más de un jaque perpetuo. 34 segundos, sin sonido. El motor y el cálculo de la luz están escritos en Blood.
+
 ## Fractales
 
 [Ver Dovela · Zoom infinito](https://franpiaggio.github.io/demos/fractals/?v=4) · [Shader para Shadertoy](fractals/dovela.glsl) · [Controles y notas](fractals/NOTAS.md)

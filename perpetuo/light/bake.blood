@@ -1,0 +1,179 @@
+/// What to work out: a tile for each turned piece, the light on the board for each move, and the corners of everything else.
+namespace perpetuo
+
+/// Light is kept as one byte per colour, up to this much.
+pub const TOP: f64 = 9.0
+priv fn byte(x: f64) -> u8 { clamp(std.f64.pow(clamp(x * PI / TOP, 0.0, 1.0), 1.0 / 2.2) * 255.0 + 0.5, 0.0, 255.0).to_u8() }
+priv fn keep(mut o: std.bytes.Bytes, c: V3) {
+    o.push_byte(byte(c.x))
+    o.push_byte(byte(c.y))
+    o.push_byte(byte(c.z))
+}
+priv const SKINS: [f64; 48] = [
+    0.455, 0.430, 0.390, 0.058, 0.058, 0.063, 0.430, 0.405, 0.365, 0.290, 0.275, 0.250, 0.400, 0.380, 0.350, 0.45, 0.45, 0.44, 0.235, 0.105, 0.042, 0.150, 0.150, 0.040,
+    0.150, 0.070, 0.034, 0.700, 0.670, 0.600, 0.022, 0.022, 0.024, 0.8, 0.7, 0.5, -1.0, 0.0, 0.0, 0.52, 0.07, 0.035, 0.80, 0.78, 0.72, 0.62, 0.33, 0.045
+]
+priv fn skin(k: u64) -> V3 { v3(SKINS[k * 3], SKINS[k * 3 + 1], SKINS[k * 3 + 2]) }
+
+/// The floor without the triangles over the stairs, so the light goes in.
+priv fn with_hole(m: Mesh) -> Mesh {
+    let o: Mesh = Mesh { v: m.v.clone(), i: [] }
+    let d: V3 = bearing(HATCH_AT)
+    let i: u64 = 0
+    while i + 2 < m.i.len() {
+        let c: V3 = m.at(m.i[i].to_u64()).add(m.at(m.i[i + 1].to_u64())).add(m.at(m.i[i + 2].to_u64())).scale(1.0 / 3.0)
+        if (c.x * d.z - c.z * d.x).abs() > 0.5 || c.dot(d) < 4.84 || c.dot(d) > 7.17 { o.tri(m.i[i], m.i[i + 1], m.i[i + 2]) }
+        i += 3
+    }
+    o
+}
+/// The whole of a level at one move, and the terrace around the table it is on.
+priv fn stage(all: Vec<Mesh>, sky: Vec<f32>, ply: u64) -> Scene {
+    let s: Scene = Scene.new(sky.clone())
+    let first: Vec<Item> = pieces(ply)
+    for i in first { s.add(all[if i.shape < 6 && i.shape != KNIGHT { FAR + i.shape } else { i.shape }], i.turn, 1.0, i.at, skin(i.stuff)) }
+    let floor_: Mesh = with_hole(all[PAVING])
+    for i in things() { if i.stuff != GLOW { s.add(if i.shape == PAVING { floor_ } else { all[i.shape] }, i.turn, 1.0, i.at, skin(i.stuff)) } }
+    s.add(all[TABLETOP], STRAIGHT, 1.0, ZERO, skin(GROUND))
+    // the next board, flat, and the terrace where this table stands, eight hundred times bigger
+    s.add(all[TABLETOP], STRAIGHT, 1.0 / K, heart(), v3(0.24, 0.225, 0.20))
+    for k in [MERLONS, PAVING] { s.add(all[k], STRAIGHT, K, into_next(TOWER), skin(if k == PAVING { PAVERS } else { CROWN })) }
+    s.grow()
+    s
+}
+priv fn floats(b: [u8]) -> Vec<f32> {
+    let o: Vec<f32> = []
+    let i: u64 = 0
+    while i + 3 < b.len() {
+        o.push(std.f32.from_bits(b[i].to_u32() | (b[i + 1].to_u32() << 8) | (b[i + 2].to_u32() << 16) | (b[i + 3].to_u32() << 24)))
+        i += 4
+    }
+    o
+}
+/// Place and direction of a point of an outline.
+priv fn along(o: Vec<Ring>, s: f64) -> Ring {
+    let k: u64 = 1
+    while k < o.len() - 1 && o[k].s < s { k += 1 }
+    let (a, b): (Ring, Ring) = (o[k - 1], o[k])
+    let t: f64 = clamp((s - a.s) / std.f64.max(1e-9, b.s - a.s), 0.0, 1.0)
+    Ring { r: mix(a.r, b.r, t), y: mix(a.y, b.y, t), nr: mix(a.nr, b.nr, t), ny: mix(a.ny, b.ny, t), s: s }
+}
+
+priv fn tiles(s: Scene, ply: u64, rays: u64) -> std.bytes.Bytes {
+    let o: std.bytes.Bytes = std.bytes.Bytes.new()
+    let dice: Dice = Dice { n: 77 + ply }
+    let all: Vec<Item> = pieces(ply)
+    for k: u64 in 0..all.len() {
+        let i: Item = all[k]
+        if i.tile == 0 { continue }
+        let line: Vec<Ring> = if i.shape == KNIGHT { [] } else { outline_of(i.shape, 7.0) }
+        for y: u64 in 0..64 {
+            for x: u64 in 0..32 {
+                let a: f64 = (x.to_f64() + 0.5) / 32.0 * 2.0 * PI
+                let (sa, ca): (f64, f64) = (std.f64.sin(a), std.f64.cos(a))
+                let (p, n, skip): (V3, V3, u32) = (ZERO, ZERO, std.u32.MAX)
+                if i.shape == KNIGHT { // the lower half looks around, the upper half looks up
+                    let up: bool = y >= 32
+                    let h: f64 = ((y % 32).to_f64() + 0.5) / 32.0 * 75.0 * MM
+                    p = v3(sa * 9.0, std.f64.max(0.5, h), ca * 9.0)
+                    n = if up { v3(sa * 0.6, 0.8, ca * 0.6) } else { v3(sa, 0.0, ca) }
+                    skip = k.to_u32()
+                } else {
+                    let g: Ring = along(line, (y.to_f64() + 0.5) / 64.0)
+                    n = v3(g.nr * sa, g.ny, g.nr * ca).unit()
+                    p = v3(g.r * sa, std.f64.max(0.02, g.y), g.r * ca).along(n, 0.10)
+                }
+                keep(mut o, s.around(i.turn.on(p).add(i.at), i.turn.on(n), rays, skip, mut dice))
+            }
+        }
+    }
+    o
+}
+/// The board seen from above. Where a piece stands it says nothing: three zeros.
+priv fn floor_map(s: Scene, ply: u64, side: u64, rays: u64) -> std.bytes.Bytes {
+    let o: std.bytes.Bytes = std.bytes.Bytes.new()
+    let dice: Dice = Dice { n: 991 + ply }
+    for y: u64 in 0..side {
+        for x: u64 in 0..side {
+            let p: V3 = v3(((x.to_f64() + 0.5) / side.to_f64() - 0.5) * 2.0 * HALF, 0.02, ((y.to_f64() + 0.5) / side.to_f64() - 0.5) * 2.0 * HALF)
+            let c: V3 = s.around(p, v3(0.0, 1.0, 0.0), rays, std.u32.MAX, mut dice)
+            let covered: bool = s.open(p, v3(0.0, 1.0, 0.0), 6, 40.0, mut dice) < 0.01
+            if covered { keep(mut o, ZERO) } else { keep(mut o, v3(std.f64.max(c.x, 0.0004), std.f64.max(c.y, 0.0004), std.f64.max(c.z, 0.0004))) }
+        }
+    }
+    o
+}
+priv fn corners(s: Scene, all: Vec<Mesh>, rays: u64) -> std.bytes.Bytes {
+    let o: std.bytes.Bytes = std.bytes.Bytes.new()
+    let dice: Dice = Dice { n: 5 }
+    let list: Vec<Item> = things()
+    for k: u64 in CROSS..TABLETOP {
+        let (at, t): (V3, Turn) = (ZERO, STRAIGHT)
+        if k == CROSS {
+            at = square(7, 0)
+            t = face(150.0)
+        }
+        for i in list {
+            if i.shape == k {
+                at = i.at
+                t = i.turn
+            }
+        }
+        let small: bool = k == TABLE || k == STOOLS || k == MERLONS || k == PAVING || k == FRAMES || k == BIKES || k == HATCH || k == RAIL
+        for c: u64 in 0..all[k].count().to_u64() {
+            let n: V3 = t.on(all[k].facing(c))
+            let p: V3 = t.on(all[k].at(c)).add(at).along(n, if small { 0.006 } else if k == DIALS { 3.2 } else { 0.12 })
+            if k < TABLETOP && p.y < at.y + 0.004 { p.y = at.y + 0.004 }
+            keep(mut o, if k == PANES { ZERO } else { s.around(p, n, rays, std.u32.MAX, mut dice) })
+            o.push_byte(255)
+        }
+    }
+    o
+}
+/// How much the knight hides from itself, in each of its corners.
+priv fn folds(horse: Mesh) -> std.bytes.Bytes {
+    let s: Scene = Scene.new([])
+    s.add(horse, STRAIGHT, 1.0, ZERO, ZERO)
+    s.grow()
+    let o: std.bytes.Bytes = std.bytes.Bytes.new()
+    let dice: Dice = Dice { n: 3 }
+    for k: u64 in 0..horse.count().to_u64() { o.push_byte(clamp(s.open(horse.at(k).along(horse.facing(k), 0.06), horse.facing(k), 96, 30.0, mut dice) * 255.0, 0.0, 255.0).to_u8()) }
+    o
+}
+
+priv fn four(mut o: std.bytes.Bytes, x: u32) { for k: u32 in 0..4 { o.push_byte(((x >> (k * 8)) & 255).to_u8()) } }
+/// The shapes that keep light in their corners: how many corners, how many numbers, the corners and the triangles.
+priv fn meshes(all: Vec<Mesh>) -> std.bytes.Bytes {
+    let o: std.bytes.Bytes = std.bytes.Bytes.new()
+    for k: u64 in CROSS..TABLETOP {
+        four(mut o, all[k].count())
+        four(mut o, all[k].i.len().to_u32())
+        for x in all[k].v { four(mut o, x.to_bits()) }
+        for x in all[k].i { four(mut o, x) }
+    }
+    o
+}
+
+/// bake <what> <move> <rays> <side>: writes what it worked out in out/.
+pub fn main() fails { std.sys.IoError, std.Malformed, std.Overflow } {
+    provide { std.sys.Host } {
+        let a: Vec<str> = std.os.args()
+        let what: str = a[0]
+        let ply: u64 = std.num.parse_u64(a[1])?
+        let rays: u64 = std.num.parse_u64(a[2])?
+        let side: u64 = std.num.parse_u64(a[3])?
+        let all: Vec<Mesh> = shapes(std.sys.Fs.read("out/knight.bin")?)
+        if what == "folds" {
+            std.sys.Fs.write("out/folds.bin", folds(all[KNIGHT]).into_vec())?
+            return
+        }
+        if what == "meshes" {
+            std.sys.Fs.write("out/meshes.bin", meshes(all).into_vec())?
+            return
+        }
+        let s: Scene = stage(all, floats(std.sys.Fs.read("sky.bin")?), ply)
+        if what == "tiles" { std.sys.Fs.write("out/tiles$ply.bin", tiles(s, ply, rays).into_vec())? }
+        if what == "board" { std.sys.Fs.write("out/board$ply.bin", floor_map(s, ply, side, rays).into_vec())? }
+        if what == "corners" { std.sys.Fs.write("out/corners.bin", corners(s, all, rays).into_vec())? }
+    }
+}

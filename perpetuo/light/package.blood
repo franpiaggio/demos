@@ -1,0 +1,7 @@
+/// Works out the light that bounces in Perpetuo, once, before the piece is published.
+Package {
+    name: "bake"
+    src: "."
+    entry: "perpetuo.main"
+    caps: [.Fs, .Env, .Stdio]
+}

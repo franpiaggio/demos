@@ -1,0 +1,376 @@
+/// What runs on the GPU. Blood has no GPU target, so this part is GLSL.
+namespace perpetuo
+
+priv const NAMES: str = "iBefore iBloom iLight iMist iSoft tLight tMap tMirror tShade tShadeT tSheet tSky tStone uAir uAt uBaked uBrief uColor uDisc uDoor uExp uEye uFlip uFocal uFocalA uFocus uFoot uForce uFrame uFrom uGroundC uHaze uHole uJitter uKind uM uMA uMapAt uMaxC uMirror uMist uMistC uMove uPart uRes uRight uSeed uShO uShS uShX uShY uShZ uSize uSkyT uSun uSunC uSurf uTall uTan uTeO uTeS uTeX uTeY uTeZ uTile uTime uTint uTurn uUnit uUsed uUsedA uUsedB uVP uWear uWeight uWhere"
+pub const I_BEFORE: u64 = 0
+pub const I_BLOOM: u64 = 1
+pub const I_LIGHT: u64 = 2
+pub const I_MIST: u64 = 3
+pub const I_SOFT: u64 = 4
+pub const T_LIGHT: u64 = 5
+pub const T_MAP: u64 = 6
+pub const T_MIRROR: u64 = 7
+pub const T_SHADE: u64 = 8
+pub const T_SHADE_T: u64 = 9
+pub const T_SHEET: u64 = 10
+pub const T_SKY: u64 = 11
+pub const T_STONE: u64 = 12
+pub const U_AIR: u64 = 13
+pub const U_AT: u64 = 14
+pub const U_BAKED: u64 = 15
+pub const U_BRIEF: u64 = 16
+pub const U_COLOR: u64 = 17
+pub const U_DISC: u64 = 18
+pub const U_DOOR: u64 = 19
+pub const U_EXP: u64 = 20
+pub const U_EYE: u64 = 21
+pub const U_FLIP: u64 = 22
+pub const U_FOCAL: u64 = 23
+pub const U_FOCAL_A: u64 = 24
+pub const U_FOCUS: u64 = 25
+pub const U_FOOT: u64 = 26
+pub const U_FORCE: u64 = 27
+pub const U_FRAME: u64 = 28
+pub const U_FROM: u64 = 29
+pub const U_GROUND_C: u64 = 30
+pub const U_HAZE: u64 = 31
+pub const U_HOLE: u64 = 32
+pub const U_JITTER: u64 = 33
+pub const U_KIND: u64 = 34
+pub const U_M: u64 = 35
+pub const U_MA: u64 = 36
+pub const U_MAP_AT: u64 = 37
+pub const U_MAX_C: u64 = 38
+pub const U_MIRROR: u64 = 39
+pub const U_MIST: u64 = 40
+pub const U_MIST_C: u64 = 41
+pub const U_MOVE: u64 = 42
+pub const U_PART: u64 = 43
+pub const U_RES: u64 = 44
+pub const U_RIGHT: u64 = 45
+pub const U_SEED: u64 = 46
+pub const U_SH_O: u64 = 47
+pub const U_SH_S: u64 = 48
+pub const U_SH_X: u64 = 49
+pub const U_SH_Y: u64 = 50
+pub const U_SH_Z: u64 = 51
+pub const U_SIZE: u64 = 52
+pub const U_SKY_T: u64 = 53
+pub const U_SUN: u64 = 54
+pub const U_SUN_C: u64 = 55
+pub const U_SURF: u64 = 56
+pub const U_TALL: u64 = 57
+pub const U_TAN: u64 = 58
+pub const U_TE_O: u64 = 59
+pub const U_TE_S: u64 = 60
+pub const U_TE_X: u64 = 61
+pub const U_TE_Y: u64 = 62
+pub const U_TE_Z: u64 = 63
+pub const U_TILE: u64 = 64
+pub const U_TIME: u64 = 65
+pub const U_TINT: u64 = 66
+pub const U_TURN: u64 = 67
+pub const U_UNIT: u64 = 68
+pub const U_USED: u64 = 69
+pub const U_USED_A: u64 = 70
+pub const U_USED_B: u64 = 71
+pub const U_VP: u64 = 72
+pub const U_WEAR: u64 = 73
+pub const U_WEIGHT: u64 = 74
+pub const U_WHERE: u64 = 75
+priv const N_U: u64 = 76
+
+pub struct Program {
+    pub id: u32
+    /// Where each number goes. 0 if this program does not use it.
+    pub at: [u32; 76]
+}
+
+priv const SOLID_V: str = r#"// Everything solid. With uFlip it is drawn upside down, for what the polished board reflects
+layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in vec2 aU; layout(location=3) in vec4 aL;
+uniform mat4 uVP; uniform vec3 uFrom,uAt; uniform mat3 uTurn; uniform float uSize; uniform vec2 uFlip;
+out vec3 vP,vN,vO,vM; out vec2 vU; out vec4 vL;
+void main(){ vO=aP; vM=aN; vU=aU; vL=aL; vP=uTurn*aP+uAt; vN=uTurn*aN; gl_Position=uVP*vec4((vec3(vP.x,uFlip.x*vP.y+uFlip.y,vP.z)-uFrom)*uSize,1.); }"#
+
+priv const SHADE_V: str = r#"layout(location=0) in vec3 aP; uniform vec3 uShO,uShX,uShY,uShZ,uAt; uniform mat3 uTurn;
+void main(){ vec3 p=uTurn*aP+uAt-uShO; gl_Position=vec4(2.*dot(p,uShX),2.*dot(p,uShY),2.*dot(p,uShZ),1.); }"#
+
+priv const SHADE_F: str = r#"void main(){}"#
+
+priv const SCREEN_V: str = r#"void main(){ gl_Position=vec4(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.,.9999999,1.); }"#
+
+priv const COMMON: str = r#"// Sky, air and shadows, shared by everything that gets drawn
+const float PI=3.14159265;
+uniform vec3 uSun,uSunC,uEye; uniform vec4 uSkyT; uniform sampler2D tSky,tShade,tShadeT; uniform float uAir,uUnit,uSeed;
+uniform vec3 uShO,uShX,uShY,uShZ,uTeO,uTeX,uTeY,uTeZ; uniform vec2 uShS,uTeS;
+float ign(vec2 p){ return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715)))); }
+float h1(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
+vec3 sky(vec3 d,float lod){ vec2 h=normalize(uSun.xz); float el=asin(clamp(d.y,-1.,1.))*57.29578; vec2 uv=vec2(atan(d.x*h.y-d.z*h.x,dot(d.xz,h))/6.2831853+.5,(90.-max(el,-4.5))/96.);
+ vec3 k=.01*exp(textureLod(tSky,uv,lod).rgb*8.0709); float l=dot(k,vec3(.3,.6,.1)); return mix(vec3(l),k,uSkyT.w)*uSkyT.rgb*mix(vec3(1.06,.955,.93),vec3(1.),smoothstep(4.,32.,el))/(1.+l*.16); }
+// the colour of the air in a direction: the sky, blurred, a little above the horizon
+vec3 airC(vec3 d){ vec3 c=sky(normalize(vec3(d.x,max(d.y,0.)*.8+.045,d.z)),6.); return c/(1.+dot(c,vec3(.3,.6,.1))*.10); }
+// the air in front of something: darker than the sky while it is near
+vec3 veil(vec3 d,float t){ return airC(d)*vec3(1.04,.955,.935)*(1.-.40*sqrt(t)); }
+float clear(float m){ return exp(-pow(max(m,0.)*uAir,.62)); }
+// how much of the sun reaches a point. The shadow is sharper the closer it is to what casts it
+float lit(sampler2D m,vec3 q,vec2 sp,float bias,float a0){
+ if(any(lessThan(q.xy,vec2(.002)))||any(greaterThan(q.xy,vec2(.998)))||q.z>1.) return 1.;
+ vec2 px=1./vec2(textureSize(m,0)); float b=0.,n=0.; q.z-=bias;
+ for(int i=0;i<9;i++){ float r=sqrt((float(i)+.5)/9.),a=a0+float(i)*2.39996; float z=textureLod(m,q.xy+vec2(cos(a),sin(a))*r*sp*.22,0.).r; if(z<q.z){ b+=z; n++; } }
+ if(n<.5) return 1.; vec2 R=max((q.z-b/n)*sp,px*1.1); float s=0.;
+ for(int i=0;i<14;i++){ float r=sqrt((float(i)+.5)/14.),a=a0+1.+float(i)*2.39996; s+=step(q.z,textureLod(m,q.xy+vec2(cos(a),sin(a))*r*R,0.).r); } return s/14.; }
+vec3 toShade(vec3 p){ p-=uShO; return vec3(dot(p,uShX),dot(p,uShY),dot(p,uShZ))+.5; }
+vec3 toTerrace(vec3 p){ p-=uTeO; return vec3(dot(p,uTeX),dot(p,uTeY),dot(p,uTeZ))+.5; }
+uniform vec3 uDoor; // the light over the door
+vec3 lamp(vec3 p,vec3 n){ vec3 l=uDoor-p; float r=dot(l,l); return r>1600.?vec3(0):vec3(1.,.52,.20)*26.*max(dot(n,l)*.8+.2*sqrt(r),0.)/(r*sqrt(r)+2.)*(1.-r/1600.); }
+float ggx(vec3 n,vec3 v,vec3 l,float a){ vec3 h=normalize(v+l); float nh=max(dot(n,h),0.),nl=max(dot(n,l),0.),nv=max(dot(n,v),1e-3),d=nh*nh*(a*a-1.)+1.,g=.5/(nl*sqrt(nv*nv*(1.-a*a)+a*a)+nv*sqrt(nl*nl*(1.-a*a)+a*a)+1e-5); return a*a/(PI*d*d)*g*nl; }
+vec2 amb(float r,float c){ vec4 k=r*vec4(-1.,-.0275,-.572,.022)+vec4(1.,.0425,1.04,-.04); float a=min(k.x*k.x,exp2(-9.28*c))*k.x+k.y; return vec2(-1.04,1.04)*a+k.zw; }"#
+
+priv const SOLID_F: str = r#"// Concrete, steel and the rest. uKind: 0 turned, 1 blocks, 2 knight, 3 bishop, 4 paving, 5 smooth, 6 steel, 7 dial, 8 paper, 9 paint
+in vec3 vP,vN,vO,vM; in vec2 vU; in vec4 vL; out vec4 oC;
+uniform mat3 uTurn; uniform vec3 uTint,uGroundC; uniform vec4 uSurf,uWear; uniform int uKind,uWhere; uniform float uTile,uBaked,uBrief; uniform vec2 uFlip; uniform sampler2DArray tStone; uniform sampler2D tLight,tSheet;
+vec3 grain(vec2 p,float l,vec2 dx,vec2 dy){ vec3 t=textureGrad(tStone,vec3(p,l),dx,dy).rgb; return vec3((t.rg-.5)*2.,pow(t.b,1.6)*2.); }
+// light that does not come straight from the sun
+vec3 around(vec3 n){ vec3 h=normalize(vec3(uSun.x,0.,uSun.z)); return mix(uGroundC*2.2,uSkyT.rgb*vec3(1.1,1.25,1.5),.5+.5*n.y)+uSkyT.rgb*vec3(1.3,.95,.55)*pow(max(.5+.5*dot(n,h),0.),2.); }
+vec3 kept(vec3 n){
+ if(uBaked<.01) return around(n);
+ if(uTile<.5) return pow(vL.rgb,vec3(2.2))*uBaked;
+ float k=uTile-1.; vec2 o=vec2(mod(k,16.),floor(k/16.))*vec2(34.,66.)+1.,s=vec2(textureSize(tLight,0));
+ if(uKind!=2) return pow(textureLod(tLight,(o+vec2(fract(vU.x)*32.,clamp(vU.y*64.,.5,63.5)))/s,0.).rgb,vec3(2.2))*uBaked;
+ vec2 q=vec2(fract(atan(n.x,n.z)/6.2831853)*32.,clamp(vU.y*32.,.5,31.5)); return mix(pow(textureLod(tLight,(o+q)/s,0.).rgb,vec3(2.2)),pow(textureLod(tLight,(o+q+vec2(0.,32.))/s,0.).rgb,vec3(2.2)),smoothstep(.0,.8,n.y))*uBaked*vU.x*(1.-.35*max(-n.y,0.)); }
+vec3 mirror(vec3 R,float ru){ if(R.y>0.) return sky(R,ru*6.5); float t=-vP.y/min(R.y,-.02); vec2 q=vP.xz+R.xz*t; vec2 g=floor(q/46.); float m=max(abs(q.x),abs(q.y)); float s=m>184.?1.:mod(g.x+g.y,2.)<.5?1.5:.42; vec3 c=uGroundC*mix(1.,s,exp(-ru*4.)); return mix(airC(R),c,smoothstep(0.,-.12,R.y)*(m>344.?.5:1.)); }
+void main(){
+ if(uFlip.x<0.&&vP.y<uFlip.y*.5) discard; // nothing under the mirror is reflected in it
+ vec3 V=normalize(uEye-vP),N=normalize(vN),G,M=normalize(vM); float far=length(uEye-vP)*uUnit;
+ if(uKind==3){ vec3 q=vO/.8-vec3(0.,67.2,0.); if(abs(dot(q,vec3(.62,.785,0.)))<.75&&q.x>-.6&&q.y>-9.) discard; } // the cut of the mitre
+ if(!gl_FrontFacing){ N=-N; M=-M; } G=N;
+ float tone=1.,ru=uSurf.x,me=uSurf.y; vec3 bump=vec3(0),al=uTint; vec3 dx=dFdx(vO),dy=dFdy(vO); float px=max(length(dx),length(dy));
+ if(uKind<=4&&uBrief<.5){
+  float tile=uSurf.w,flat_=smoothstep(.62,.86,abs(M.y)); vec3 T,B,a=vec3(0),b=vec3(0); vec2 p,x1,y1,g=vec2(0),cell=vec2(1); bool turned=uKind==0||uKind==2||uKind==3;
+  if(turned){ float r2=max(dot(vO.xz,vO.xz),.04),r=sqrt(r2),w=atan(vO.x,vO.z)/6.2831853,n=floor(56.5/tile+.5); vec2 d=vec2(vO.z*dx.x-vO.x*dx.z,vO.z*dy.x-vO.x*dy.z)/r2/6.2831853;
+   p=vec2(w*n,vO.y/tile); x1=vec2(d.x*n,dx.y/tile); y1=vec2(d.y*n,dy.y/tile); T=vec3(vO.z,0.,-vO.x)/r; B=cross(M,T); g=vec2(w*18.,vO.y/2.4+.35); cell=vec2(6.2831853*r/18.,2.4); }
+  else { bool x=abs(M.x)>abs(M.z); float s=sign(x?-M.x:M.z); p=vec2(x?vO.z*s:vO.x*s,vO.y)/tile; x1=vec2(x?dx.z*s:dx.x*s,dx.y)/tile; y1=vec2(x?dy.z*s:dy.x*s,dy.y)/tile; T=x?vec3(0.,0.,s):vec3(s,0.,0.); B=vec3(0.,1.,0.); }
+  if(flat_<.99){ vec3 s=grain(p,uSurf.z,x1,y1),m=grain(p*.19+.37,1.,x1*.19,y1*.19),d=grain(vec2(p.x*.37,p.y*.03)+.11,1.,x1*vec2(1.6,.2)+vec2(.006,0.),y1*vec2(1.6,.2)+vec2(.006,0.)); a.z=mix(1.,s.z,uWear.x)*mix(1.,m.z,uWear.y)*mix(1.,d.z,uWear.z); bump=(1.-flat_)*(T*(s.x+m.x*.5)+B*(s.y+m.y*.5)); }
+  if(flat_>.01){ vec2 q=vO.xz/tile,qx=dx.xz/tile,qy=dy.xz/tile; vec3 s=grain(q,uSurf.z,qx,qy),m=grain(q*.19+.61,1.,qx*.19,qy*.19); b.z=mix(1.,s.z,uWear.x)*mix(1.,m.z,uWear.y); bump+=flat_*vec3(s.x+m.x*.5,0.,-s.y-m.y*.5); }
+  tone=mix(a.z,b.z,flat_); bump*=uWear.w;
+  if(turned&&flat_<.9){ // marks of the formwork: one band per pour, the joints between panels and the holes of the ties
+   vec2 d=abs(fract(g-.5)-.5)*cell; if(uKind==2) d.x=9.; float w=px*.9+.03; vec2 l=(1.-smoothstep(vec2(.012),vec2(w+.02),d))*min(1.,.05/w); float k=max(l.x,l.y)*(1.-flat_); vec2 id=floor(g); if(uKind==2) id.x=0.;
+   tone*=(1.-.45*k)*(1.+.15*(h1(id+7.)-.5)*(1.-smoothstep(.8,3.,px))); float e=1.-smoothstep(.045,.075+px*.6,length((abs(fract(g)-.5)-vec2(.30,.27))*cell)); if(uKind!=2) tone*=1.-.6*e*min(1.,.05/max(px,.001))*(1.-flat_); }
+  if(uKind==4) tone*=mix(.70,1.,smoothstep(9.4,8.1,length(vO.xz)));
+ }
+ if(uKind==5&&uBrief<.5){ vec3 m=grain((vO.xz+vO.y*.37)/uSurf.w,uSurf.z,(dx.xz+dx.y*.37)/uSurf.w,(dy.xz+dy.y*.37)/uSurf.w); tone=mix(1.,m.z,uWear.x); bump=vec3(m.x,0.,m.y)*uWear.w; }
+ if(uKind==6&&uBrief<.5){ vec2 q=vec2(atan(vO.x,vO.z)*.02,vO.y*.06),x1=vec2(0.,dx.y*.06),y1=vec2(0.,dy.y*.06); float k=1.-smoothstep(.004,.03,max(abs(x1.y),abs(y1.y))); if(k>0.){ vec3 m=grain(q,1.,x1,y1); bump=vec3(0.,m.y,0.)*uWear.w*k; tone=mix(1.,m.z,uWear.x*k); } } // turned steel: the lines go around
+ if(uKind==7){ vec2 q=(vU-.5)*2.; float r=length(q),a=atan(q.x,-q.y)/6.2831853,w=fwidth(r)+.004; float m5=abs(fract(a*12.-.5)-.5)/12.*6.2831853*r,m1=abs(fract(a*60.-.5)-.5)/60.*6.2831853*r; float k=(1.-smoothstep(.020,.020+w,m5))*smoothstep(.66-w,.66,r)*(1.-smoothstep(.90,.90+w,r)); k=max(k,(1.-smoothstep(.006,.006+w,m1))*smoothstep(.82-w,.82,r)*(1.-smoothstep(.90,.90+w,r))*.8); k=max(k,1.-smoothstep(.05,.05+w,r)); al=mix(uTint,vec3(.02),k); }
+ if(uKind==9) al*=1.-.96*vU.x;
+ if(uKind==8) al=pow(texture(tSheet,vU).rgb,vec3(2.2));
+ if(uKind==4){ vec2 q=vec2(dot(vO.xz,vec2(-.104528,.994522)),dot(vO.xz,vec2(.994522,.104528))); if(abs(q.x)<.50&&q.y>4.84&&q.y<7.17) discard; }
+ N=normalize(N+uTurn*bump); al*=clamp(tone,.12,1.9);
+ { vec3 x=dFdx(N),y=dFdy(N); ru=sqrt(sqrt(min(1.,pow(ru,4.)+min(.25,.5*(dot(x,x)+dot(y,y)))))); }
+ float nv=max(dot(N,V),1e-3),nl=dot(N,uSun),sh=0.; vec3 E=kept(N),F=mix(vec3(.04),al,me);
+ if(nl>0.&&dot(G,uSun)>-.02){ sh=1.; if(uWhere<2){ vec3 p=vP+G*.02; vec3 q=toTerrace(p); float a0=6.2831853*ign(gl_FragCoord.xy+uSeed*5.588);
+   if(all(greaterThan(q,vec3(.004)))&&all(lessThan(q,vec3(.996)))) sh=lit(tShadeT,q,uTeS,.0009,a0); else sh=lit(tShade,toShade(vP+G*.35),uShS,.0007,a0); } sh*=smoothstep(-.02,.06,dot(G,uSun)); }
+ vec3 sun=uSunC*max(nl,0.)*sh; float oc=clamp(dot(E,vec3(.3,.6,.1))/max(dot(around(N),vec3(.3,.6,.1)),1e-4),0.,1.2); vec2 ab=amb(ru,nv);
+ vec3 col=al*(1.-me)*(E+sun+lamp(vP,N))/PI+uSunC*sh*ggx(N,V,uSun,ru*ru)*(F+(1.-F)*pow(1.-max(dot(V,normalize(V+uSun)),0.),5.))+mirror(reflect(-V,N),ru)*(F*ab.x+ab.y)*oc;
+ { float t=clear(far); col=mix(veil(-V,t),col,t); } oC=vec4(col,uBrief>.5?1.:min(far,6e4));
+}"#
+
+priv const GROUND_F: str = r#"// The top of a table: a board of 46 metre squares with brass between them, in a slab of concrete
+in vec3 vP,vN,vO,vM; in vec2 vU; in vec4 vL; out vec4 oC;
+uniform sampler2DArray tStone; uniform sampler2D tMap,tMirror; uniform vec3 uGroundC; uniform vec2 uRes,uPart; uniform vec4 uMapAt; uniform float uBaked,uMirror;
+vec3 grain(vec2 p,float l,vec2 dx,vec2 dy){ vec3 t=textureGrad(tStone,vec3(p,l),dx,dy).rgb; return vec3((t.rg-.5)*2.,pow(t.b,1.6)*2.); }
+void main(){
+ vec2 p=vP.xz,dx=dFdx(p),dy=dFdy(p); vec3 V=normalize(uEye-vP),N=vec3(0.,1.,0.); float far=length(uEye-vP)*uUnit,px=max(length(dx),length(dy));
+ float m=max(abs(p.x),abs(p.y)); vec2 g=p/46.,id=floor(g); bool board=m<184.; bool dark=board&&mod(id.x+id.y,2.)>.5;
+ vec3 big=grain(p/97.+.13,1.,dx/97.,dy/97.),mid=grain(p/23.+.57,1.,dx/23.,dy/23.); vec3 al; float ru,tone; vec2 b; float brass=0.;
+ if(board){ vec2 s=floor(p/5.75),r=vec2(h1(s),h1(s+31.7)); vec3 t=grain(p/(dark?3.3:2.7)+r*9.,dark?4.:3.,dx/(dark?3.3:2.7),dy/(dark?3.3:2.7)); float q=1.+(dark?.34:.16)*(r.x-.5)*(1.-smoothstep(2.,9.,px)); tone=mix(1.,t.z,dark?.55:.5)*q*mix(1.,mid.z,.35)*mix(1.,big.z,.35);
+  al=dark?vec3(.034,.036,.040):vec3(.43,.395,.345); ru=dark?.20:.30; b=t.xy*(dark?.05:.10);
+  vec2 j=abs(fract(p/5.75-.5)-.5)*5.75; float w=px+.03,k=(1.-smoothstep(.015,w+.015,min(j.x,j.y)))*min(1.,.05/w); tone*=1.-.5*k; ru=mix(ru,.7,k*.6);
+  vec2 f=abs(fract(g-.5)-.5)*46.; brass=(1.-smoothstep(.34,.36+px,min(f.x,f.y)))*min(1.,.75/max(px,.5)); }
+ else { vec3 t=grain(p/5.1,0.,dx/5.1,dy/5.1),c=grain(p/2.9+.3,4.,dx/2.9,dy/2.9); tone=mix(1.,t.z,.35)*mix(1.,c.z,.35)*mix(1.,mid.z,.7)*mix(1.,big.z,.6); al=vec3(.235,.225,.205); ru=.52; b=t.xy*.30+c.xy*.15+mid.xy*.10;
+  // air bubbles of the concrete: from here they are craters
+  vec2 q=p/11.,e=floor(q); float h=h1(e+3.1); vec2 o=vec2(h1(e+9.),h1(e+17.))*.6+.2; float r=(.25+1.5*h*h*h)/11.,d=length(fract(q)-o)/r; if(h>.35&&d<1.25){ float k=smoothstep(1.25,.95,d); vec2 n=(fract(q)-o)/r; b+=n*.55*k*smoothstep(.25,1.,d); tone*=mix(1.,.55+.25*d,k); } }
+ float edge=abs(m-184.); brass=max(brass,(1.-smoothstep(.55,.57+px,edge))*min(1.,1.1/max(px,.8)));
+ float wet=smoothstep(.96,1.22,big.z*.6+mid.z*.4+(board?-.03:.02))*(1.-brass); tone*=mix(1.,.62,wet); ru=mix(ru,.045,wet); b*=1.-wet*.93;
+ float me=0.; if(brass>0.){ al=mix(al,vec3(.60,.39,.16),brass); me=brass; ru=mix(ru,.34,brass); tone=mix(tone,mix(1.,mid.z,.5),brass); b*=1.-brass; }
+ al*=clamp(tone,.15,1.8); N=normalize(vec3(b.x,1.,-b.y));
+ { vec3 x=dFdx(N),y=dFdy(N); ru=sqrt(sqrt(min(1.,pow(ru,4.)+min(.12,.5*(dot(x,x)+dot(y,y)))))); }
+ vec3 h=normalize(vec3(uSun.x,0.,uSun.z)),E=uBaked<.01?uSkyT.rgb*vec3(1.1,1.25,1.5)+uSkyT.rgb*vec3(1.3,.95,.55)*.5:pow(texture(tMap,uMapAt.xy+(p/688.+.5)*uMapAt.zw).rgb,vec3(2.2))*uBaked;
+ float a0=6.2831853*ign(gl_FragCoord.xy+uSeed*5.588),sh=lit(tShade,toShade(vP+vec3(0.,.05,0.)),uShS,.0006,a0),nl=max(dot(N,uSun),0.),nv=max(dot(N,V),1e-3); vec3 F=mix(vec3(.04),al,me); vec2 ab=amb(ru,nv);
+ // what it reflects: the scene upside down, or the sky where that is not drawn
+ vec3 R=reflect(-V,N); R.y=abs(R.y); vec3 k=sky(normalize(R+vec3(0.,.02,0.)),ru*6.5); if(uMirror>0.){ vec2 uv=gl_FragCoord.xy/uRes+N.xz*vec2(.06,-.10)*(.4+nv); vec4 q=textureLod(tMirror,uv*uPart,ru*5.5); k=mix(k,k*(1.-q.a)+q.rgb,uMirror); }
+ vec3 col=al*(1.-me)*(E+uSunC*nl*sh+lamp(vP,N))/PI+uSunC*sh*ggx(N,V,uSun,max(ru*ru,.02))*(F+(1.-F)*pow(1.-max(dot(V,normalize(V+uSun)),0.),5.))+k*(F*ab.x+ab.y)*clamp(dot(E,vec3(.3,.6,.1))*.55,0.,1.);
+ { float t=clear(far); col=mix(veil(-V,t),col,t); } oC=vec4(col,min(far,6e4));
+}"#
+
+priv const GLOW_F: str = r#"// Lit windows, and the open door
+in vec3 vP,vN,vO,vM; in vec2 vU; in vec4 vL; out vec4 oC; uniform float uBrief;
+void main(){ vec3 V=normalize(uEye-vP),N=normalize(vN); float far=length(uEye-vP)*uUnit,id=floor(vU.x),h=h1(vec2(id,3.)); vec2 q=vec2((fract(vU.x)-.01)/.98,vU.y); bool door=id>21.5;
+ vec3 T=normalize(vec3(N.z,0.,-N.x)); vec2 o=-vec2(dot(V,T),V.y)/max(dot(V,N),.25)*.35; vec2 r=q+o; // the room behind, a little deeper than the glass
+ float k=mix(.45,1.,smoothstep(-.2,1.1,r.y))*(1.-.35*smoothstep(.3,.9,abs(r.x-.5)*2.)); if(!door){ k*=mix(.55,1.25,h1(vec2(id,8.))); float s=step(.55,h1(vec2(id,5.)))*smoothstep(.02,.0,abs(fract(q.x*7.)-.5)-.42); k*=1.-.35*s*step(.35,q.y); if(h<.16) k*=.06; }
+ vec3 c=mix(vec3(1.,.42,.11),vec3(1.,.60,.28),k)*k*(door?3.4:2.7); float f=.04+.96*pow(1.-max(dot(N,V),0.),5.); c=c*(1.-f)+sky(reflect(-V,N),1.)*f*.6;
+ oC=vec4(mix(veil(-V,clear(far)),c,clear(far)),uBrief>.5?1.:min(far,6e4)); }"#
+
+priv const SKY_F: str = r#"// The sky is at infinity, so it is the same at any scale
+out vec4 oC; uniform mat3 uM; uniform vec2 uRes,uFocal,uJitter; uniform float uDisc;
+void main(){ vec3 d=normalize(uM*vec3((gl_FragCoord.xy-uJitter-.5*uRes)/uFocal,-1.)); vec3 c=d.y<.0?airC(d):mix(airC(d),sky(d,0.),smoothstep(0.,.10,d.y));
+ float a=acos(clamp(dot(d,uSun),-1.,1.)); c+=uSunC*(uDisc*smoothstep(.0076,.0062,a)+.42*exp(-a*34.)+.045*exp(-a*8.)); oC=vec4(c,6.5e4); }"#
+
+priv const MIST_F: str = r#"// Low mist over the board, lit by the sun where nothing stands in the way. At half size, in a few jittered steps
+out vec4 oC; uniform sampler2D iLight; uniform mat3 uM; uniform vec2 uUsed,uFocal,uJitter; uniform vec4 uMist; uniform vec3 uMistC; uniform float uFrame;
+// uEye and uUnit are those of the level whose board has the mist. uMist: thickness, amount, far limit, strength of this level
+float dens(vec3 p){ float e=smoothstep(560.,330.,max(abs(p.x),abs(p.z))); return (exp(-max(p.y,0.)/uMist.x)+.012*exp(-max(p.y,0.)/80.))*e*step(-6.,p.y); }
+void main(){ ivec2 f=min(ivec2(gl_FragCoord.xy)*2,ivec2(uUsed)-1); float z=texelFetch(iLight,f,0).a; vec3 d=normalize(uM*vec3((vec2(f)+.5-uJitter-.5*uUsed)/uFocal,-1.)); float D=z>6.2e4?1e9:z/uUnit;
+ // only the slab where there is mist
+ float top=230.,t0=0.,t1=min(D,uMist.z); if(abs(d.y)>1e-4){ float a=(-6.-uEye.y)/d.y,b=(top-uEye.y)/d.y; t0=max(t0,min(a,b)); t1=min(t1,max(a,b)); } else if(uEye.y>top||uEye.y<-6.) t1=0.;
+ if(t1<=t0||uMist.w<=0.){ oC=vec4(0.,0.,0.,1.); return; }
+ float j=ign(gl_FragCoord.xy+uFrame*5.588),T=1.,c=dot(d,uSun); vec3 S=vec3(0); float ph=.0796*(.42+.48*(1.-.55*.55)/pow(1.+.55*.55-2.*.55*c,1.5)); const int N=18; float L=t1-t0,q=t0;
+ for(int i=0;i<N;i++){ float a=(float(i)+1.)/float(N),n=t0+L*mix(a,a*a,.75),s=n-q; vec3 p=uEye+d*(q+s*j); float k=(dens(uEye+d*(q+s*.21))+dens(uEye+d*(q+s*.79)))*.5*uMist.y*uMist.w*s; q=n; if(k<1e-5) continue;
+  vec3 h=toShade(p); float v=1.; if(all(greaterThan(h.xy,vec2(.002)))&&all(lessThan(h.xy,vec2(.998)))&&h.z<1.) v=step(h.z-.0006,textureLod(tShade,h.xy,0.).r);
+  float e=exp(-k); S+=T*(1.-e)*(uSunC*v*ph+uMistC); T*=e; }
+ oC=vec4(S,T); }"#
+
+priv const SUM_F: str = r#"// Each frame is drawn shifted by a fraction of a pixel and added to the previous ones. The mist and the blur go in here
+uniform sampler2D iLight,iBefore,iMist; uniform vec2 uUsed,uUsedA,uJitter,uFocal,uFocalA; uniform vec3 uMove; uniform mat3 uM,uMA; uniform float uWeight,uExp,uHole,uFocus,uMaxC; out vec4 oC;
+vec3 com(vec3 c){ c=max(c,0.); return c/(1.+max(c.r,max(c.g,c.b))*uExp); } vec3 des(vec3 c){ return c/max(1.-max(c.r,max(c.g,c.b))*uExp,.002); }
+vec4 lee(vec2 p){ vec4 h=texture(iBefore,clamp(p,vec2(.5),uUsedA-.5)/vec2(textureSize(iBefore,0))); return vec4(com(h.rgb),h.a); }
+vec4 antes(vec2 p){ vec2 c=floor(p-.5)+.5,f=p-c,w0=f*(-.5+f*(1.-.5*f)),w1=1.+f*f*(-2.5+1.5*f),w2=f*(.5+f*(2.-1.5*f)),w3=f*f*(-.5+.5*f),w=w1+w2,m=c+w2/w,a=c-1.,b=c+2.; float s=w.x*w0.y+w0.x*w.y+w.x*w.y+w3.x*w.y+w.x*w3.y; vec4 r=(lee(vec2(m.x,a.y))*w.x*w0.y+lee(vec2(a.x,m.y))*w0.x*w.y+lee(m)*w.x*w.y+lee(vec2(b.x,m.y))*w3.x*w.y+lee(vec2(m.x,b.y))*w.x*w3.y)/s; r.rgb=max(r.rgb,0.); return r; }
+float coc(float z){ return z>6.2e4?clamp(uHole/uFocus*uFocal.x,0.,uMaxC):clamp(uHole*(1./uFocus-1./z)*uFocal.x,-uMaxC,uMaxC); }
+void main(){
+ ivec2 p=ivec2(gl_FragCoord.xy),L=ivec2(uUsed)-1; vec4 t=texelFetch(iLight,p,0);
+ // the mist is at half size: it takes the samples that are as far as this pixel
+ vec4 f=vec4(0); float fw=1e-5; { vec2 q=(vec2(p)+.5)*.5-.5; ivec2 b=ivec2(floor(q)),H=(L+1)/2-1; for(int i=0;i<9;i++){ ivec2 o=clamp(b+ivec2(i%3,i/3)-ivec2(greaterThan(vec2(.5),fract(q))),ivec2(0),H); float z=texelFetch(iLight,min(o*2,L),0).a; vec2 e=vec2(o)-q; float w=exp(-dot(e,e)*.45)/(4e-3+abs(log2(z/t.a))); f+=texelFetch(iMist,o,0)*w; fw+=w; } f/=fw; }
+ vec3 c=com(t.rgb*f.a+f.rgb),m=vec3(0),n=vec3(0); float z=1e9;
+ for(int i=0;i<9;i++){ vec4 s=texelFetch(iLight,clamp(p+ivec2(i%3,i/3)-1,ivec2(0),L),0); vec3 q=com(s.rgb*f.a+f.rgb); m+=q; n+=q*q; z=min(z,s.a); }
+ m/=9.; n=sqrt(max(n/9.-m*m,0.)); float k=uWeight,co=coc(t.a);
+ vec3 d=uM*vec3((gl_FragCoord.xy-uJitter-.5*uUsed)/uFocal,-1.); vec3 v=(z>6.2e4?d:normalize(d)*z+uMove)*uMA; vec2 a=v.xy/max(-v.z,1e-9)*uFocalA+.5*uUsedA;
+ if(k<1.&&v.z<0.&&all(greaterThan(a,vec2(0)))&&all(lessThan(a,uUsedA))){ vec4 h=antes(a); h.rgb=clamp(h.rgb,m-n*1.25-.004,m+n*1.25+.004); c=mix(h.rgb,c,k); co=mix(h.a,co,max(k,.2)); }
+ oC=vec4(des(c),co);
+}"#
+
+priv const HALF_F: str = r#"// At half resolution, careful not to mix what is sharp behind with what is blurred in front
+uniform sampler2D iLight; uniform vec2 uUsed; uniform float uExp; out vec4 oC;
+void main(){ ivec2 p=ivec2(gl_FragCoord.xy)*2,L=ivec2(uUsed)-1; vec4 s=vec4(0); float w=0.,n=0.; for(int i=0;i<4;i++){ vec4 t=texelFetch(iLight,min(p+ivec2(i&1,i>>1),L),0); float k=1./(1.+max(t.r,max(t.g,t.b))*uExp); s+=t*k; w+=k; n=min(n,t.a); } s/=w; oC=vec4(max(s.rgb,0.),n<-1.?n:s.a); }"#
+
+priv const BLUR_F: str = r#"// Lens blur: 64 reads in a spiral. What is behind does not spill over what is sharp
+uniform sampler2D iLight; uniform vec2 uUsed; uniform float uMaxC; out vec4 oC;
+void main(){ vec2 s=vec2(textureSize(iLight,0)),p=gl_FragCoord.xy; vec4 c=texelFetch(iLight,ivec2(p),0); float a0=abs(c.a)*.5; vec3 t=c.rgb; float w=1.,cer=0.; float R=uMaxC*.5,lod=clamp(log2(R*.2216)-.6,0.,2.);
+ const int N=64; for(int i=0;i<N;i++){ float r=sqrt((float(i)+.5)/float(N))*R,g=float(i)*2.39996323; vec4 q=textureLod(iLight,clamp(p+vec2(cos(g),sin(g))*r,vec2(.5),uUsed-.5-lod)/s,lod); float k=abs(q.a)*.5; if(q.a>c.a) k=min(k,a0*2.); float m=smoothstep(r-1.5,r+1.5,k); t+=mix(t/w,q.rgb,m); w+=1.; if(q.a<-1.&&q.a<c.a) cer+=m; }
+ oC=vec4(t/w,max(a0,min(1.,cer*4./float(N))*R)); }"#
+
+priv const SOFT_F: str = r#"// Evens out the gaps between reads, more where it is more blurred
+uniform sampler2D iLight; uniform vec2 uUsed; out vec4 oC;
+void main(){ vec2 s=vec2(textureSize(iLight,0)),p=gl_FragCoord.xy; vec4 c=texelFetch(iLight,ivec2(p),0); float d=clamp(c.a*.16,0.,1.9); vec4 t=c*2.; float w=2.; if(d>.15) for(int i=0;i<8;i++){ float g=float(i)*.7853982; vec2 o=vec2(cos(g),sin(g))*d*(i%2==0?1.:1.5); vec4 q=textureLod(iLight,clamp(p+o,vec2(.5),uUsed-.5)/s,0.); float k=clamp(q.a*.5,.0,1.); t+=q*k; w+=k; } oC=t/w; }"#
+
+priv const BLOOM_F: str = r#"uniform sampler2D iLight; uniform float uExp; uniform vec2 uUsed,uRes; out vec4 oC;
+void main(){ vec2 s=vec2(textureSize(iLight,0)),uv=gl_FragCoord.xy/uRes,d=.25/uRes; vec3 c=vec3(0); for(int i=0;i<16;i++)c+=min(max(texture(iLight,min((uv+d*(vec2(i&3,i>>2)-1.5))*uUsed,uUsed-.5)/s).rgb,0.),vec3(14.)/max(uExp,.01)); oC=vec4(c/16.,1.); }"#
+
+priv const FINAL_F: str = r#"// Developing: blur, bloom, exposure, film curve and grain
+uniform sampler2D iLight,iBloom,iSoft; uniform float uExp,uFrame,uHaze; uniform vec2 uUsed,uRes,uUsedB,uTan; out vec4 oC;
+float gr(vec3 p){ p=fract(p*.1031); p+=dot(p,p.zyx+31.32); return fract((p.x+p.y)*p.z); }
+vec3 curve(vec3 c){ c=max(c,0.); c=mat3(.90,.06,.04,.05,.90,.05,.04,.06,.90)*c; c=c*(c*2.55+.012)/(c*(c*2.43+.60)+.145); return pow(clamp(c,0.,1.),vec3(1./2.2)); }
+vec3 lee(vec2 p){ vec3 c=max(texture(iLight,clamp(p,vec2(.5),uUsed-.5)/vec2(textureSize(iLight,0))).rgb,0.); return c/(1.+max(c.r,max(c.g,c.b))); }
+vec3 firm(vec2 p){ vec2 c=floor(p-.5)+.5,f=p-c,w0=f*(-.5+f*(1.-.5*f)),w1=1.+f*f*(-2.5+1.5*f),w2=f*(.5+f*(2.-1.5*f)),w3=f*f*(-.5+.5*f),w=w1+w2,m=c+w2/w,a=c-1.,b=c+2.; float s=w.x*w0.y+w0.x*w.y+w.x*w.y+w3.x*w.y+w.x*w3.y;
+ vec3 r=max((lee(vec2(m.x,a.y))*w.x*w0.y+lee(vec2(a.x,m.y))*w0.x*w.y+lee(m)*w.x*w.y+lee(vec2(b.x,m.y))*w3.x*w.y+lee(vec2(m.x,b.y))*w.x*w3.y)/s,0.); return r/max(1.-max(r.r,max(r.g,r.b)),.004); }
+void main(){
+ vec2 u0=gl_FragCoord.xy/uRes-.5,qt=u0*2.*uTan,uv=.5+u0*(1.+.125*dot(qt,qt))/(1.+.125*dot(uTan,uTan)); vec3 c=firm(uv*uUsed); // the barrel of a wide lens
+ float co=abs(texture(iLight,uv*uUsed/vec2(textureSize(iLight,0))).a); vec4 b=texture(iSoft,min(uv*uUsedB,uUsedB-.5)/vec2(textureSize(iSoft,0))); c=mix(c,max(b.rgb,0.),smoothstep(.6,2.2,max(co,b.a*2.)));
+ vec3 g=textureLod(iBloom,uv,0.).rgb*.26+textureLod(iBloom,uv,1.3).rgb*.24+textureLod(iBloom,uv,2.4).rgb*.18+textureLod(iBloom,uv,3.5).rgb*.14+textureLod(iBloom,uv,4.6).rgb*.10+textureLod(iBloom,uv,5.8).rgb*.08;
+ c=mix(c,g,uHaze); vec2 v=u0*uRes/sqrt(uRes.x*uRes.y); c*=uExp*(1.-.30*dot(v,v));
+ c=curve(c); { float m=dot(c,vec3(.3,.6,.1)); c=mix(vec3(m),c,1.10); c=mix(c,c*c*(3.-2.*c),.22); } float l=dot(c,vec3(.3,.6,.1)),k=gr(vec3(gl_FragCoord.xy,uFrame))+gr(vec3(gl_FragCoord.yx,uFrame+71.))-1.;
+ oC=vec4(c+k*(.0035+.017*sqrt(l)*(1.-l)),1.);
+}"#
+
+priv const BIRDS_V: str = r#"// Birds around the tallest pieces. On the table they are dust in the sun
+uniform mat4 uVP; uniform vec3 uFrom; uniform float uSize,uTime; out vec3 vP; out float vS;
+float r1(float n){ return fract(sin(n*91.7+4.1)*43758.5453); }
+void main(){ int b=gl_VertexID/12,k=gl_VertexID%12; float n=float(b),h=r1(n),T=uTime*6.2831853; 
+ float turns=b%2==0?2.:3.,a=T*turns*(b%3==0?-1.:1.)+n*2.1+h*3.; float R=20.+34.*r1(n+9.); vec3 c=b%3==2?vec3(150.,0.,120.):vec3(92.,0.,96.); c+=vec3(r1(n+3.)-.5,0.,r1(n+5.)-.5)*30.;
+ vec3 p=c+vec3(cos(a)*R,54.+30.*r1(n+7.)+4.*sin(T*(3.+floor(h*3.))+n),sin(a)*R*.8); vec3 f=normalize(vec3(-sin(a),0.,cos(a)*.8))*(b%3==0?-1.:1.),s=normalize(cross(vec3(0.,1.,0.),f)),u=vec3(0.,1.,0.);
+ float bank=.45*(b%3==0?1.:-1.); vec3 s2=s*cos(bank)+u*sin(bank); u=cross(f,s2); s=s2;
+ float w=sin(T*(74.+floor(h*22.))+n*3.)*smoothstep(-.2,.5,sin(T*(5.+floor(h*4.))+n*1.7)); float side=k<6?1.:-1.; int j=k%6; // two triangles per wing
+ vec2 q=j==0?vec2(0.,.30):j==1?vec2(0.,-.28):j==2?vec2(.44,.16):j==3?vec2(0.,-.28):j==4?vec2(.98,-.18):vec2(.44,.16); float up=q.x*(.16+.42*w)-(j==4?.10*w:0.);
+ vP=p+(s*q.x*side+f*q.y+u*up)*(.85+.3*h); vS=w; gl_Position=uVP*vec4((vP-uFrom)*uSize,1.); }"#
+
+priv const BIRDS_F: str = r#"in vec3 vP; in float vS; out vec4 oC;
+void main(){ vec3 V=normalize(uEye-vP); float far=length(uEye-vP)*uUnit,t=clear(far); oC=vec4(mix(veil(-V,t),vec3(.028,.026,.026)+uSunC*.006,t),min(far,6e4)); }"#
+
+priv const STEAM_V: str = r#"// Steam from the gourd: a veil that always faces the camera
+uniform mat4 uVP; uniform vec3 uFrom,uFoot,uRight; uniform float uSize; uniform vec2 uTall; out vec2 vU;
+void main(){ vec2 q=vec2(float(gl_VertexID&1),float(gl_VertexID>>1)); vU=q; gl_Position=uVP*vec4((uFoot+uRight*(q.x-.5)*uTall.x+vec3(0.,q.y*uTall.y,0.)-uFrom)*uSize,1.); }"#
+
+priv const STEAM_F: str = r#"in vec2 vU; uniform float uTime,uForce; uniform vec3 uColor; out vec4 oC;
+float h2(vec2 p){ p=mod(p,vec2(64.,32.)); return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
+float nn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y); }
+void main(){ float y=vU.y,t=uTime; float x=(vU.x-.5)*2.; x+=(nn(vec2(3.7,y*3.-t*32.))-.5)*1.1*y+(nn(vec2(9.1,y*7.-t*64.))-.5)*.35*y; float w=mix(.13,.60,y),a=exp(-x*x/(w*w)*2.2); float n=nn(vec2(x*2.6/w*.5+20.,y*4.-t*64.))*.6+nn(vec2(x*5./w*.5+7.,y*8.-t*96.))*.4; n=smoothstep(.34,.80,n); a*=n*smoothstep(0.,.10,y)*(1.-smoothstep(.45,1.,y)); oC=vec4(uColor*a*uForce,0.); }"#
+
+pub const P_SOLID: u64 = 0
+pub const P_GROUND: u64 = 1
+pub const P_GLOW: u64 = 2
+pub const P_SHADE: u64 = 3
+pub const P_SKY: u64 = 4
+pub const P_MIST: u64 = 5
+pub const P_SUM: u64 = 6
+pub const P_HALF: u64 = 7
+pub const P_BLUR: u64 = 8
+pub const P_SOFT: u64 = 9
+pub const P_BLOOM: u64 = 10
+pub const P_FINAL: u64 = 11
+pub const P_BIRDS: u64 = 12
+pub const P_STEAM: u64 = 13
+
+priv const HEAD: str = "#version 300 es\nprecision highp float;\nprecision highp int;\nprecision highp sampler2D;\nprecision highp sampler2DArray;\n"
+priv fn shader(kind: u32, parts: [view str]) -> u32 needs { Gl } {
+    let b: std.bytes.Bytes = std.bytes.Bytes.new()
+    b.push_str(HEAD)
+    for p in parts { b.push_str(p) }
+    let s: u32 = Gl.create_shader(kind)
+    Gl.shader_source(s, b)
+    Gl.compile_shader(s)
+    s
+}
+priv fn link(v: u32, f: u32) -> Program needs { Gl } {
+    let p: u32 = Gl.create_program()
+    Gl.attach_shader(p, v)
+    Gl.attach_shader(p, f)
+    Gl.link_program(p)
+    Program { id: p, at: [0; 76] }
+}
+priv fn solid(f: str) -> Program needs { Gl } { link(shader(VERTEX_SHADER, [SOLID_V]), shader(FRAGMENT_SHADER, [COMMON, "\n", f])) }
+priv fn screen(f: str, common: bool) -> Program needs { Gl } { link(shader(VERTEX_SHADER, [SCREEN_V]), shader(FRAGMENT_SHADER, [if common { COMMON } else { "" }, "\n", f])) }
+/// Asks for every program at once, so the browser can compile them in parallel.
+pub fn all_programs() -> Vec<Program> needs { Gl } {
+    let v: Vec<Program> = []
+    v.push(solid(SOLID_F))
+    v.push(solid(GROUND_F))
+    v.push(solid(GLOW_F))
+    v.push(link(shader(VERTEX_SHADER, [SHADE_V]), shader(FRAGMENT_SHADER, [SHADE_F])))
+    v.push(screen(SKY_F, true))
+    v.push(screen(MIST_F, true))
+    v.push(screen(SUM_F, false))
+    v.push(screen(HALF_F, false))
+    v.push(screen(BLUR_F, false))
+    v.push(screen(SOFT_F, false))
+    v.push(screen(BLOOM_F, false))
+    v.push(screen(FINAL_F, false))
+    v.push(link(shader(VERTEX_SHADER, [BIRDS_V]), shader(FRAGMENT_SHADER, [COMMON, "\n", BIRDS_F])))
+    v.push(link(shader(VERTEX_SHADER, [STEAM_V]), shader(FRAGMENT_SHADER, [STEAM_F])))
+    v
+}
+/// Looks up where each number goes. Gives back the number of the first program that did not link, counting from 1, or 0.
+pub fn settle(mut ps: Vec<Program>) -> u32 needs { Gl } {
+    let names: Vec<str> = NAMES.split(" ")
+    for i: u64 in 0..ps.len() {
+        if Gl.program_linked(ps[i].id) == 0 { return i.to_u32() + 1 }
+        for k: u64 in 0..N_U { ps[i].at[k] = Gl.uniform_location(ps[i].id, names[k]) }
+    }
+    0
+}
+
+pub fn Program.int(p: Program, k: u64, x: i32) needs { Gl } { if p.at[k] != 0 { Gl.uniform1i(p.at[k], x) } }
+pub fn Program.f1(p: Program, k: u64, x: f64) needs { Gl } { if p.at[k] != 0 { Gl.uniform1f(p.at[k], x.to_f32()) } }
+pub fn Program.f2(p: Program, k: u64, x: f64, y: f64) needs { Gl } { if p.at[k] != 0 { Gl.uniform2f(p.at[k], x.to_f32(), y.to_f32()) } }
+pub fn Program.f3(p: Program, k: u64, v: V3) needs { Gl } { if p.at[k] != 0 { Gl.uniform3f(p.at[k], v.x.to_f32(), v.y.to_f32(), v.z.to_f32()) } }
+pub fn Program.f4(p: Program, k: u64, x: f64, y: f64, z: f64, w: f64) needs { Gl } { if p.at[k] != 0 { Gl.uniform4f(p.at[k], x.to_f32(), y.to_f32(), z.to_f32(), w.to_f32()) } }
+pub fn Program.m3(p: Program, k: u64, m: [f32; 9]) needs { Gl } { if p.at[k] != 0 { Gl.uniform_matrix3(p.at[k], m) } }
+pub fn Program.m4(p: Program, k: u64, m: [f32; 16]) needs { Gl } { if p.at[k] != 0 { Gl.uniform_matrix4(p.at[k], m) } }
+pub fn Program.start(p: Program) needs { Gl } { Gl.use_program(p.id) }

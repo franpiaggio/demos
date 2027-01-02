@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#1b2226">
+<title>Perpetuo</title>
+<meta name="description" content="A tower in the morning mist, and an endless zoom through it. The engine is written in Blood and compiled to WebAssembly.">
+<meta property="og:title" content="Perpetuo">
+<meta property="og:image" content="https://franpiaggio.github.io/demos/perpetuo/cover.jpg">
+<meta property="og:description" content="A tower in the morning mist, and an endless zoom through it. The engine is written in Blood and compiled to WebAssembly.">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%;width:100%;background:#1b2226;overflow:hidden;overscroll-behavior:none}
+canvas{display:block;width:100%;height:100%;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;opacity:0;transition:opacity 1.2s}
+canvas.on{opacity:1}
+i{position:fixed;left:calc(50% - 50px);top:50%;width:0;height:1px;background:#8d8a84}
+p{position:fixed;inset:0;display:grid;place-items:center;padding:24px;color:#d9d8d3;font:15px/1.45 system-ui,sans-serif;text-align:center}
+p[hidden]{display:none}
+</style>
+</head>
+<body>
+<canvas aria-label="Perpetuo. It plays on its own. Tap to pause, tap again to go on. Drag to look around."></canvas><i></i>
+<p hidden>WebGL 2 is not available in this browser.</p>
+<script>
+// Perpetuo · Francisco Piaggio
+'use strict';
+(()=>{
+// The engine is perpetuo.wasm, written in Blood: the pieces, the game, the camera, the shadows and what gets drawn in each
+// frame. This file only lends it what a page has: WebGL, the network, images, the clock and the fingers.
+const canvas=document.querySelector('canvas'),bar=document.querySelector('i'),note=document.querySelector('p'),query=new URLSearchParams(location.search),coarse=matchMedia('(pointer: coarse)').matches;
+const gl=canvas.getContext('webgl2',{alpha:false,antialias:false,depth:false,stencil:false,powerPreference:'high-performance',preserveDrawingBuffer:false});
+if(!gl||!window.WebAssembly){note.hidden=false;bar.remove();return}
+const floats=gl.getExtension('EXT_color_buffer_float');if(!floats)gl.getExtension('EXT_color_buffer_half_float');gl.getExtension('OES_texture_float_linear');
+const aniso=gl.getExtension('EXT_texture_filter_anisotropic'),parallel=gl.getExtension('KHR_parallel_shader_compile'),clock=gl.getExtension('EXT_disjoint_timer_query_webgl2');
+
+// ---- WebGL for Blood. Every object gets a number, and 0 is none
+const H=[null],spare=[],BITS=[null,null],own=o=>{if(!o)return 0;const i=spare.length?spare.pop():H.length;H[i]=o;return i},drop=i=>{const o=H[i];if(i){H[i]=null;spare.push(i)}return o};
+let E=null,h=0n,F=null,U=null;const floats32=()=>F&&F.length?F:F=new Float32Array(E.memory.buffer),bytes=(p,n)=>(U&&U.length?U:U=new Uint8Array(E.memory.buffer)).subarray(p>>>0,(p>>>0)+(n>>>0)),text=(p,n)=>new TextDecoder().decode(bytes(p,n));
+const env={
+ gl_createTexture:()=>own(gl.createTexture()),gl_deleteTexture:i=>gl.deleteTexture(drop(i)),gl_createFramebuffer:()=>own(gl.createFramebuffer()),gl_deleteFramebuffer:i=>gl.deleteFramebuffer(drop(i)),
+ gl_createRenderbuffer:()=>own(gl.createRenderbuffer()),gl_deleteRenderbuffer:i=>gl.deleteRenderbuffer(drop(i)),gl_createVertexArray:()=>own(gl.createVertexArray()),gl_createBuffer:()=>own(gl.createBuffer()),gl_deleteBuffer:i=>gl.deleteBuffer(drop(i)),
+ gl_createProgram:()=>own(gl.createProgram()),gl_createShader:k=>own(gl.createShader(k)),gl_shaderSource:(s,p,n)=>gl.shaderSource(H[s],text(p,n)),gl_compileShader:s=>gl.compileShader(H[s]),gl_attachShader:(p,s)=>gl.attachShader(H[p],H[s]),gl_linkProgram:p=>gl.linkProgram(H[p]),
+ gl_programReady:p=>parallel?+gl.getProgramParameter(H[p],parallel.COMPLETION_STATUS_KHR):1,gl_programLinked:p=>{const ok=gl.getProgramParameter(H[p],gl.LINK_STATUS);if(!ok)console.error(gl.getAttachedShaders(H[p]).map(s=>gl.getShaderInfoLog(s)).join('\n')+gl.getProgramInfoLog(H[p]));return +ok},
+ gl_getUniformLocation:(p,a,n)=>own(gl.getUniformLocation(H[p],text(a,n))),
+ gl_activeTexture:k=>gl.activeTexture(k),gl_bindTexture:(k,t)=>gl.bindTexture(k,H[t]),gl_bindFramebuffer:(k,f)=>gl.bindFramebuffer(k,H[f]),gl_bindRenderbuffer:(k,r)=>gl.bindRenderbuffer(k,H[r]),gl_bindVertexArray:v=>gl.bindVertexArray(H[v]),gl_bindBuffer:(k,b)=>gl.bindBuffer(k,H[b]),gl_useProgram:p=>gl.useProgram(H[p]),
+ gl_bufferData:(k,p,n,u)=>gl.bufferData(k,bytes(p,n),u),gl_indexData:(k,p,n,u)=>gl.bufferData(k,new Uint32Array(E.memory.buffer,p>>>0,n>>>0),u),gl_bufferSize:(k,n,u)=>gl.bufferData(k,n,u),gl_bufferSubData:(k,o,p,n)=>gl.bufferSubData(k,o,bytes(p,n*4)),gl_getBufferSubData:(k,p,n)=>gl.getBufferSubData(k,0,bytes(p,n)),
+ gl_vertexAttrib:(i,s,k,n,d,o)=>{gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,s,k,!!n,d,o)},gl_vertexAttribDivisor:(i,n)=>gl.vertexAttribDivisor(i,n),
+ gl_texStorage2D:(k,l,f,w,y)=>gl.texStorage2D(k,l,f,w,y),gl_texBitmap:(k,s)=>gl.texSubImage2D(k,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,BITS[s]),gl_texStorage3D:(k,l,f,w,y,n)=>gl.texStorage3D(k,l,f,w,y,n),gl_texBitmapLayer:(k,n,s)=>gl.texSubImage3D(k,0,0,0,n,BITS[s].width,BITS[s].height,1,gl.RGBA,gl.UNSIGNED_BYTE,BITS[s]),gl_texParameteri:(k,a,v)=>gl.texParameteri(k,a,v),gl_generateMipmap:k=>gl.generateMipmap(k),
+ gl_framebufferTexture2D:(k,t)=>gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,k,H[t],0),gl_framebufferShadow:t=>{gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,H[t],0);gl.drawBuffers([gl.NONE]);gl.readBuffer(gl.NONE)},gl_framebufferRenderbuffer:r=>gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,H[r]),gl_renderbufferStorage:(w,y)=>gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT32F,w,y),
+ gl_enable:k=>gl.enable(k),gl_disable:k=>gl.disable(k),gl_cullFace:k=>gl.cullFace(k),gl_depthFunc:f=>gl.depthFunc(f),gl_depthMask:v=>gl.depthMask(!!v),gl_colorMask:(r,g,b,a)=>gl.colorMask(!!r,!!g,!!b,!!a),gl_blendFunc:(s,d)=>gl.blendFunc(s,d),gl_blendFuncSeparate:(s,d,a,b)=>gl.blendFuncSeparate(s,d,a,b),
+ gl_polygonOffset:(a,b)=>gl.polygonOffset(a,b),gl_viewport:(x,y,w,z)=>gl.viewport(x,y,w,z),gl_scissor:(x,y,w,z)=>gl.scissor(x,y,w,z),gl_clearColor:(r,g,b,a)=>gl.clearColor(r,g,b,a),gl_clear:m=>gl.clear(m),
+ gl_uniform1i:(l,x)=>gl.uniform1i(H[l],x),gl_uniform1f:(l,x)=>gl.uniform1f(H[l],x),gl_uniform2f:(l,x,y)=>gl.uniform2f(H[l],x,y),gl_uniform3f:(l,x,y,z)=>gl.uniform3f(H[l],x,y,z),gl_uniform4f:(l,x,y,z,w)=>gl.uniform4f(H[l],x,y,z,w),
+ gl_uniformMatrix3fv:(l,p)=>gl.uniformMatrix3fv(H[l],false,floats32(),p>>>2,9),gl_uniformMatrix4fv:(l,p)=>gl.uniformMatrix4fv(H[l],false,floats32(),p>>>2,16),
+ gl_drawArrays:(m,a,n)=>gl.drawArrays(m,a,n),gl_drawElements:(m,n,k)=>gl.drawElements(m,n,k,0),gl_drawArraysInstanced:(m,n,c)=>gl.drawArraysInstanced(m,0,n,c),
+ gl_sync:()=>{gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4))},gl_flush:()=>gl.flush(),gl_fenceSync:()=>own(gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0)),gl_fencePassed:s=>+(gl.getSyncParameter(H[s],gl.SYNC_STATUS)===gl.SIGNALED),gl_deleteSync:s=>gl.deleteSync(drop(s)),
+ gl_createQuery:()=>own(gl.createQuery()),gl_deleteQuery:q=>gl.deleteQuery(drop(q)),gl_beginTimer:q=>gl.beginQuery(clock.TIME_ELAPSED_EXT,H[q]),gl_endTimer:()=>gl.endQuery(clock.TIME_ELAPSED_EXT),gl_timerReady:q=>+gl.getQueryParameter(H[q],gl.QUERY_RESULT_AVAILABLE),gl_timerResult:q=>gl.getQueryParameter(H[q],gl.QUERY_RESULT)/1e6,gl_timerDisjoint:()=>+gl.getParameter(clock.GPU_DISJOINT_EXT),
+ gl_readPixel:(x,y,o)=>gl.readPixels(x,y,1,1,gl.RGBA,gl.FLOAT,o),
+ host_now:()=>performance.now(),host_resize:(w,y)=>{canvas.width=w;canvas.height=y},host_alarm:(ms,id)=>setTimeout(()=>{if(!gl.isContextLost())E.p_alarm(h,id)},ms),
+};
+
+// ---- the files
+const STAMP='?v=e80ea697',DATA='datos/',FILES={"perpetuo.wasm":220376,"formas.json":981763,"cielo.webp":40068,"planilla.webp":36942,"luz_piezas.png":454874,"luz_tablero.png":1091912,"piedra_0.jpg":366842,"piedra_1.jpg":594116,"piedra_2.jpg":307860,"piedra_3.jpg":832404,"piedra_4.jpg":518808};
+async function get(u,tell){const r=await fetch((u.endsWith('.wasm')?'':DATA)+u+STAMP);if(!r.ok)throw new Error('Missing '+u);if(!r.body){const b=await r.arrayBuffer();tell(b.byteLength);return new Uint8Array(b)}const rd=r.body.getReader(),P=[];let n=0;for(;;){const {done,value}=await rd.read();if(done)break;P.push(value);n+=value.length;tell(value.length)}const o=new Uint8Array(n);let k=0;for(const p of P){o.set(p,k);k+=p.length}return o}
+async function load(progress){
+ let got=0;const total=Object.values(FILES).reduce((a,b)=>a+b,0),add=n=>{got+=n;progress(Math.min(1,got/total))},have=n=>n in FILES;
+ const wasm=get('perpetuo.wasm',add),forms=get('formas.json',add).then(b=>{const o=JSON.parse(new TextDecoder().decode(b)),f=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));return {horse:f(o.caballo),corners:o.luz&&f(o.luz)}});
+ E=(await WebAssembly.instantiate(await wasm,{env})).instance.exports;if(E.__wasm_call_ctors)E.__wasm_call_ctors();
+ h=E.p_new(coarse|!!floats<<1|!!clock<<2|matchMedia('(prefers-reduced-motion: reduce)').matches<<3,aniso?8:0,parseFloat(location.hash.replace(/^#(t=)?/,''))||0,Math.min(3,Math.max(.25,parseFloat(query.get('speed'))||1)));
+ const O={premultiplyAlpha:'none',colorSpaceConversion:'none'},open=async(u,side)=>{const b=new Blob([await get(u,add)]);if(side)try{return await createImageBitmap(b,{...O,resizeWidth:side,resizeHeight:side,resizeQuality:'high'})}catch(e){}return createImageBitmap(b,O)};
+ const send=async(what,i,of,u,side)=>{const m=await open(u,side);BITS[0]=m;E.p_image(h,what,i,of,0,m.width,m.height);BITS[0]=null;m.close()};
+ const give=(b,f)=>{const p=E.blood_alloc(b.length,16)>>>0;bytes(p,b.length).set(b);f(p,b.length);E.blood_free(p,b.length)};
+ const jobs=[0,1,2,3,4].map(i=>send(0,i,5,`piedra_${i}.jpg`,coarse?512:0));jobs.push(send(1,0,1,coarse&&have('cielo_ch.webp')?'cielo_ch.webp':'cielo.webp'));
+ jobs.push(send(4,0,1,'planilla.webp'));if(have('luz_piezas.png'))jobs.push(send(2,0,1,'luz_piezas.png'),send(3,0,1,'luz_tablero.png'));
+ const {horse,corners}=await forms;give(horse,(p,n)=>E.p_build(h,p,n));await Promise.all(jobs);if(corners)give(corners,(p,n)=>E.p_light(h,p,n,9.0));
+ progress(1);
+}
+
+// ---- the beat and the hands
+const size=()=>[canvas.clientWidth,canvas.clientHeight,devicePixelRatio||1];
+function beat(ms){requestAnimationFrame(beat);if(document.hidden||gl.isContextLost())return;E.p_frame(h,ms,...size())}
+function hands(){
+ const p=k=>e=>{if(!e.isPrimary)return;if(k===0)canvas.setPointerCapture(e.pointerId);E.p_pointer(h,k,e.clientX,e.clientY,e.timeStamp,Math.min(canvas.clientWidth,canvas.clientHeight))};
+ ['pointerdown','pointermove','pointerup','pointercancel'].forEach((n,k)=>canvas.addEventListener(n,p(k)));
+ addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey)return;if(e.key===' '){e.preventDefault();E.p_do(h,3)}if(e.key==='ArrowRight')E.p_do(h,1);if(e.key==='ArrowLeft')E.p_do(h,2);});
+ addEventListener('resize',()=>E.p_do(h,5));document.addEventListener('visibilitychange',()=>E.p_do(h,4));
+ canvas.addEventListener('webglcontextlost',e=>e.preventDefault());canvas.addEventListener('webglcontextrestored',()=>location.reload());
+}
+const fail=(e,t)=>{bar.remove();note.textContent=t||'The piece could not start on this device.';note.hidden=false;console.error(e)};
+async function start(){
+ try{await load(x=>{bar.style.width=100*x+'px'})}catch(e){fail(e,e instanceof WebAssembly.CompileError?'This browser is too old for the piece.':'The data could not be downloaded. Try reloading.');return}
+ try{const c=E.p_finish(h);if(c)throw new Error('Program '+(c-1)+' did not link')}catch(e){fail(e);return}
+ E.p_measure(h,...size());bar.remove();canvas.className='on';hands();requestAnimationFrame(beat);
+}
+start();
+})();
+</script>
+</body>
+</html>

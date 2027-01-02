@@ -1,0 +1,278 @@
+/// Triangles in a tree, and the light that reaches a point after a few bounces.
+namespace perpetuo
+
+/// A corner, two sides and whose it is.
+@derive(Copy)
+priv struct Tri {
+    a: V3
+    e: V3
+    f: V3
+    /// Which thing it belongs to.
+    who: u32
+}
+@derive(Copy)
+priv struct Node {
+    lo: V3
+    hi: V3
+    /// First child, or first triangle if it has any.
+    first: u32
+    n: u32
+}
+pub struct Scene {
+    priv tri: Vec<Tri>
+    priv node: Vec<Node>
+    /// Colour of each thing. Below zero, it is a table top.
+    pub skin: Vec<V3>
+    priv sky: Vec<f32>
+}
+priv const BIG: f64 = 1e30
+priv fn least(a: V3, b: V3) -> V3 { v3(std.f64.min(a.x, b.x), std.f64.min(a.y, b.y), std.f64.min(a.z, b.z)) }
+priv fn most(a: V3, b: V3) -> V3 { v3(std.f64.max(a.x, b.x), std.f64.max(a.y, b.y), std.f64.max(a.z, b.z)) }
+priv fn axis(p: V3, k: u64) -> f64 { if k == 0 { p.x } else if k == 1 { p.y } else { p.z } }
+
+pub fn Scene.new(move sky: Vec<f32>) -> Scene { Scene { tri: [], node: [], skin: [], sky: move sky } }
+/// Adds a shape, turned, scaled and moved.
+pub fn Scene.add(mut s: Scene, m: Mesh, t: Turn, k: f64, at: V3, skin: V3) {
+    let who: u32 = s.skin.len().to_u32()
+    s.skin.push(skin)
+    let i: u64 = 0
+    while i + 2 < m.i.len() {
+        let a: V3 = t.on(m.at(m.i[i].to_u64())).scale(k).add(at)
+        let b: V3 = t.on(m.at(m.i[i + 1].to_u64())).scale(k).add(at)
+        let c: V3 = t.on(m.at(m.i[i + 2].to_u64())).scale(k).add(at)
+        s.tri.push(Tri { a: a, e: b.sub(a), f: c.sub(a), who: who })
+        i += 3
+    }
+}
+priv fn bounds(t: Tri) -> (V3, V3) {
+    let (b, c): (V3, V3) = (t.a.add(t.e), t.a.add(t.f))
+    (least(t.a, least(b, c)), most(t.a, most(b, c)))
+}
+priv fn area(lo: V3, hi: V3) -> f64 {
+    let d: V3 = hi.sub(lo)
+    if d.x < 0.0 { return 0.0 }
+    d.x * d.y + d.y * d.z + d.z * d.x
+}
+/// Builds the tree: each node is cut where its two halves are cheapest to visit.
+pub fn Scene.grow(mut s: Scene) {
+    s.node = [Node { lo: ZERO, hi: ZERO, first: 0, n: s.tri.len().to_u32() }]
+    let todo: Vec<u32> = [0]
+    while (try todo.pop()).ok() is .Some(k) {
+        let (from, n): (u64, u64) = (s.node[k.to_u64()].first.to_u64(), s.node[k.to_u64()].n.to_u64())
+        let (lo, hi, cl, ch): (V3, V3, V3, V3) = (v3(BIG, BIG, BIG), v3(-BIG, -BIG, -BIG), v3(BIG, BIG, BIG), v3(-BIG, -BIG, -BIG))
+        for i: u64 in from..from + n {
+            let (a, b) = bounds(s.tri[i])
+            lo = least(lo, a)
+            hi = most(hi, b)
+            let c: V3 = a.add(b).scale(0.5)
+            cl = least(cl, c)
+            ch = most(ch, c)
+        }
+        s.node[k.to_u64()].lo = lo
+        s.node[k.to_u64()].hi = hi
+        if n <= 4 { continue }
+        let best: f64 = area(lo, hi) * n.to_f64()
+        let (cut, where_): (u64, u64) = (3, 0)
+        for d: u64 in 0..3 {
+            let w: f64 = axis(ch, d) - axis(cl, d)
+            if w < 1e-9 { continue }
+            let bl: [V3; 16] = [v3(BIG, BIG, BIG); 16]
+            let bh: [V3; 16] = [v3(-BIG, -BIG, -BIG); 16]
+            let bn: [u64; 16] = [0; 16]
+            for i: u64 in from..from + n {
+                let (a, b) = bounds(s.tri[i])
+                let q: u64 = clamp((axis(a.add(b), d) * 0.5 - axis(cl, d)) / w * 16.0, 0.0, 15.0).to_u64()
+                bl[q] = least(bl[q], a)
+                bh[q] = most(bh[q], b)
+                bn[q] += 1
+            }
+            let right: [f64; 16] = [0.0; 16]
+            let (l, h, c): (V3, V3, u64) = (v3(BIG, BIG, BIG), v3(-BIG, -BIG, -BIG), 0)
+            let i: u64 = 15
+            while i > 0 {
+                l = least(l, bl[i])
+                h = most(h, bh[i])
+                c += bn[i]
+                right[i] = area(l, h) * c.to_f64()
+                i -= 1
+            }
+            l = v3(BIG, BIG, BIG)
+            h = v3(-BIG, -BIG, -BIG)
+            c = 0
+            for q: u64 in 0..15 {
+                l = least(l, bl[q])
+                h = most(h, bh[q])
+                c += bn[q]
+                let cost: f64 = area(l, h) * c.to_f64() + right[q + 1] + area(lo, hi) * 0.5
+                if c > 0 && c < n && cost < best {
+                    best = cost
+                    cut = d
+                    where_ = q
+                }
+            }
+        }
+        if cut == 3 { continue }
+        let w: f64 = axis(ch, cut) - axis(cl, cut)
+        let (i, j): (u64, u64) = (from, from + n)
+        while i < j {
+            let (a, b) = bounds(s.tri[i])
+            if clamp((axis(a.add(b), cut) * 0.5 - axis(cl, cut)) / w * 16.0, 0.0, 15.0).to_u64() <= where_ {
+                i += 1
+            } else {
+                j -= 1
+                let t: Tri = s.tri[i]
+                s.tri[i] = s.tri[j]
+                s.tri[j] = t
+            }
+        }
+        if i == from || i == from + n { continue }
+        let c: u32 = s.node.len().to_u32()
+        s.node.push(Node { lo: ZERO, hi: ZERO, first: from.to_u32(), n: (i - from).to_u32() })
+        s.node.push(Node { lo: ZERO, hi: ZERO, first: i.to_u32(), n: (from + n - i).to_u32() })
+        s.node[k.to_u64()].first = c
+        s.node[k.to_u64()].n = 0
+        todo.push(c)
+        todo.push(c + 1)
+    }
+}
+
+@inline
+priv fn enter(n: Node, o: V3, i: V3, top: f64) -> f64 {
+    let (x0, x1): (f64, f64) = ((n.lo.x - o.x) * i.x, (n.hi.x - o.x) * i.x)
+    let (y0, y1): (f64, f64) = ((n.lo.y - o.y) * i.y, (n.hi.y - o.y) * i.y)
+    let (z0, z1): (f64, f64) = ((n.lo.z - o.z) * i.z, (n.hi.z - o.z) * i.z)
+    let a: f64 = std.f64.max(std.f64.max(std.f64.min(x0, x1), std.f64.min(y0, y1)), std.f64.max(std.f64.min(z0, z1), 0.0))
+    let b: f64 = std.f64.min(std.f64.min(std.f64.max(x0, x1), std.f64.max(y0, y1)), std.f64.min(std.f64.max(z0, z1), top))
+    if a <= b { a } else { BIG }
+}
+/// The first thing a ray meets: how far, and which triangle. `skip` is a thing it goes through. With `any`, whatever it meets is enough.
+pub fn Scene.meet(s: Scene, o: V3, d: V3, top: f64, skip: u32, any: bool) -> (f64, u32) {
+    let i: V3 = v3(1.0 / (if d.x.abs() < 1e-12 { 1e-12 } else { d.x }), 1.0 / (if d.y.abs() < 1e-12 { 1e-12 } else { d.y }), 1.0 / (if d.z.abs() < 1e-12 { 1e-12 } else { d.z }))
+    let (near, hit): (f64, u32) = (top, std.u32.MAX)
+    let stack: [u32; 64] = [0; 64]
+    let n: u64 = 0
+    let k: u64 = 0
+    if enter(s.node[0], o, i, near) == BIG { return (near, hit) }
+    loop {
+        let b: Node = s.node[k]
+        if b.n > 0 {
+            for t: u64 in b.first.to_u64()..b.first.to_u64() + b.n.to_u64() {
+                let q: Tri = s.tri[t]
+                if q.who == skip { continue }
+                let p: V3 = d.cross(q.f)
+                let det: f64 = q.e.dot(p)
+                if det.abs() < 1e-14 { continue }
+                let g: V3 = o.sub(q.a)
+                let u: f64 = g.dot(p) / det
+                if u < 0.0 || u > 1.0 { continue }
+                let h: V3 = g.cross(q.e)
+                let v: f64 = d.dot(h) / det
+                if v < 0.0 || u + v > 1.0 { continue }
+                let m: f64 = q.f.dot(h) / det
+                if m > 1e-5 && m < near {
+                    near = m
+                    hit = t.to_u32()
+                    if any { return (near, hit) }
+                }
+            }
+        } else {
+            let (l, r): (u64, u64) = (b.first.to_u64(), b.first.to_u64() + 1)
+            let (x, y): (f64, f64) = (enter(s.node[l], o, i, near), enter(s.node[r], o, i, near))
+            if x < BIG || y < BIG {
+                if x <= y {
+                    if y < BIG {
+                        stack[n] = r.to_u32()
+                        n += 1
+                    }
+                    k = l
+                } else {
+                    if x < BIG {
+                        stack[n] = l.to_u32()
+                        n += 1
+                    }
+                    k = r
+                }
+                continue
+            }
+        }
+        if n == 0 { return (near, hit) }
+        n -= 1
+        k = stack[n].to_u64()
+    }
+}
+/// The sky in a direction, as the engine paints it. 128 by 48, from straight up to the horizon.
+priv fn Scene.above(s: Scene, d: V3, h: V3) -> V3 {
+    let el: f64 = std.f64.asin(clamp(d.y, -1.0, 1.0)) / DEG
+    let x: f64 = (std.f64.atan2(d.x * h.z - d.z * h.x, d.x * h.x + d.z * h.z) / (2.0 * PI) + 0.5) * 128.0
+    let y: f64 = clamp((90.0 - std.f64.max(el, 0.5)) / 96.0 * 48.0, 0.0, 47.0)
+    let k: u64 = (y.to_u64() * 128 + x.to_u64() % 128) * 3
+    let f: f64 = if el < 0.0 { 0.55 } else { 1.0 }
+    v3(s.sky[k].to_f64() * f, s.sky[k + 1].to_f64() * f, s.sky[k + 2].to_f64() * f)
+}
+priv fn board_skin(p: V3) -> V3 {
+    if std.f64.max(p.x.abs(), p.z.abs()) > 184.0 { return v3(0.235, 0.225, 0.205) }
+    let (x, z): (i64, i64) = (floor(p.x / 46.0).to_i64(), floor(p.z / 46.0).to_i64())
+    if ((x + z) % 2).abs() == 1 { v3(0.040, 0.042, 0.046) } else { v3(0.43, 0.395, 0.345) }
+}
+
+/// Numbers that look random.
+@derive(Copy)
+pub struct Dice { pub n: u64 }
+@overflow(wrap)
+pub fn Dice.roll(mut d: Dice) -> f64 {
+    d.n = d.n * 6364136223846793005 + 1442695040888963407
+    let x: u64 = d.n ^ (d.n >> 29)
+    ((x >> 20) & 0xFFFFFFFF).to_f64() / 4294967296.0
+}
+/// A direction around n, more often near it, as light counts.
+priv fn lobe(n: V3, a: f64, b: f64) -> V3 {
+    let t: V3 = (if n.x.abs() < 0.7 { v3(1.0, 0.0, 0.0) } else { v3(0.0, 1.0, 0.0) }).cross(n).unit()
+    let q: V3 = n.cross(t)
+    let (r, w): (f64, f64) = (b.sqrt(), a * 2.0 * PI)
+    t.scale(r * std.f64.cos(w)).along(q, r * std.f64.sin(w)).along(n, std.f64.max(0.0, 1.0 - b).sqrt())
+}
+pub const SUNLIGHT_AT: V3 = V3 { x: 10.4, y: 6.7, z: 3.7 }
+/// The light that reaches a point facing n from everywhere but straight from the sun, over pi.
+pub fn Scene.around(s: Scene, p: V3, n: V3, rays: u64, skip: u32, mut dice: Dice) -> V3 {
+    let l: V3 = sun()
+    let h: V3 = v3(l.x, 0.0, l.z).unit()
+    let (sum, o1, o2): (V3, f64, f64) = (ZERO, dice.roll(), dice.roll())
+    for i: u64 in 0..rays {
+        let a: f64 = i.to_f64() * 0.7548776662 + o1
+        let b: f64 = i.to_f64() * 0.5698402910 + o2
+        let d: V3 = lobe(n, a - floor(a), b - floor(b))
+        let (at, tint): (V3, V3) = (p, v3(1.0, 1.0, 1.0))
+        for step: u64 in 0..4 {
+            let (m, t) = s.meet(at, d, 1e7, if step == 0 { skip } else { std.u32.MAX }, false)
+            if t == std.u32.MAX {
+                let c: V3 = s.above(d, h)
+                sum = sum.add(v3(c.x * tint.x, c.y * tint.y, c.z * tint.z))
+                break
+            }
+            let q: Tri = s.tri[t.to_u64()]
+            let g: V3 = q.e.cross(q.f).unit()
+            if g.dot(d) > 0.0 { g = g.neg() }
+            at = at.along(d, m)
+            let c: V3 = s.skin[q.who.to_u64()]
+            if c.x < 0.0 { c = board_skin(at) }
+            at = at.along(g, 1e-4 + m * 1e-6)
+            tint = v3(tint.x * c.x, tint.y * c.y, tint.z * c.z)
+            let f: f64 = g.dot(l)
+            if f > 0.0 && s.meet(at, l, 1e7, std.u32.MAX, true).1 == std.u32.MAX {
+                sum = sum.add(v3(tint.x * SUNLIGHT_AT.x * f / PI, tint.y * SUNLIGHT_AT.y * f / PI, tint.z * SUNLIGHT_AT.z * f / PI))
+            }
+            d = lobe(g, dice.roll(), dice.roll())
+        }
+    }
+    sum.scale(1.0 / rays.to_f64())
+}
+/// How open a point is, counting only what is in the scene.
+pub fn Scene.open(s: Scene, p: V3, n: V3, rays: u64, far: f64, mut dice: Dice) -> f64 {
+    let (free, o1, o2): (f64, f64, f64) = (0.0, dice.roll(), dice.roll())
+    for i: u64 in 0..rays {
+        let a: f64 = i.to_f64() * 0.7548776662 + o1
+        let b: f64 = i.to_f64() * 0.5698402910 + o2
+        if s.meet(p, lobe(n, a - floor(a), b - floor(b)), far, std.u32.MAX, true).1 == std.u32.MAX { free += 1.0 }
+    }
+    free / rays.to_f64()
+}

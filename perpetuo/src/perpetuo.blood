@@ -1,0 +1,120 @@
+/// The door of the module: what the page can call. The engine lives in a box between one call and the next.
+namespace perpetuo
+
+pub fn raiz() -> u64 { 0 }
+
+/// Starts the engine and asks for every shader. `bits`: 1 touch screen, 2 small float targets, 4 the GPU lends its clock,
+/// 8 start paused.
+@export("p_new")
+pub fn p_new(bits: u32, anisotropy: f64, seconds: f64, rhythm: f64) -> u64 needs { Gl } {
+    let coarse: bool = (bits & 1) != 0
+    let programs: Vec<Program> = all_programs()
+    let empty: u32 = Gl.create_vertex_array()
+    std.hot.box_new<Engine>(Engine {
+        world: World.empty(coarse, anisotropy, move programs, empty), take: Take.new(), dark: Darkroom.new((bits & 2) != 0), first: Series.new(),
+        pace: Pace.new(coarse, (bits & 4) != 0, (bits & 8) != 0, rem(seconds, LOOP), rhythm), full: (0, 0), lap: 2
+    })
+}
+/// A picture is open in `slot`. What: 0 one of the stones, 1 the sky, 2 the light of the pieces, 3 the light of the board, 4 the score sheet.
+@export("p_image")
+pub fn p_image(h: u64, what: u32, i: u32, of: u32, slot: u32, wide: u32, high: u32) needs { Gl } {
+    let e: Engine = std.hot.box_take<Engine>(h)
+    if what == 0 { e.world.layer(slot, i, of, wide) }
+    if what == 1 { e.world.sky = e.world.picture(slot, wide, high, RGBA8, true, true) }
+    if what == 2 { e.world.light = e.world.picture(slot, wide, high, RGBA8, false, false) }
+    if what == 4 { e.world.sheet = e.world.picture(slot, wide, high, RGBA8, true, false) }
+    if what == 3 { e.world.map = e.world.picture(slot, wide, high, RGBA8, false, false) }
+    std.hot.box_put<Engine>(h, move e)
+}
+/// Turns the shapes. `horse` is the knight, and `corners` the light of the shapes that keep it in their corners.
+@export("p_build")
+pub fn p_build(h: u64, horse: [u8]) needs { Gl } {
+    let e: Engine = std.hot.box_take<Engine>(h)
+    e.world.build(horse)
+    std.hot.box_put<Engine>(h, move e)
+}
+@export("p_light")
+pub fn p_light(h: u64, corners: [u8], top: f64) needs { Gl } {
+    let e: Engine = std.hot.box_take<Engine>(h)
+    e.world.corner_light(corners)
+    e.world.baked = top
+    std.hot.box_put<Engine>(h, move e)
+}
+/// The last thing before the first frame. 0, or 1 and the number of the program that failed.
+@export("p_finish")
+pub fn p_finish(h: u64) -> u32 needs { Gl } {
+    let e: Engine = std.hot.box_take<Engine>(h)
+    if e.world.stone != 0 {
+        bind_layers(15, e.world.stone)
+        Gl.generate_mipmap(TEXTURE_2D_ARRAY)
+    }
+    let bad: u32 = settle(mut e.world.programs)
+    std.hot.box_put<Engine>(h, move e)
+    bad
+}
+@export("p_measure")
+pub fn p_measure(h: u64, cw: f64, ch: f64, dpr: f64) needs { Gl, Host } {
+    let e: Engine = std.hot.box_take<Engine>(h)
+    e.measure(cw, ch, dpr)
+    std.hot.box_put<Engine>(h, move e)
+}
+/// A beat of the screen. 1 if it painted.
+@export("p_frame")
+pub fn p_frame(h: u64, ms: f64, cw: f64, ch: f64, dpr: f64) -> u32 needs { Gl, Host } {
+    let e: Engine = std.hot.box_take<Engine>(h)
+    let done: bool = e.beat(ms, cw, ch, dpr)
+    std.hot.box_put<Engine>(h, move e)
+    if done { 1 } else { 0 }
+}
+/// One exact moment at an exact size, to film it or to compare it.
+@export("p_still")
+pub fn p_still(h: u64, t: f64, lap: u32, w: u32, high: u32, tick: u32, fresh: u32) needs { Gl, Host } {
+    let e: Engine = std.hot.box_take<Engine>(h)
+    e.full = (w, high)
+    e.lap = lap.to_u64()
+    let s: Shot = e.shot(t)
+    e.picture(s, w, high, tick.to_u64(), fresh != 0)
+    std.hot.box_put<Engine>(h, move e)
+}
+/// Where the camera is at second t: place, heading, tilt, distance in focus, exposure and lens.
+@export("p_pose")
+pub fn p_pose(h: u64, t: f64, mut out: [f64]) {
+    let e: Engine = std.hot.box_take<Engine>(h)
+    let s: Shot = e.shot(t)
+    let v: [f64; 8] = [s.eye.x, s.eye.y, s.eye.z, s.yaw, s.pitch, s.focus, s.light, s.lens]
+    for i: u64 in 0..8 { if i < out.len() { out[i] = v[i] } }
+    std.hot.box_put<Engine>(h, move e)
+}
+/// How many corners a shape has.
+@export("p_corners")
+pub fn p_corners(h: u64, k: u32) -> u32 {
+    let e: Engine = std.hot.box_take<Engine>(h)
+    let n: u32 = e.world.corners_of(k.to_u64())
+    std.hot.box_put<Engine>(h, move e)
+    n
+}
+@export("p_alarm")
+pub fn p_alarm(h: u64, id: u32) needs { Gl, Host } {
+    let e: Engine = std.hot.box_take<Engine>(h)
+    e.alarm(id)
+    std.hot.box_put<Engine>(h, move e)
+}
+
+// ---- hands
+
+@export("p_pointer")
+pub fn p_pointer(h: u64, kind: u32, x: f64, y: f64, time: f64, side: f64) {
+    let e: Engine = std.hot.box_take<Engine>(h)
+    e.pace.pointer(kind, x, y, time, side)
+    std.hot.box_put<Engine>(h, move e)
+}
+/// 1 goes to the next stop, 2 to the previous one, 3 pauses or plays, 4 wakes up after being hidden, 5 paints again.
+@export("p_do")
+pub fn p_do(h: u64, what: u32) {
+    let e: Engine = std.hot.box_take<Engine>(h)
+    if what == 1 || what == 2 { e.pace.jump(what == 1) }
+    if what == 3 { e.pace.paused = !e.pace.paused }
+    if what == 4 { e.pace.wake() }
+    e.pace.idle = 0
+    std.hot.box_put<Engine>(h, move e)
+}

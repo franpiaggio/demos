@@ -1,0 +1,237 @@
+/// Solids made from outlines, boxes and tubes. Nothing here is downloaded: each piece is turned when the page opens.
+namespace perpetuo
+
+/// Triangles. Eight numbers per corner: place, direction, and two more that say where its light is kept.
+pub struct Mesh {
+    pub v: Vec<f32>
+    pub i: Vec<u32>
+}
+pub fn Mesh.new() -> Mesh { Mesh { v: [], i: [] } }
+pub fn Mesh.count(m: Mesh) -> u32 { (m.v.len() / 8).to_u32() }
+pub fn Mesh.corner(mut m: Mesh, p: V3, n: V3, u: f64, w: f64) {
+    for x in [p.x, p.y, p.z, n.x, n.y, n.z, u, w] { m.v.push(x.to_f32()) }
+}
+pub fn Mesh.tri(mut m: Mesh, a: u32, b: u32, c: u32) {
+    m.i.push(a)
+    m.i.push(b)
+    m.i.push(c)
+}
+pub fn Mesh.at(m: Mesh, k: u64) -> V3 { v3(m.v[k * 8].to_f64(), m.v[k * 8 + 1].to_f64(), m.v[k * 8 + 2].to_f64()) }
+pub fn Mesh.facing(m: Mesh, k: u64) -> V3 { v3(m.v[k * 8 + 3].to_f64(), m.v[k * 8 + 4].to_f64(), m.v[k * 8 + 5].to_f64()) }
+pub fn Mesh.put(mut m: Mesh, k: u64, p: V3, n: V3) {
+    let o: u64 = k * 8
+    m.v[o] = p.x.to_f32()
+    m.v[o + 1] = p.y.to_f32()
+    m.v[o + 2] = p.z.to_f32()
+    m.v[o + 3] = n.x.to_f32()
+    m.v[o + 4] = n.y.to_f32()
+    m.v[o + 5] = n.z.to_f32()
+}
+/// Turns and moves every corner from number `from` on.
+pub fn Mesh.move_from(mut m: Mesh, from: u32, t: Turn, to: V3) {
+    for k: u64 in from.to_u64()..m.v.len() / 8 {
+        let (p, n): (V3, V3) = (m.at(k), m.facing(k))
+        m.put(k, t.on(p).add(to), t.on(n))
+    }
+}
+/// Rolls what was built flat, from corner `from` on, around a vertical axis: x becomes an arc of radius r and z comes out of it.
+pub fn Mesh.bend_from(mut m: Mesh, from: u32, r: f64) {
+    for k: u64 in from.to_u64()..m.v.len() / 8 {
+        let (p, n): (V3, V3) = (m.at(k), m.facing(k))
+        let (s, c): (f64, f64) = (std.f64.sin(p.x / r), std.f64.cos(p.x / r))
+        m.put(k, v3((r + p.z) * s, p.y, (r + p.z) * c), v3(n.x * c + n.z * s, n.y, n.z * c - n.x * s))
+    }
+}
+
+// ---- turned pieces
+
+/// A point of an outline, which way it faces, and how far along it is, from 0 to 1.
+@derive(Copy)
+pub struct Ring {
+    pub r: f64
+    pub y: f64
+    pub nr: f64
+    pub ny: f64
+    pub s: f64
+}
+priv fn slope(a: (f64, f64), b: (f64, f64), c: (f64, f64)) -> (f64, f64) {
+    let p: f64 = std.f64.max(1e-6, hypot2(b.0 - a.0, b.1 - a.1))
+    let q: f64 = std.f64.max(1e-6, hypot2(c.0 - b.0, c.1 - b.1))
+    let k: f64 = p + q
+    ((q * (b.0 - a.0) / p + p * (c.0 - b.0) / q) / k, (q * (b.1 - a.1) / p + p * (c.1 - b.1) / q) / k)
+}
+priv fn ring(r: f64, y: f64, dr: f64, dy: f64, s: f64) -> Ring {
+    let l: f64 = std.f64.max(1e-9, hypot2(dr, dy))
+    Ring { r: std.f64.max(0.0, r), y: y, nr: dy / l, ny: -dr / l, s: s }
+}
+priv fn spot(p: [f64], k: f64, i: u64) -> (f64, f64) { (p[i * 3] * k, p[i * 3 + 1] * k) }
+/// A smooth outline through some points: radius, height, and 1 where there is an edge. Sizes are multiplied by k. `fine` is
+/// how many degrees each step may turn.
+pub fn outline(p: [f64], k: f64, fine: f64) -> Vec<Ring> {
+    let n: u64 = p.len() / 3
+    let o: Vec<Ring> = []
+    let a: u64 = 0
+    let long: f64 = 0.0
+    while a < n - 1 {
+        let b: u64 = a + 1
+        while b < n - 1 && p[b * 3 + 2] == 0.0 { b += 1 }
+        for i: u64 in a..b {
+            let (p1, p2): ((f64, f64), (f64, f64)) = (spot(p, k, i), spot(p, k, i + 1))
+            let h: f64 = hypot2(p2.0 - p1.0, p2.1 - p1.1)
+            let line: (f64, f64) = ((p2.0 - p1.0) / std.f64.max(1e-9, h), (p2.1 - p1.1) / std.f64.max(1e-9, h))
+            let m1: (f64, f64) = if i > a { slope(spot(p, k, i - 1), p1, p2) } else { line }
+            let m2: (f64, f64) = if i + 1 < b { slope(p1, p2, spot(p, k, i + 2)) } else { line }
+            if i == a && b - a > 1 { m1 = (2.0 * line.0 - m2.0, 2.0 * line.1 - m2.1) }
+            if i + 1 == b && b - a > 1 { m2 = (2.0 * line.0 - m1.0, 2.0 * line.1 - m1.1) }
+            let bend: f64 = std.f64.acos(clamp((m1.0 * m2.0 + m1.1 * m2.1) / (hypot2(m1.0, m1.1) * hypot2(m2.0, m2.1)), -1.0, 1.0)) / DEG
+            let steps: u64 = if b - a == 1 { 1 } else { clamp(std.f64.ceil(bend / fine) + 1.0, 1.0, 14.0).to_u64() }
+            let (lr, ly): (f64, f64) = p1
+            for j: u64 in 0..=steps {
+                let t: f64 = j.to_f64() / steps.to_f64()
+                let (t2, t3): (f64, f64) = (t * t, t * t * t)
+                let (c0, c1, c2, c3): (f64, f64, f64, f64) = (2.0 * t3 - 3.0 * t2 + 1.0, (t3 - 2.0 * t2 + t) * h, 3.0 * t2 - 2.0 * t3, (t3 - t2) * h)
+                let (d0, d1, d2, d3): (f64, f64, f64, f64) = (6.0 * t2 - 6.0 * t, (3.0 * t2 - 4.0 * t + 1.0) * h, 6.0 * t - 6.0 * t2, (3.0 * t2 - 2.0 * t) * h)
+                let r: f64 = c0 * p1.0 + c1 * m1.0 + c2 * p2.0 + c3 * m2.0
+                let y: f64 = c0 * p1.1 + c1 * m1.1 + c2 * p2.1 + c3 * m2.1
+                long += hypot2(r - lr, y - ly)
+                lr = r
+                ly = y
+                if j == 0 && i > a { continue }
+                o.push(ring(r, y, d0 * p1.0 + d1 * m1.0 + d2 * p2.0 + d3 * m2.0, d0 * p1.1 + d1 * m1.1 + d2 * p2.1 + d3 * m2.1, long))
+            }
+        }
+        a = b
+    }
+    for i: u64 in 0..o.len() { o[i].s = o[i].s / std.f64.max(1e-9, long) }
+    o
+}
+/// Radius and steepness of an outline at a height: where a window goes.
+pub fn wall_at(o: Vec<Ring>, y: f64) -> (f64, f64, f64) {
+    for i: u64 in 1..o.len() {
+        if o[i - 1].y <= y && o[i].y > y {
+            let t: f64 = (y - o[i - 1].y) / (o[i].y - o[i - 1].y)
+            return (mix(o[i - 1].r, o[i].r, t), mix(o[i - 1].nr, o[i].nr, t), mix(o[i - 1].ny, o[i].ny, t))
+        }
+    }
+    (o[0].r, 1.0, 0.0)
+}
+/// Turns an outline around the vertical.
+pub fn Mesh.turned(mut m: Mesh, o: Vec<Ring>, sides: u64) {
+    let base: u32 = m.count()
+    let wide: u32 = sides.to_u32() + 1
+    for g in o {
+        for j: u64 in 0..=sides {
+            let u: f64 = j.to_f64() / sides.to_f64()
+            let a: f64 = if j == sides { 0.0 } else { u * 2.0 * PI }
+            let (s, c): (f64, f64) = (std.f64.sin(a), std.f64.cos(a))
+            m.corner(v3(g.r * s, g.y, g.r * c), v3(g.nr * s, g.ny, g.nr * c), u, g.s)
+        }
+    }
+    for k: u64 in 1..o.len() {
+        let (p, q): (Ring, Ring) = (o[k - 1], o[k])
+        if (p.r - q.r).abs() + (p.y - q.y).abs() < 1e-7 { continue }
+        let a: u32 = base + (k.to_u32() - 1) * wide
+        for j: u32 in 0..sides.to_u32() {
+            if p.r > 1e-7 { m.tri(a + j, a + j + 1, a + wide + j) }
+            if q.r > 1e-7 { m.tri(a + j + 1, a + wide + j + 1, a + wide + j) }
+        }
+    }
+}
+
+// ---- boxes and tubes
+
+priv fn ticks(h: f64, b: f64, cuts: u64) -> Vec<f64> {
+    let t: Vec<f64> = [-h, -h + b * 0.5]
+    for i: u64 in 0..=cuts { t.push(mix(-h + b, h - b, i.to_f64() / cuts.to_f64())) }
+    t.push(h - b * 0.5)
+    t.push(h)
+    t
+}
+/// A box with rounded edges, each side divided in `cuts` so it can hold its own light.
+pub fn Mesh.block(mut m: Mesh, at: V3, half: V3, round_: f64, cuts: (u64, u64, u64)) {
+    let h: [f64; 3] = [half.x, half.y, half.z]
+    let n: [u64; 3] = [cuts.0, cuts.1, cuts.2]
+    for a: u64 in 0..3 {
+        let (b, c): (u64, u64) = ((a + 1) % 3, (a + 2) % 3)
+        let (tb, tc): (Vec<f64>, Vec<f64>) = (ticks(h[b], round_, n[b]), ticks(h[c], round_, n[c]))
+        for side in [1.0f64, -1.0] {
+            let base: u32 = m.count()
+            for y in tc {
+                for x in tb {
+                    let p: [f64; 3] = [0.0; 3]
+                    p[a] = h[a] * side
+                    p[b] = x
+                    p[c] = y
+                    let q: [f64; 3] = [0.0; 3]
+                    for k: u64 in 0..3 { q[k] = clamp(p[k], round_ - h[k], h[k] - round_) }
+                    let d: V3 = v3(p[0] - q[0], p[1] - q[1], p[2] - q[2]).unit()
+                    m.corner(at.add(v3(q[0], q[1], q[2])).along(d, round_), d, 0.0, 0.0)
+                }
+            }
+            let w: u32 = tb.len().to_u32()
+            for j: u32 in 0..tc.len().to_u32() - 1 {
+                for i: u32 in 0..w - 1 {
+                    let k: u32 = base + j * w + i
+                    if side > 0.0 {
+                        m.tri(k, k + 1, k + w)
+                        m.tri(k + 1, k + w + 1, k + w)
+                    } else {
+                        m.tri(k, k + w, k + 1)
+                        m.tri(k + 1, k + w, k + w + 1)
+                    }
+                }
+            }
+        }
+    }
+}
+/// A bar of round section along some points.
+pub fn Mesh.tube(mut m: Mesh, path: [V3], r: f64, sides: u64) {
+    let n: u64 = path.len()
+    let base: u32 = m.count()
+    let wide: u32 = sides.to_u32() + 1
+    let side: V3 = v3(0.0, 0.0, 1.0)
+    for i: u64 in 0..n {
+        let d: V3 = (if i + 1 < n { path[i + 1] } else { path[i] }).sub(if i > 0 { path[i - 1] } else { path[i] }).unit()
+        if i == 0 && d.z.abs() > 0.9 { side = v3(1.0, 0.0, 0.0) }
+        side = side.along(d, -side.dot(d)).unit()
+        let other: V3 = d.cross(side)
+        for j: u64 in 0..=sides {
+            let a: f64 = j.to_f64() / sides.to_f64() * 2.0 * PI
+            let out: V3 = side.scale(std.f64.cos(a)).along(other, std.f64.sin(a))
+            m.corner(path[i].along(out, r), out, 0.0, 0.0)
+        }
+    }
+    for i: u32 in 0..n.to_u32() - 1 {
+        for j: u32 in 0..sides.to_u32() {
+            let a: u32 = base + i * wide + j
+            m.tri(a, a + 1, a + wide)
+            m.tri(a + 1, a + wide + 1, a + wide)
+        }
+    }
+    // the two ends
+    for e: u64 in 0..2 {
+        let i: u64 = if e == 0 { 0 } else { n - 1 }
+        let d: V3 = (if e == 0 { path[0].sub(path[1]) } else { path[n - 1].sub(path[n - 2]) }).unit()
+        let k: u32 = m.count()
+        m.corner(path[i], d, 0.0, 0.0)
+        for j: u32 in 0..wide { m.corner(m.at((base + i.to_u32() * wide + j).to_u64()), d, 0.0, 0.0) }
+        for j: u32 in 0..sides.to_u32() { if e == 0 { m.tri(k, k + j + 2, k + j + 1) } else { m.tri(k, k + j + 1, k + j + 2) } }
+    }
+}
+/// A smooth path through a few points.
+pub fn rounded(p: [V3], steps: u64) -> Vec<V3> {
+    let n: u64 = p.len()
+    let o: Vec<V3> = []
+    for i: u64 in 0..n - 1 {
+        let (a, b): (V3, V3) = (p[i], p[i + 1])
+        let z: V3 = if i > 0 { p[i - 1] } else { a.along(b.sub(a), -1.0) }
+        let c: V3 = if i + 2 < n { p[i + 2] } else { b.along(b.sub(a), 1.0) }
+        for j: u64 in 0..steps {
+            let t: f64 = j.to_f64() / steps.to_f64()
+            let (t2, t3): (f64, f64) = (t * t, t * t * t)
+            o.push(z.scale(-0.5 * t3 + t2 - 0.5 * t).along(a, 1.5 * t3 - 2.5 * t2 + 1.0).along(b, -1.5 * t3 + 2.0 * t2 + 0.5 * t).along(c, 0.5 * t3 - 0.5 * t2))
+        }
+    }
+    o.push(p[n - 1])
+    o
+}

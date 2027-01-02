@@ -1,0 +1,8 @@
+/// Perpetuo: a tower that is a rook, on a board that is on top of the tower. This is the whole engine.
+Package {
+    name: "perpetuo"
+    src: "."
+    entry: "perpetuo.raiz"
+    caps: []
+    ffi: Ffi { symbols: ["gl_*", "host_*", "p_*"], common: Link { ld_flags: ["--allow-undefined"] } }
+}
