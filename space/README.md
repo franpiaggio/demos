@@ -60,3 +60,9 @@ Si WebGL 2 está desactivado, el visor reproduce una versión horizontal en vide
 [<img src="pendola/cover.jpg" alt="Un peso de hormigón colgado de ocho tensores sobre un desierto cruzado por cañones curvos. En el medio del dibujo hay una ciudad redonda" width="100%">](https://franpiaggio.github.io/demos/space/pendola/)
 
 [Péndola](https://franpiaggio.github.io/demos/space/pendola/) es una sola toma de 36 segundos. Un peso de hormigón del tamaño de una montaña va y viene colgado de un cable, y su punta deja cañones en un desierto de sal. Al subir se ve el dibujo entero, con una ciudad en el medio. Arriba del peso hay otro desierto igual, 48 veces más chico, y la cámara baja ahí para volver a empezar. Los gestos y cómo está hecha están en [sus notas](pendola/NOTAS.md).
+
+## Relámpago
+
+[<img src="relampago/cover.jpg" alt="Un planeta de nubes envuelto en un cierre en espiral. Alrededor, la cáscara de hormigón que lo tenía adentro, abierta en una tira con dientes" width="100%">](https://franpiaggio.github.io/demos/space/relampago/)
+
+[Relámpago](https://franpiaggio.github.io/demos/space/relampago/) es una sola toma lenta de 60 segundos. Un planeta de nubes es un solo cierre en espiral, y una máquina con una ciudad encima lo recorre y lo abre. Adentro cuelga otro, todo de hormigón, con su propio cierre, y adentro de ese está otra vez el primero. Los gestos y cómo está hecha están en [sus notas](relampago/NOTAS.md).

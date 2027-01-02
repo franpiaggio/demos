@@ -1,0 +1,804 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>Relámpago · Space</title>
+<meta name="description" content="Un planeta de nubes que es un solo cierre en espiral. Una máquina con una ciudad encima lo recorre y lo abre, y adentro cuelga otro planeta con su propio cierre. Una sola toma de 60 segundos en WebGL 2, en bucle.">
+<meta property="og:image" content="https://franpiaggio.github.io/demos/space/relampago/cover.jpg">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%;width:100%;background:#000;overflow:hidden;overscroll-behavior:none}
+canvas{display:block;width:100%;height:100%;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;opacity:0;transition:opacity 1s}
+canvas.on{opacity:1}
+i{position:fixed;left:calc(50% - 50px);top:50%;width:0;height:1px;background:#8d8a84}
+p{position:fixed;inset:0;display:grid;place-items:center;padding:24px;color:#d9d8d3;font:15px/1.45 system-ui,sans-serif;text-align:center}
+p[hidden]{display:none}
+a{color:inherit}
+</style>
+</head>
+<body>
+<canvas aria-label="Relámpago. Corre sola. Un toque pausa y otro sigue. Arrastrá para mirar alrededor."></canvas><i></i>
+<p hidden><a href="../">WebGL 2 no está disponible en este navegador. Volver a Space.</a></p>
+<script id="azar" type="x-shader/x-glsl">
+uint hu(uvec2 q){ q=q*uvec2(1597334677u,3812015801u); uint n=(q.x^q.y)*1597334677u; n^=n>>15u; n*=2246822519u; return n^(n>>13u); }
+float h1(vec2 p){ return float(hu(uvec2(ivec2(p))))*(1./4294967296.); }
+vec2 h2(vec2 p){ uint n=hu(uvec2(ivec2(p))); return vec2(n,n*2654435769u^(n>>7u))*(1./4294967296.); }
+vec4 h4(uint i){ uvec4 n=uvec4(i,i+7919u,i+104729u,i+1299709u)*2654435769u; n^=n>>16u; n*=2246822519u; n^=n>>13u; n*=3266489917u; n^=n>>16u; return vec4(n)*(1./4294967296.); }
+float vn(vec2 p){ vec2 i=floor(p),f=p-i; f=f*f*f*(f*(f*6.-15.)+10.); return mix(mix(h1(i),h1(i+vec2(1,0)),f.x),mix(h1(i+vec2(0,1)),h1(i+vec2(1,1)),f.x),f.y); }
+const mat2 RT=mat2(.8,.6,-.6,.8);
+float fbm(vec2 p,int n){ float a=.5,s=0.,t=0.; for(int i=0;i<n;i++){ s+=a*vn(p); t+=a; p=RT*p*2.03+17.7; a*=.52; } return s/t; }
+float rid(vec2 p,int n){ float a=.5,s=0.,t=0.,w=1.; for(int i=0;i<n;i++){ float v=1.-abs(2.*vn(p)-1.); v*=v; s+=a*v*w; t+=a; w=clamp(v*1.6,0.,1.); p=RT*p*2.07+31.3; a*=.55; } return s/t; }
+vec2 giro(vec2 p,float a){ float c=cos(a),s=sin(a); return vec2(c*p.x-s*p.y,s*p.x+c*p.y); }
+</script>
+<script id="ruido3" type="x-shader/x-glsl">
+// azar en un cubo, ya suavizado: cuatro valores distintos por celda
+uniform float iLayer;
+float hq(vec3 p){ p=mod(p,32.); uint n=(uint(p.x)*1597334677u)^(uint(p.y)*3812015801u)^(uint(p.z)*2798796415u); n^=n>>15u; n*=2246822519u; n^=n>>13u; n*=3266489917u; n^=n>>16u; return float(n)*(1./4294967296.); }
+float oct(vec3 p,float n,float s){ vec3 i=floor(p),f=p-i; f=f*f*(3.-2.*f); float v=0.; for(int k=0;k<8;k++){ vec3 o=vec3(k&1,(k>>1)&1,k>>2),w=mix(1.-f,f,o); v+=w.x*w.y*w.z*hq(mod(i+o,n)+vec3(s,s*1.7,s*2.3)); } return v; }
+void bake(out vec4 o_,vec2 f){ vec3 p=vec3(f,iLayer+.5)/64.; for(int c=0;c<4;c++){ float s=0.,a=.5; for(int k=0;k<4;k++){ float n=exp2(float(k)+2.); s+=a*oct(p*n,n,float(c)*5.+1.); a*=.5; } o_[c]=clamp((s/.9375-.5)*1.5+.5,0.,1.); } }
+</script>
+<script id="bola" type="x-shader/x-glsl">
+// cubo de nube: bolas sobre bolas, cuatro tamaños. Es lo que da el aspecto de coliflor
+uniform float iLayer;
+vec3 az3(vec3 p){ uvec3 q=uvec3(ivec3(p)); uint n=(q.x*1597334677u)^(q.y*3812015801u)^(q.z*2798796415u); n^=n>>15u; n*=2246822519u; n^=n>>13u; n*=3266489917u; n^=n>>16u; return vec3(n,n*2654435769u^(n>>9u),n*1103515245u^(n>>5u))*(1./4294967296.); }
+float bola(vec3 p,float n,float s){ vec3 i=floor(p),f=p-i; float m=9.; for(int k=0;k<27;k++){ vec3 o=vec3(k%3,(k/3)%3,k/9)-1.,v=o+az3(mod(i+o+n,n)+s*40.)-f; m=min(m,dot(v,v)); } return max(0.,1.-1.15*m); }
+void bake(out vec4 o_,vec2 f){ vec3 p=vec3(f,iLayer+.5)/iResolution.x; float s=0.,a=.5; for(int k=0;k<4;k++){ float n=exp2(float(k)+2.); s+=a*bola(p*n,n,float(k)+1.); a*=.5; } o_=vec4(clamp((s/.9375-.25)*1.45,0.,1.),0,0,1); }
+</script>
+<script id="grano" type="x-shader/x-glsl">
+// Un azulejo que se repite sin costura: pendientes, manchas y chorreaduras
+float vt(vec2 p,float n){ vec2 i=floor(p),f=p-i; f=f*f*f*(f*(f*6.-15.)+10.); vec2 s=vec2(n*7.+3.,n); return mix(mix(h1(mod(i,n)+s),h1(mod(i+vec2(1,0),n)+s),f.x),mix(h1(mod(i+vec2(0,1),n)+s),h1(mod(i+1.,n)+s),f.x),f.y); }
+float ft(vec2 p,float n,int o){ float a=.5,s=0.,t=0.; for(int i=0;i<o;i++){ s+=a*vt(p*n,n); t+=a; n*=2.; a*=.55; } return s/t; }
+float al(vec2 p){ float a=ft(p,6.,6),b=1.-abs(2.*ft(p+.37,9.,5)-1.); return .65*a+.35*b*b; }
+void bake(out vec4 o,vec2 f){ vec2 p=f/iResolution.xy; float e=1./iResolution.x,h=al(p); vec2 g=vec2(al(p+vec2(e,0))-h,al(p+vec2(0,e))-h)/e; o=vec4(clamp(g*.045+.5,0.,1.),clamp((h-.5)*1.7+.5,0.,1.),clamp(.5+1.9*(vt(vec2(p.x*46.,p.y*2.),46.)*.5+vt(vec2(p.x*92.,p.y*4.),92.)*.3+vt(vec2(p.x*23.,p.y*3.),23.)*.2-.5),0.,1.)); }
+</script>
+<script id="placa" type="x-shader/x-glsl">
+// costra partida en placas. r: la grieta, g: las grietas chicas, b: el resplandor al lado, a: cada placa con su tono
+float vt(vec2 p,float n){ vec2 i=floor(p),f=p-i; f=f*f*f*(f*(f*6.-15.)+10.); vec2 s=vec2(n*7.+3.,n); return mix(mix(h1(mod(i,n)+s),h1(mod(i+vec2(1,0),n)+s),f.x),mix(h1(mod(i+vec2(0,1),n)+s),h1(mod(i+1.,n)+s),f.x),f.y); }
+float ft(vec2 p,float n,int o){ float a=.5,s=0.,t=0.; for(int i=0;i<o;i++){ s+=a*vt(p*n,n); t+=a; n*=2.; a*=.55; } return s/t; }
+vec2 pu(vec2 i,float n,float s){ return h2(mod(i,n)+vec2(s,n*3.))*.84+.08; }
+vec2 vor(vec2 p,float n,float s){ p*=n; vec2 i=floor(p),f=p-i,mr=vec2(0),mg=vec2(0); float md=9.,e=9.; for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){ vec2 g=vec2(x,y),r=g+pu(i+g,n,s)-f; float d=dot(r,r); if(d<md){ md=d; mr=r; mg=g; } } for(int y=-2;y<=2;y++)for(int x=-2;x<=2;x++){ vec2 g=mg+vec2(x,y),r=g+pu(i+g,n,s)-f; if(dot(mr-r,mr-r)>1e-5)e=min(e,dot(.5*(mr+r),normalize(r-mr))); } return vec2(e,h1(mod(i+mg,n)+s+50.)); }
+void bake(out vec4 o,vec2 f){ vec2 p=f/iResolution.xy,w=vec2(ft(p,8.,6),ft(p+.5,8.,6))-.5,a=vor(p+w*.085,7.,3.),b=vor(p+w*.05+.13,21.,9.); float an=.6+1.1*ft(p+.21,12.,3); o=vec4(exp(-a.x*34./an),exp(-b.x*17./an),exp(-a.x*6.5),.55*a.y+.45*ft(p,28.,4)); }
+</script>
+<script id="mapa" type="x-shader/x-glsl">
+// el planeta de nubes en un cubo: altura, cuánto hierve cada zona, tono y cuánto mar se ve. Las nubes se dejan arrastrar por el viento un rato largo, y ahí aparecen los remolinos
+uniform mediump sampler3D iRuido,iBola; uniform int iCara;
+const int NT=7; const vec4 TOR[NT]=vec4[NT](vec4(-0.0967,0.7193,-0.6879,0.3400),vec4(-0.3790,0.7880,-0.4851,-0.1500),vec4(-0.7413,0.0698,-0.6675,0.1300),vec4(0.1999,0.2756,-0.9403,-0.1600),vec4(-0.8297,-0.4695,-0.3020,0.1500),vec4(0.4636,-0.3746,-0.8030,-0.1300),vec4(0.4415,0.4695,0.7647,0.1800));
+vec3 cara(vec2 f){ vec2 s=2.*f/iResolution.x-1.; return normalize(iCara==0?vec3(1,-s.y,-s.x):iCara==1?vec3(-1,-s.y,s.x):iCara==2?vec3(s.x,1,s.y):iCara==3?vec3(s.x,-1,-s.y):iCara==4?vec3(s.x,-s.y,1):vec3(-s.x,-s.y,-1)); }
+vec3 rota(vec3 p,vec3 k,float a){ float c=cos(a),s=sin(a); return p*c+cross(k,p)*s+k*dot(k,p)*(1.-c); }
+vec4 R(vec3 p){ return textureLod(iRuido,p,0.); }
+vec3 gra(vec3 p){ const float e=.03; float a=R(p).x; return vec3(R(p+vec3(e,0,0)).x-a,R(p+vec3(0,e,0)).x-a,R(p+vec3(0,0,e)).x-a)/e; }
+float s01(float a,float b,float x){ return smoothstep(a,b,x); }
+float chorro(float y){ return sin(y*12.+.6)*.6+sin(y*25.+2.1)*.35+sin(y*51.)*.12; }
+void bake(out vec4 o_,vec2 f){
+ vec3 d=cara(f),q=d; const int NS=30; float dt=1./float(NS);
+ for(int i=0;i<NS;i++){
+  float y=q.y,p=1.-y*y,tu=.35+.9*pow(abs(cos(y*12.+.6)),3.); q=rota(q,vec3(0,1,0),chorro(y)*.55*dt);
+  vec3 g=gra(q*.83+.17)*.115+gra(q*2.3+.61)*.052+gra(q*5.7+.33)*.017; q=normalize(q+cross(q,g)*tu*dt*1.35);
+  for(int k=0;k<NT;k++){ vec3 c=normalize(TOR[k].xyz*vec3(1,1,1)); float r=abs(TOR[k].w),x=length(q-c)/r; if(x<3.)q=rota(q,c,sign(TOR[k].w)*5.2*exp(-x*x*1.1)*dt); }
+ }
+ float y=q.y; vec4 n1=R(q*vec3(1.2,3.,1.2)+.4),n2=R(q*vec3(3.,11.,3.)+.1),n3=R(q*vec3(7.,31.,7.)+.7),n4=R(q*vec3(16.,75.,16.)+.23);
+ // las bandas: franjas de azar leídas por latitud, ya torcidas. Muchas anchas distintas, así se ven hebras y no costas
+ float yy=y+.030*(n1.x-.5)+.010*(n2.x-.5),b=R(vec3(.37,yy*1.1+.21,.61)).x*.42+R(vec3(.11,yy*3.3+.43,.27)).x*.34+R(vec3(.71,yy*8.7+.11,.47)).x*.24; b=s01(.27,.73,b);
+ float fino=.40*n2.y+.34*n3.x+.26*n4.x,tono=clamp(.12+.76*b+(fino-.5)*.95,0.,1.),cob=s01(.40,.74,R(vec3(.77,yy*2.6+.13,.35)).x+.40*(n2.w-.5)+.25*(n3.w-.5));
+ // dónde hierve: en los bordes entre bandas y en manchones sueltos
+ float bo=1.-abs(2.*b-1.),her=s01(.22,.80,bo*.60+.62*n1.z+.30*(n2.z-.5)-.12),W=textureLod(iBola,q*1.35+.2,0.).x,W2=textureLod(iBola,d*3.3+.6*(n1.xyz-.5),1.9).x,W3=textureLod(iBola,q*2.6+.4,1.6).x;
+ float suave=.60*n2.y+.40*n3.x,alto=.13+.19*b+.055*(suave-.5)+.17*W3,cum=.16+.10*W3+her*(.30+.62*s01(.25,.75,W));
+ float tor=her*s01(.48,.84,W2)*s01(.30,.74,n1.w+.25*(bo-.3)); alto+=.17*cum*W2+.50*tor*W2; tono=clamp(tono+.22*(W3-.5)*(1.-her)+.10*tor,0.,1.);
+ // las tormentas grandes: ojo hundido, pared alta y brazos
+ float ojo=0.;
+ for(int k=0;k<NT;k++){ vec3 c=normalize(TOR[k].xyz); float r=abs(TOR[k].w),x=length(d-c)/r; if(x>2.4)continue; vec3 u=normalize(cross(vec3(0,1,0),c)),v=cross(c,u); float an=atan(dot(d,v),dot(d,u))*sign(TOR[k].w),lg=log(x+.08); vec3 nn=R(d*3.7+float(k)*.21).xyz-.5;
+  vec3 nf=R(q*9.+float(k)*.37).xyz-.5; float br=.5+.5*sin(an*2.+lg*7.5+nn.x*3.0+nf.x*1.6),br2=.5+.5*sin(an*5.+lg*16.+nn.y*5.+nf.y*3.),env=exp(-x*x*.85),xp=(x-.30)/.13,pared=exp(-xp*xp),oj=1.-s01(.13,.24,x+nn.z*.05);
+  float h=env*(.22+.36*br*br+.16*br2)+.38*pared-.42*oj; float m=1.-s01(.75,1.9,x);
+  if(k==0){ // el huracán del polo: brazos hechos de hebras, y entre brazo y brazo se ve lo de abajo
+   float sg=an/6.2831853+lg*.62,fi=R(vec3(sg*4.,lg*.9,.3)).x*.50+R(vec3(sg*11.,lg*2.1,.7)).y*.32+R(vec3(sg*29.,lg*3.,.1)).z*.18-.5,ar=s01(.30,.82,(.5+.5*sin(an*2.+lg*6.2+nn.x*2.4+nf.x*1.2))*.72+1.25*fi+.12); float en=exp(-x*x*.55);
+   alto=mix(alto,.14+.26*ar*en+.26*pared-.20*oj+.24*fi*en,m); cum=mix(cum,.05+.42*ar*en*s01(-.12,.30,fi)+.22*pared*(1.-oj),m); tono=mix(tono,clamp(.16+.70*max(ar*(.45+.55*en),pared*.9)-.10*oj+.55*fi,0.,1.),m); cob=mix(cob,max(.80*(1.-ar),.75*oj),m);
+  }else{ alto=mix(alto,.14+h,m); cum=mix(cum,.25+.75*max(pared,br*env),m); cum*=1.-.8*oj; tono=mix(tono,.45+.55*max(br*env,pared)-.45*oj+(fino-.5)*.4,m*.9); cob=mix(cob,.75*oj+.25*(1.-br),m*.8); } ojo=max(ojo,oj); }
+ o_=vec4(clamp(alto,0.,1.),clamp(cum,0.,1.),clamp(tono,0.,1.),clamp(cob,0.,1.)); }
+</script>
+<script id="forma" type="x-shader/x-glsl">
+// Un planeta hecho con una sola cinta en espiral. l: a lo largo, en vueltas. v: a lo ancho, de borde a borde. h: la altura
+const float PI=3.14159265,TAU=6.2831853,VU=5.,W=.31415927,GA=.019,HC=.052;
+uniform vec3 uCam,uCamA; uniform mat3 uM,uMA; uniform vec3 uF,uFA;   // lente y cercanía
+uniform float uAz,uBase; uniform vec4 uMu,uMuA;   // uAz: para dónde está girado. de cada mundo: radio, hasta dónde está abierto, cuánto bajó y cuánto se agrandó. uMuA: lo mismo, un cuadro antes
+float abre(float x){ return x>0.?x*x/(x+.25):0.; }
+struct Pu{ vec3 p,n,t,b; };
+vec3 rango(float l){ float c=PI*(l+.5)/VU,a=max(c-W,0.),b=min(c+W,PI); if(c-W>0.)a+=min(GA,.45*(b-a)); if(c+W<PI)b-=min(GA,.45*(b-a)); return vec3(.5*(a+b),.5*(b-a),c); }
+Pu corre(float l,float v,float h,vec4 m){
+ vec3 r=rango(l); float x=m.y-1.-l,q=abre(x),c=r.x,a=r.y*v,o=smoothstep(0.,2.4,x),ti=o*(.38+.16*sin(l*2.3+1.)),ka=mix(1.,.5,o),ct=cos(ti),st=sin(ti),ca=cos(ka*a),sa=sin(ka*a);
+ vec2 e=vec2(sin(c),cos(c)),f=vec2(e.y,-e.x),er=e*ct-f*st,et=f*ct+e*st,nn=er*ca+et*sa,tt=et*ca-er*sa,C=e;
+ C.x*=1.+.12*q; C.y+=.60*q-m.z; C+=et*sa/ka+er*(ca-1.)/ka+nn*h;
+ float ph=TAU*l+uAz; vec3 ci=vec3(cos(ph),0,sin(ph)); Pu u; u.p=(ci*C.x+vec3(0,C.y,0))*(1.+m.w)*m.x; u.n=ci*nn.x+vec3(0,nn.y,0); u.b=ci*tt.x+vec3(0,tt.y,0); u.t=vec3(-ci.z,0,ci.x); return u; }
+// de la costura: a cuánto de la punta está cada vuelta, y al revés
+float largo(float s){ return 2.*VU*(1.-cos(PI*s/VU)); } float vuelta(float g){ return VU/PI*acos(clamp(1.-g/(2.*VU),-1.,1.)); }
+#ifdef SOMBRA
+uniform float uFino; uniform vec4 uLz; uniform mat3 uS;   // centro y medida del mapa de sombras
+void pon(vec3 p,vec3 a){ vec3 q=(p-uLz.xyz)*uS; gl_Position=vec4(q.xy/uLz.w,q.z*.03,1.); }
+#else
+out vec4 vAh,vAn; uniform vec2 uJit,uTam;
+vec4 pro(vec3 p,mat3 M,vec3 F){ vec3 q=p*M; return vec4(q.xy*F.xy,q.z-2.*F.z,q.z); }
+void pon(vec3 p,vec3 a){ vAh=pro(p-uCam,uM,uF); vAn=pro(a-uCamA,uMA,uFA); gl_Position=vAh; gl_Position.xy+=uJit*2./uTam*vAh.w; }
+#endif
+vec2 esquina(int k){ return vec2(k==1||k==2||k==4,k==2||k==4||k==5); }
+</script>
+<script id="cortezaV" type="x-shader/x-glsl">
+#ifndef TOPE
+#define TOPE 0.
+#endif
+uniform vec2 uSeg; uniform int uCara;   // 0 la cara de afuera, 1 la de adentro, 2 y 3 los cantos
+#ifndef SOMBRA
+out vec3 vP,vN,vT,vB,vO; out vec4 vL;
+#endif
+void main(){
+ int n=gl_VertexID/6,k=gl_VertexID%6,nx=int(uSeg.x); vec2 g=(vec2(n%nx,n/nx)+esquina(k))/uSeg; if(uCara==1||uCara==2)g.x=1.-g.x;
+ float l=(float(gl_InstanceID)+uBase+g.x)/16.-1.,v=uCara<2?g.y*2.-1.:uCara==2?-1.:1.,h=uCara==0?TOPE*smoothstep(0.,.16,1.-abs(v)):uCara==1?-HC:-HC*g.y; if(uCara==2||uCara==3)h=-HC*g.y;
+#ifdef SOMBRA
+ if(uCara==0)h=-.0035; v*=uFino;
+#endif
+ Pu u=corre(l,v,h,uMu);
+#ifdef SOMBRA
+ pon(u.p,u.p);
+#else
+ Pu a=corre(l,v,h,uMuA); pon(u.p,a.p); vec3 r=rango(l); float th=r.x+r.y*v,ph=TAU*l; vO=vec3(sin(th)*cos(ph),cos(th),sin(th)*sin(ph)); vP=u.p-uCam; vN=u.n; vT=u.t; vB=u.b; vL=vec4(l,v,h,uMu.y-1.-l);
+#endif
+}
+</script>
+<script id="dientesV" type="x-shader/x-glsl">
+// los dientes del cierre: una fila de cada lado, trabadas. Cada uno va pegado al borde de su cinta
+const float PASO=.046; uniform int uCant;
+#ifndef SOMBRA
+out vec3 vP,vN,vT,vB,vQ,vD; out vec4 vL;
+#endif
+// caja con los bordes de arriba limados: 6 caras de 2 triángulos, y un techo más chico
+void main(){
+ int id=gl_InstanceID+int(uBase),lado=id&1,i=id>>1,f=gl_VertexID/6,k=gl_VertexID%6; float s=(float(i)+.25+.5*float(lado))*PASO,si=vuelta(s),l=lado==0?si-1.:si,v=lado==0?1.:-1.;
+ vec2 e=esquina(k)*2.-1.; vec3 q,n; int b=f%5,piso=f/5;   // dos cajas apiladas: el cuerpo y la cabeza
+ if(b==0){ q=vec3(e,1); n=vec3(0,0,1); }else if(b<3){ float d=b==1?1.:-1.; q=vec3(d,e.x*d,e.y); n=vec3(d,0,0); }else{ float d=b==3?1.:-1.; q=vec3(-e.x*d,d,e.y); n=vec3(0,d,0); }
+ vec3 t=piso==0?vec3(.0140,.0250,.0230):vec3(.0098,.0150,.0070),c=piso==0?vec3(0,.0090,-.0190):vec3(0,.0135,.0108); float u=.5+.5*q.z; vec3 z=q*t; z.xy*=piso==0?1.-.10*u:1.-.28*u; z+=c; n=normalize(n+vec3(0,0,piso==0?.06:.35)*(1.-abs(n.z)));
+ z.y*=v; n.y*=v; if(b==0&&v<0.)z.x*=-1.; else if(v<0.)z.x*=-1.,n.x*=-1.;
+ float fin=step(.10,s)*step(s,4.*VU-.10); Pu a=corre(l,v,0.,uMu); vec3 p=a.p+(a.t*z.x+a.b*z.y+a.n*z.z)*uMu.x*(1.+uMu.w)*fin;
+#ifdef SOMBRA
+ p=mix(a.p,p,uFino); pon(p,p);
+#else
+ Pu o=corre(l,v,0.,uMuA); pon(p,o.p+(o.t*z.x+o.b*z.y+o.n*z.z)*uMuA.x*(1.+uMuA.w)*fin); vP=p-uCam; vN=a.t*n.x+a.b*n.y+a.n*n.z; vT=a.t; vB=a.b; vQ=z; vD=n; vL=vec4(e,float(i*2+lado),uMu.y-1.-l);
+#endif
+}
+</script>
+<script id="carroV" type="x-shader/x-glsl">
+in vec3 aP,aN,aQ; in vec4 aT; uniform vec3 uCa,uCaA; uniform mat3 uEj,uEjA; uniform vec2 uTab;
+#ifndef SOMBRA
+out vec3 vP,vN,vT,vB,vQ,vD; out vec4 vL;
+#endif
+vec3 tira(vec3 p,float a){ float c=cos(a),s=sin(a); return vec3(p.x*c+p.z*s,p.y,p.z*c-p.x*s); }
+void main(){ vec3 q=aP,o=aP,n=aN; if(aT.y>.5){ const vec3 G=vec3(.003,0,.1055); q=G+tira(aP,uTab.x); o=G+tira(aP,uTab.y); n=tira(aN,uTab.x); } float r=uMu.x*(1.+uMu.w),ra=uMuA.x*(1.+uMuA.w); vec3 p=uCa+uEj*q*r;
+#ifdef SOMBRA
+ p=mix(uCa,p,uFino); pon(p,p);
+#else
+ pon(p,uCaA+uEjA*o*ra); vP=p-uCam; vN=uEj*n; vT=uEj[0]; vB=uEj[1]; vQ=aQ; vD=aN; vL=vec4(0,0,aT.x,0);
+#endif
+}
+</script>
+<script id="ciudadV" type="x-shader/x-glsl">
+// los edificios del planeta de hormigón, en la cinta desenrollada. En los barrios tranquilos hay losas grandes; en los centros, cada manzana se parte en piezas chicas con torres arriba. Y cada tanto, un zigurat redondo
+const vec2 SC=vec2(.1205,.1116); const float XM=.279; const int FILAS=5,GAJOS=26,AROS=6; uniform int uPor,uRonda; uniform float uTorre;
+#ifndef SOMBRA
+out vec3 vP,vN,vT,vB,vQ,vD; out vec4 vL;
+#else
+uniform vec3 uSol;
+#endif
+float barrio(vec2 p){ return vn(p*vec2(1.5,2.2)+40.)*.60+vn(p*vec2(4.9,6.3)+90.)*.40; }
+// el centro y el radio de la ronda número i. Si no hay, el radio es cero
+vec4 redonda(int i){ vec4 h=h4(uint(i+64)*7u+3u); return vec4((float(i)+.5+(h.x-.5)*.45)*.57,(h.y-.5)*.34,h.w<.80?.045+.080*h.z*h.z:0.,h.w*1.25); }
+void main(){
+ int f=gl_VertexID/6,e0=gl_VertexID%6,id=gl_InstanceID+int(uBase),sem; vec2 c,me; float he,vive=1.,ba,gi=0.; vec4 r;
+ if(uRonda==0){
+  int k=id%uPor,m=id/uPor; sem=m*32+k; vec2 lo=vec2(m/FILAS,m%FILAS)*SC-vec2(0,XM),hi=lo+SC; vec2 c0=.5*(lo+hi); lo+=.0017; hi-=.0017; r=h4(uint(sem)*5u+11u); ba=barrio(c0); float ce=smoothstep(.50,.72,ba);
+  if(k<16){ int b=k,no=1; for(int d=0;d<4;d++){ vec4 h=h4(uint(m)*67u+uint(no)*7u+5u); vec2 s=hi-lo; int bit=b&1; b>>=1; float M=max(s.x,s.y); if(d<1||M>.085-.045*ce||h.x<.10+.80*ce&&M>.015){ float x=mix(.28,.72,h.z),g=d<2?.0010:.0005; if(s.x*(.7+.6*h.y)>s.y){ x=lo.x+s.x*x; if(bit==0)hi.x=x-g; else lo.x=x+g; }else{ x=lo.y+s.y*x; if(bit==0)hi.y=x-g; else lo.y=x+g; } no=no*2+bit; }else if(bit==1)vive=0.; } }
+  else{ vec2 x=mix(lo,hi,r.xy*.86+.07),t=vec2(.0015+.0050*r.z*r.z,.0015+.0050*r.w*r.w); lo=x-t; hi=x+t; if(r.y<.55-.75*ce)vive=0.; vive*=uTorre; }
+  c=.5*(lo+hi); me=.5*(hi-lo); float chi=smoothstep(.040,.008,min(me.x,me.y)*2.); he=k<16?.0012+(.0035+.0130*ce)*r.x*r.x*(.35+.9*chi)+.012*ce*r.y*r.y*r.y*chi:.0025+.006*ce+(.004+.030*ce)*pow(r.y,2.6);
+  float q=vn(c*vec2(3.1,4.7)+7.); if(q<.22)he*=.15; for(int j=-1;j<=1;j++){ vec4 z=redonda(int(floor(c.x/.57))+j); if(z.z>0.&&length(max(abs(c-z.xy)-me*.7,0.))<z.z*1.12)vive=0.; }
+ }else{
+  int n=id/(GAJOS*AROS),a=(id/GAJOS)%AROS,s=id%GAJOS; vec4 z=redonda(n); sem=id+90001; r=h4(uint(sem)*5u+11u); float u=float(a)/float(AROS),an=z.z/float(AROS),ra=an*(float(a)+.55); gi=6.2831853*(float(s)+.5*float(a&1))/float(GAJOS); c=z.xy+ra*vec2(cos(gi),sin(gi)); me=vec2(an*.44,3.14159265*ra/float(GAJOS)*mix(.90,1.02,step(.5,z.w)));
+  if(z.z<=0.||c.x>19.8)vive=0.; if(a==0){ if(s>0)vive=0.; c=z.xy; me=vec2(an*.62); gi=.6; } he=.0020+z.z*(z.w>.6?.50:.30)*pow(1.-u,z.w>.6?1.7:1.05)+(a==0?z.z*(z.w>.3?.22:.05):0.); if(a>0&&r.y<.05)he*=.5; he*=.97+.06*r.z; ba=.35+.5*r.w; }
+ float si=vuelta(c.x),l=si-.5,v=c.y/(W-GA),fin=step(.10,c.x-me.x)*step(c.x+me.x,4.*VU-.10)*vive; Pu a=corre(l,v,0.,uMu); vec2 gs=vec2(cos(gi),sin(gi)); vec3 T=a.t*gs.x+a.b*gs.y,B=a.b*gs.x-a.t*gs.y,t=vec3(me,he);
+ // sólo las tres caras que se pueden ver (o que miran a la estrella, para la sombra)
+#ifdef SOMBRA
+ vec3 mi=uSol; fin*=uFino;
+#else
+ vec3 mi=uCam-a.p;
+#endif
+ vec2 e=esquina(e0)*2.-1.; vec3 q,n; if(f==0){ q=vec3(e,1); n=vec3(0,0,1); }else if(f==1){ float d=dot(mi,T)>0.?1.:-1.; q=vec3(d,e.x*d,e.y); n=vec3(d,0,0); }else{ float d=dot(mi,B)>0.?1.:-1.; q=vec3(-e.x*d,d,e.y); n=vec3(0,d,0); }
+ vec3 z=q*t; z.z+=t.z-.0004; if(uRonda==0&&r.w>.72)z.xy*=1.-.16*(q.z*.5+.5); vec3 p=a.p+(T*z.x+B*z.y+a.n*z.z)*uMu.x*(1.+uMu.w)*fin;
+#ifdef SOMBRA
+ pon(p,p);
+#else
+ Pu o=corre(l,v,0.,uMuA); vec3 oT=o.t*gs.x+o.b*gs.y,oB=o.b*gs.x-o.t*gs.y; pon(p,o.p+(oT*z.x+oB*z.y+o.n*z.z)*uMuA.x*(1.+uMuA.w)*fin); vP=p-uCam; vN=T*n.x+B*n.y+a.n*n.z; vT=T; vB=B; vQ=z+vec3(r.x,r.y,0.)*.1; vD=n; vL=vec4(z.z,ba,float(sem),1.);
+#endif
+}
+</script>
+<script id="previo" type="x-shader/x-glsl">
+in vec4 vAh,vAn; layout(location=0) out vec4 pix; layout(location=1) out vec4 oAux;
+uniform vec3 uSol,uLs,uCam,uChi,uAmb,uSuelo; uniform mat3 uS0,uS1; uniform vec4 uLz0,uLz1,uChispa; uniform vec2 uTam; uniform float iTime,uPix,uN,uFuego,uVela,uGiro; uniform vec4 uMu;
+uniform sampler2DShadow iSom0,iSom1; uniform mediump sampler3D iRuido; uniform sampler2D iGrano;
+const float PI=3.14159265;
+</script>
+<script id="piel" type="x-shader/x-glsl">
+// con qué están hechas las cosas. Todo se filtra según lo que mide el píxel: de lejos no titila y de cerca siempre hay algo más
+uniform mediump sampler3D iBola;
+vec4 hh(vec2 p){ uint n=hu(uvec2(ivec2(p)+4096)); uvec4 k=uvec4(n,n*2654435769u,n*1103515245u,n*3266489917u); k^=k>>15u; return vec4(k)*(1./4294967296.); }
+float ru(vec2 p,float w){ return textureLod(iRuido,vec3(p,.37),max(log2(w*64.),0.)).x; }
+// cuánto mide el píxel sobre esa cara, en cada eje
+vec2 pisa(vec2 u){ return max(max(abs(dFdx(u)),abs(dFdy(u))),vec2(1e-6)); }
+// rectángulos de todos los tamaños. Unos salen y otros se hunden: el canto que mira a la luz brilla y el de enfrente queda en sombra
+float placas(vec2 p,vec2 w,float c,int n,float fu,float re){ float v=1.,W=max(w.x,w.y); for(int k=0;k<n;k++){ float ve=smoothstep(3.,9.,c/W); if(ve<=0.)break; vec2 i=floor(p/c),f=p/c-i; vec4 h=hh(i+float(k)*57.+9.); vec2 a=.08+.34*h.xy,b=1.-.08-.34*h.zw,g=max(vec2(.006*c),w*.8),l=(f-a)*c/g,u=(b-f)*c/g,e=min(l,u),y=min(vec2(1.),.02*c/g); float m=min(e.x,e.y),s=fract(h.x*37.+h.w*11.); v*=1.+ve*fu*((s-.5)*smoothstep(-1.,1.,m)-exp(-m*m)*min(y.x,y.y));
+  vec4 q=exp(-vec4(u.y*u.y,l.x*l.x,l.y*l.y,u.x*u.x)*.62)*step(-1.,e.xyxy)*y.yxyx; v+=ve*re*(q.x+q.y-.75*(q.z+q.w))*sign(s-.42)*(.4+abs(s-.5)); c*=.41; } return max(v,.02); }
+// puntos de luz en fila. El tamaño salta de a dobles y se funde de uno al otro
+float brasa(float x,float s,float w,float id){ float o=max(log2(max(w*1.5/s,1e-3)),0.),i=floor(o); s*=exp2(i); float a=hh(vec2(floor(x/s),id+977.*i)).x,b=hh(vec2(floor(x/s*.5),id+977.*(i+1.))).x; a*=a; b*=b; return mix(a*a,b*b,smoothstep(0.,1.,o-i)); }
+// calles derechas a varias escalas, sólo en algunos barrios. Lo que ya no se distingue queda como resplandor
+vec3 calles(vec2 p,vec2 w,float mas){
+ float W=max(w.x,w.y),z=ru(p*.0085+.31,W*.0085)*.62+ru(p*.037+.7,W*.037)*.38+mas,dz=smoothstep(.49,.74,z); vec3 L=vec3(1.,.77,.54)*dz*dz*dz*.040*smoothstep(.03,.6,W); if(dz<=0.)return L; float c=41.;
+ for(int k=0;k<9;k++){ float ve=smoothstep(5.,14.,c/W); if(ve<=0.)break; float fk=float(k),w0=min(.0022*c+.002,.013),s0=min(.011*c,.045),u=1.13-dz*(.66+.045*fk); vec2 q=p+c*.37*fk,i=floor(q/c),f=q/c-i,g=max(vec2(w0),w*.6); vec4 h=hh(i+fk*131.); vec2 e=(f-.12-.76*h.xy)*c/g; e=exp(-e*e)*smoothstep(u-.07,u+.07,h.zw+.22);
+  if(e.x+e.y>.004){ float a=e.x>.002?e.x*brasa(q.y,s0,w.y,i.x+fk*7.)*sqrt(w0/g.x):0.,b=e.y>.002?e.y*brasa(q.x,s0,w.x,i.y+fk*13.+99.)*sqrt(w0/g.y):0.; L+=ve*(a+b)*(k<2?3.4:2.-.10*fk)*mix(vec3(1.,.70,.42),mix(vec3(1.,.92,.82),vec3(.58,.76,1.),step(.88,h.y)),h.x); } c*=.55; }
+ return L*(.12+1.5*dz); }
+</script>
+<script id="cielo" type="x-shader/x-glsl">
+// el aire de un planeta: cuánto atraviesa la luz hasta un punto, y de qué color queda
+const float HS=.0095; const vec3 AIRE=vec3(.030,.086,.128),BRUMA=vec3(.026);
+float ch(float h,float c){ float X=1./HS,x=h/HS,q=sqrt(X+x); if(c>=0.)return q/(q*c+1.)*exp(-x); float x0=sqrt(max(1.-c*c,0.))*(X+x),c0=sqrt(x0); return min(2.*c0*exp(min(X-x0,40.))-q/(1.-q*c)*exp(-x),1e4); }
+vec3 solEn(float h,float c){ return exp(-(AIRE*vec3(.9,1.25,1.7)+BRUMA)*ch(max(h,0.),c)); }
+float hg(float c,float g){ float k=1.+g*g-2.*g*c; return (1.-g*g)/(k*sqrt(k)); }
+</script>
+<script id="comun" type="x-shader/x-glsl">
+float azarP=.5;
+float ign(vec2 p){ return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715)))); }
+void anota(){ oAux=vec4((vAh.xy/vAh.w-vAn.xy/vAn.w)*.5*uTam,vAh.w,1.); }
+float mira1(sampler2DShadow m,mat3 S,vec4 z,vec3 p,float r){ vec3 q=(p-z.xyz)*S/vec3(z.w,z.w,1.); vec2 u=q.xy*.5+.5; float d=q.z*.015+.5,s=0.,a=azarP*6.2831853; vec2 e=vec2(cos(a),sin(a))*r; 
+ s=texture(m,vec3(u+e,d))+texture(m,vec3(u-e,d))+texture(m,vec3(u+vec2(-e.y,e.x),d))+texture(m,vec3(u+vec2(e.y,-e.x),d)); return s*.25; }
+// lo mismo, levantando el punto: así el planeta no se tapa a sí mismo y el paso a la noche lo hace el aire
+float sombraL(vec3 p,vec3 n,float h){ vec3 w=p+uCam+n*h,a=abs((w-uLz1.xyz)*uS1); float c=smoothstep(.92,.80,max(a.x,a.y)/uLz1.w),s=1.; if(c<1.)s=mira1(iSom0,uS0,uLz0,w,1.4/float(textureSize(iSom0,0).x)); if(c>0.)s=mix(s,mira1(iSom1,uS1,uLz1,w,1.5/float(textureSize(iSom1,0).x)),c); return s; }
+// cuánta luz de la estrella llega. p: desde la cámara
+float sombra(vec3 p,vec3 n){ float nl=dot(n,uSol); if(nl<=0.)return 0.; vec3 w=p+uCam,a=abs((w-uLz1.xyz)*uS1); float k=(1.-nl)*1.6+.5; float c=smoothstep(.92,.80,max(a.x,a.y)/uLz1.w),s=1.;
+ if(c<1.){ float t=uLz0.w*2./float(textureSize(iSom0,0).x); s=mira1(iSom0,uS0,uLz0,w+n*t*k*1.7+uSol*t,1.4/float(textureSize(iSom0,0).x)); }
+ if(c>0.){ float t=uLz1.w*2./float(textureSize(iSom1,0).x); s=mix(s,mira1(iSom1,uS1,uLz1,w+n*t*k*1.7+uSol*t,1.5/float(textureSize(iSom1,0).x)),c); } return s; }
+float ggx(vec3 n,vec3 v,vec3 l,float a,float f0){ vec3 h=normalize(l+v); float a2=a*a,nh=max(dot(n,h),0.),nl=max(dot(n,l),0.),nv=max(dot(n,v),.03),x=1.-max(dot(v,h),0.),x2=x*x,k=nh*nh*(a2-1.)+1.; return nl*a2/(k*k*PI)*(f0+(1.-f0)*x2*x2*x)*.25/max(nl+nv-nl*nv,.06); }
+// la luz del corte: un punto blanco que lleva la máquina
+vec3 chispa(vec3 p,vec3 n,vec3 v,vec3 al,float a){ vec3 l=uChispa.xyz-p; float d2=dot(l,l),f=uChispa.w/(d2+.0016*uMu.x*uMu.x)*uMu.x*uMu.x; l/=sqrt(d2); return uChi*f*(al*(max(dot(n,l),0.)*.85+.06)+ggx(n,v,l,a,.04)); }
+// lo que queda al rojo: sólo pegado a la máquina, y se apaga enseguida
+float x0(float x){ return x>0.?exp(-x*6.):exp(x*22.); }
+vec3 brasas(float c){ c=clamp(c,0.,1.2); return vec3(1.,.19,.026)*c*c*.72+vec3(1.,.50,.13)*pow(c,4.5)*.62; }
+// a cada lado de la costura, una vereda de hormigón con un hilo de luz
+vec3 dobladillo(vec3 C,float borde,float y,float P,float sh,float ms,vec3 N,vec3 V){ float bo=smoothstep(.0135+P,.0125-P*.2,borde); if(bo<=0.)return C; vec2 q=vec2(y,borde)*900.,w=vec2(P*900.); vec3 c=vec3(.64,.605,.55)*(.55+.5*ru(q*.03,w.x*.03))*placas(q,w,11.,6,.36,1.1); float li=smoothstep(.00045+P*.8,.0001,abs(borde-.0108))*min(1.,.00055/max(P,.0003)); return mix(C,c*(uLs*sh*max(ms,0.)*1.1+uAmb)+vec3(1.,.74,.46)*li*.75*(.25+.75*step(.30,fract(y*90.)))*(1.-.8*sh*max(ms,0.)),bo); }
+</script>
+<script id="piedraF" type="x-shader/x-glsl">
+// el suelo del planeta de hormigón: losas de todos los tamaños, y zanjas entre manzana y manzana
+in vec3 vP,vN,vT,vB,vO; in vec4 vL;
+void main(){
+ anota(); azarP=ign(gl_FragCoord.xy+5.588*uN); vec3 N=normalize(vN),V=-normalize(vP),n0=normalize(vO); float P=length(vP)*uPix/uMu.x,W0=.31415927,GA=.019,th=acos(clamp(n0.y,-1.,1.)),S=10.*(1.-cos(PI*(vL.x+.5)/5.)),X=vL.y*(W0-GA),borde=(1.-abs(vL.y))*(W0-GA);
+ vec2 u=vec2(S,X),q=u*900.,w=pisa(u)*900.,c=vec2(S/.1205,(X+.279)/.1116),f=abs(fract(c)-.5); float W=max(w.x,w.y),za=smoothstep(.470-P*9.,.482+P*9.,max(f.x,f.y)),r1=ru(q*.006,W*.006),r2=ru(q*.05+3.,W*.05); vec3 al=vec3(.64,.605,.55)*(.42+.55*r1+.30*r2)*placas(q,w,64.,9,.42,1.1)*(1.-.72*za);
+ float sh=sombra(vP,N),ms=max(dot(N,uSol),0.); vec3 C=al*(uLs*ms*sh*(1.-.6*za)+uAmb)+uLs*sh*ggx(N,V,uSol,.45,.04)*.7+chispa(vP,N,V,al,.45);
+ C+=(calles(q*.7,w*.7,.0)*.55+vec3(1.,.72,.44)*exp(-pow((.5-max(f.x,f.y))*.116/max(.00042,P*.6),2.))*min(1.,.00042/(P*.6))*(.10+.9*brasa(f.x>f.y?X*900.:S*900.,1.6,W,floor(c.x)+floor(c.y)*41.)))*(1.-.92*min(ms*sh*2.,1.)); C=dobladillo(C,borde,vL.x*6.2831853*sin(th),P,sh,ms,N,V);
+ pix=uVela*vec4(C,1.); }
+</script>
+<script id="cantoBF" type="x-shader/x-glsl">
+// el corte del planeta de hormigón: pisos y más pisos
+in vec3 vP,vN,vT,vB,vO; in vec4 vL;
+void main(){
+ anota(); azarP=ign(gl_FragCoord.xy+5.588*uN); float la=sign(vL.y); vec3 N=normalize(vB)*la,V=-normalize(vP),n0=normalize(vO); float P=length(vP)*uPix/uMu.x,y=max(-vL.z,0.),s=vL.x*6.2831853*length(n0.xz); vec2 u=vec2(s,y),q=u*900.+31.,w=pisa(u)*900.; float W=max(w.x,w.y),f=fract(y/.0104),losa=smoothstep(.16+P*50.,.13,min(f,1.-f)),r1=ru(q*.03,W*.03);
+ vec3 al=vec3(.62,.585,.53)*(.40+.7*r1)*placas(q,w,19.,8,.42,1.2)*mix(.40,1.,losa)*(1.-.5*smoothstep(0.,.052,y)); float sh=sombra(vP,N),li=sh*max(dot(N,uSol),0.); vec3 C=al*(uLs*li+uAmb)+chispa(vP,N,V,al,.5)+calles(q,w,.10)*.7*(1.-.9*min(li*2.,1.))*(1.-losa*.7); pix=uVela*vec4(C,1.); }
+</script>
+<script id="adentroBF" type="x-shader/x-glsl">
+// la cara de adentro del planeta de hormigón: una bóveda de casetones. Cada uno es un pozo de verdad, con dos escalones y a veces una lámpara en el fondo
+in vec3 vP,vN,vT,vB,vO; in vec4 vL;
+// un pozo de lado 2a y hondo h: dónde pega la mirada y qué cara mira. Devuelve falso si llega al fondo
+bool pozo(inout vec3 p,vec3 d,float a,float h,out vec3 n){ vec2 s=sign(d.xy),t=(s*a-p.xy)/(abs(d.xy)+1e-5)*s; t=(a-p.xy*s)/max(abs(d.xy),1e-5); float z=h/d.z,m=min(t.x,t.y); if(m<z){ p+=d*m; n=t.x<t.y?vec3(-s.x,0,0):vec3(0,-s.y,0); return true; } p+=d*z; n=vec3(0,0,-1); return false; }
+void main(){
+ anota(); azarP=ign(gl_FragCoord.xy+5.588*uN); vec3 N=-normalize(vN),G=N,D=normalize(vP),V=-D,T=normalize(vT),B=normalize(vB); float di=length(vP),P=di*uPix/uMu.x,S=10.*(1.-cos(PI*(vL.x+.5)/5.)),X=vL.y*.295; vec2 u=vec2(S,X);
+ const float L=.0983; vec2 c=floor(u/L+.5),q=u-c*L; float id=h1(c+201.),lam=step(.90,id),A=.0400,A2=.0270,H=.0150,H2=.0170; vec3 d=vec3(dot(D,T),dot(D,B),dot(D,-N)),l=vec3(dot(uSol,T),dot(uSol,B),dot(uSol,-N)),p=vec3(q,0),n=vec3(0,0,-1); d.z=max(d.z,.04); float viga=step(A,max(abs(q.x),abs(q.y))),fo=0.,som=1.;
+ if(viga<.5){ if(!pozo(p,d,A,H,n)){ if(max(abs(p.x),abs(p.y))<A2){ vec3 o=p; if(!pozo(o,d,A2,H2,n))fo=1.; p=o; } } 
+  float e=.0012+P; if(l.z<-.02){ vec2 s1=p.xy-l.xy*(p.z/l.z); som=smoothstep(A+e,A-e,max(abs(s1.x),abs(s1.y))); if(p.z>H+1e-4){ vec2 s2=p.xy-l.xy*((p.z-H)/l.z); som*=smoothstep(A2+e,A2-e,max(abs(s2.x),abs(s2.y))); } }else som=0.; }
+ vec3 M=T*n.x+B*n.y+N*(-n.z); vec2 g=abs(n.x)>.5?p.yz:abs(n.y)>.5?p.xz:p.xy; g+=c*.37; vec2 e9=vec2(1.1,1.1)*P*900./max(dot(V,N),.12),g9=g*900.; float W=max(e9.x,e9.y),r1=ru(u*7.,P*7.),r2=ru(g9*.06,W*.06);
+ vec3 al=vec3(.64,.605,.55)*(.50+.50*r1+.26*r2)*placas(g9,e9,viga>.5?15.:27.,7,.34,1.0)*(.90+.2*id);
+ float ho=p.z/(H+H2),sh=sombra(vP,G),ao=mix(1.,.30,ho)*mix(1.,.75,fo); vec3 C=al*(uLs*max(dot(M,uSol),0.)*sh*som+uAmb*ao)+chispa(vP,M,V,al,.5)*mix(1.,.4,ho);
+ // alguna lámpara en el fondo, que entibia el pozo entero
+ vec3 k=vec3(0,0,H+H2-.0035)-p; float k2=dot(k,k),ti=lam*(.35+.8*fract(id*37.)); C+=al*vec3(1.,.64,.34)*ti*(viga<.5?(max(dot(normalize(k),n),0.)*.75+.25)*.00034/(k2+.00006):.02)*1.1; if(fo>.5){ float r=max(abs(p.x),abs(p.y)),z=smoothstep(.0062+P,.0062-P,r); C+=vec3(1.,.72,.44)*ti*z*1.6; }
+ pix=uVela*vec4(C,1.); }
+</script>
+<script id="marF" type="x-shader/x-glsl">
+// la cara de afuera del planeta de nubes. Se pinta como si el planeta estuviera entero: la mirada y la estrella giran junto con la cinta
+in vec3 vP,vN,vT,vB,vO; in vec4 vL; uniform samplerCube iMapa;
+const float GA=.019,A0=.0115,A1=.0080,A2=.0017,F1=8.,F2=57.; float mk=1.,tam=1.; vec3 corr=vec3(0);   // corr: lo que se tuerce el mapa de cerca, calculado una sola vez
+// la altura de las nubes: lo grande sale del mapa, y encima van bolas sobre bolas
+float alto(vec3 p,float px){ float r=length(p);
+ vec2 m=textureLod(iMapa,p+corr,log2(px*tam*.64)).xy*mk; float f=r-1.-A0*m.x,tope=A1*m.y*.65+.0018; if(f>tope+max(.003,px*2.))return f-tope;
+ f-=A1*m.y*(textureLod(iBola,p*F1,log2(px*F1*128.)).x-.35); float l=log2(px*F2*128.); if(l<5.)f-=A2*(.25+m.y)*mk*(textureLod(iBola,p*F2,l).x-.59); l=log2(px*233.*128.); if(l<4.)f-=.00052*(.35+m.y)*mk*(textureLod(iBola,p*233.,l).x-.59); return f; }
+vec3 escala(float t,vec3 a,vec3 b,vec3 c,vec3 d){ vec3 r=mix(a,b,smoothstep(.10,.42,t)); r=mix(r,c,smoothstep(.34,.64,t)); return mix(r,d,smoothstep(.58,.98,t)); }
+void main(){
+ anota(); azarP=ign(gl_FragCoord.xy+5.588*uN); vec3 N=normalize(vN),T=normalize(vT),B=normalize(vB),D=normalize(vP),n0=normalize(vO); float ro=max(length(n0.xz),1e-4); vec3 ef=vec3(-n0.z,0,n0.x)/ro,et=vec3(n0.y*n0.x/ro,-ro,n0.y*n0.z/ro);
+ vec3 d=ef*dot(D,T)+et*dot(D,B)+n0*dot(D,N),s=ef*dot(uSol,T)+et*dot(uSol,B)+n0*dot(uSol,N); float di=length(vP),px=di*uPix/uMu.x,mv=max(-dot(d,n0),.03),th=acos(clamp(n0.y,-1.,1.)),borde=(1.-abs(vL.y))*(.31415927-GA); tam=float(textureSize(iMapa,0).x); mk=smoothstep(.014,.060,borde);
+ // del techo de las nubes para abajo, hasta chocar
+ bool dia=dot(n0,s)>-.20; { float ab=.0075*(1.-smoothstep(.0007,.0018,px)); if(ab>0.&&dia)corr=(textureLod(iRuido,n0*13.,max(log2(px*13.*64.),1.7)).xyz-.5)*ab; }
+ vec3 o=n0*(1.+vL.z),p; float t=azarP*px*.5,h=0.,ant=0.,pa=clamp(.66/mv,.66,2.6); bool da=!dia; int KP=!dia?0:px>.0021?8:px>.0010?12:PASOS; for(int i=0;i<KP;i++){ p=o+d*t; h=alto(p,px); if(h<px*.5){ da=true; break; } ant=t; t+=max(h*pa,px*.6); if(t>.42)break; }
+ if(da&&ant>0.)for(int k=0;k<3;k++){ float m=.5*(ant+t); if(alto(o+d*m,px)<px*.25)t=m; else ant=m; } if(!da&&h>px*3.)discard; p=dia?o+d*t:n0;
+ float e=max(px*1.5,.00022); vec3 n=n0,u=normalize(p); if(dia){ vec3 x1=normalize(cross(u,vec3(.31,.90,.30))),x2=cross(u,x1); float a0=alto(p,px); n=normalize(u*e+x1*(alto(p+x1*e,px)-a0)+x2*(alto(p+x2*e,px)-a0)); } float m=dot(u,s),hh0=length(p)-1.;
+ // la sombra: la de las nubes se camina acá, la de los dientes y las cintas viene del mapa
+ float sh=sombraL(vP-N*vL.z*uMu.x,N,.010*uMu.x),v=dia&&sh>0.?1.:0.; if(v>0.){ float q=px*2.+.0006; for(int i=0;i<SOMBRAS;i++){ vec3 w=p+n*e*1.5+s*q; float a=alto(w,max(px,q*.012)); v=min(v,.5+.5*a/(.022*q)); if(v<=0.){ v=0.; break; } q+=clamp(a*.9,.0014+q*.16,.06); if(q>.3)break; } v=v*v*(3.-2.*v)*sh; }
+ vec4 x=textureLod(iMapa,u,log2(px*tam*.64)); x.zw=mix(vec2(.35,.5),x.zw,mk); vec3 al=escala(x.z,vec3(.034,.066,.082),vec3(.12,.19,.215),vec3(.46,.48,.46),vec3(.89,.87,.82)); float mar=x.w*smoothstep(.62,.25,x.z); al=mix(al,vec3(.018,.066,.084)*(.5+2.*x.z),mar);
+ float suelto=max(vL.w,0.),hay=exp(-suelto*1.3),nl=dot(n,s),c=dot(d,s),oc=dia?clamp(alto(p+n*.010,.006)/.010,0.,1.)*.75+.25:.8,bo=1.-clamp(-dot(n,d),0.,1.); bo*=bo*bo; vec3 so=mix(vec3(1),solEn(hh0,m),hay);
+ float dif=max(nl*.66+.34,0.); dif*=dif; vec3 l=so*mix(.05*smoothstep(-.02,.30,m),1.,v)*(dif*1.45+bo*(.06+.55*hg(c,.55))*smoothstep(-.5,.2,nl)); vec3 C=(al*l*.62+al*vec3(.060,.135,.175)*smoothstep(-.20,.45,m)*hay*oc*.42)*uLs*mix(.72,1.,oc)+al*uAmb*oc;
+ // el mar devuelve la estrella
+ C+=uLs*so*v*mar*ggx(normalize(u+(textureLod(iRuido,u*61.,max(log2(px*61.*64.),0.)).xyz-.5)*.06),-d,s,.20,.022)*2.2;
+ C+=chispa(vP-N*(vL.z-hh0)*uMu.x,normalize(T*dot(n,ef)+B*dot(n,et)+N*dot(n,n0)),-D,al,.6)*(.35+.65*oc);
+ // el aire que hay en el medio
+ vec3 y=exp(-(AIRE+BRUMA)*min(1./(mv+.055),14.)*hay),fa=(AIRE*.75*(1.+c*c)+BRUMA*(.58*hg(c,.45)+.42*hg(c,.74)))/(AIRE+BRUMA); C=C*y+uLs*solEn(.0035,m+.02)*fa*(1.-y)*.80*(.30+.70*sh);
+ C=dobladillo(C,borde,vL.x*6.2831853*sin(th),px,sh,dot(n0,s),N,-D);
+ pix=uVela*vec4(C,1.); }
+</script>
+<script id="cantoF" type="x-shader/x-glsl">
+// el corte de la corteza: capas de roca, y abajo todavía al rojo si se acaba de abrir
+in vec3 vP,vN,vT,vB,vO; in vec4 vL;
+void main(){
+ anota(); azarP=ign(gl_FragCoord.xy+5.588*uN); vec3 G=normalize(vB)*sign(vL.y),N=G,D=normalize(vP),V=-D,n0=normalize(vO); float P=length(vP)*uPix/uMu.x,y=max(-vL.z,0.),s=vL.x*6.2831853*length(n0.xz),e=max(x0(vL.w),0.);
+ vec2 k=vec2(s,y); vec3 a=textureLod(iRuido,vec3(s*2.1,y*9.,.3),max(log2(P*9.*64.),0.)).xyz,b=textureLod(iRuido,vec3(s*13.,y*47.+a.x*.6,.6),max(log2(P*47.*64.),0.)).xyz; float capa=textureLod(iRuido,vec3(.13,y*21.+a.y*.35,.5),max(log2(P*21.*64.),0.)).x,bo=textureLod(iBola,vec3(s*9.,y*17.,.2),max(log2(P*17.*128.),0.)).x;
+ N=normalize(G+(vT*(a.x-.5)*1.2+vN*(b.y-.5)*1.3+vT*(bo-.5)*1.1)*.55); vec3 al=mix(vec3(.15,.135,.12),vec3(.52,.47,.41),smoothstep(.30,.72,capa))*(.35+.75*b.x)*(.45+.9*bo); float sh=sombra(vP,G);
+ vec3 C=al*(uLs*max(dot(N,uSol),0.)*sh+uAmb)+chispa(vP,N,V,al,.5); float gr=abs(textureLod(iRuido,vec3(s*5.,y*11.,.8),max(log2(P*11.*64.),0.)).y-.5),ca=smoothstep(.010,.056,y+.022*(a.z-.5))*(.10+.90*exp(-gr*22.))*(.35+.9*b.z)*e; C+=brasas(ca);
+ pix=uVela*vec4(C,1.); }
+</script>
+<script id="adentroF" type="x-shader/x-glsl">
+// la cara de adentro de la corteza: basalto negro partido en placas. Sólo está al rojo lo que se acaba de abrir
+in vec3 vP,vN,vT,vB,vO; in vec4 vL; uniform sampler2D iPlaca;
+void main(){
+ anota(); azarP=ign(gl_FragCoord.xy+5.588*uN); vec3 T=normalize(vT),B=normalize(vB),G=-normalize(vN),N=G,D=normalize(vP),V=-D,n0=normalize(vO); float P=length(vP)*uPix/uMu.x; vec2 u=vec2(10.*(1.-cos(PI*(vL.x+.5)/5.)),vL.y*.295); vec3 a=texture(iRuido,n0*1.7).xyz,b=texture(iRuido,n0*6.1).xyz;
+ float po=step(.87,abs(n0.y)); vec2 q=mix(u,n0.xz,po)*1.35+(b.xy-.5)*.05; vec4 c=texture(iPlaca,q); const float E=.0022; vec2 pe=vec2(texture(iPlaca,q+vec2(E,0)).b,texture(iPlaca,q+vec2(0,E)).b)-c.b; float bl=log2(P*19.*128.),bl2=log2(P*83.*128.); vec3 p3=n0*19.; vec2 k=vec2(.006,0);
+ // relieve: los bordes de cada placa levantados, y roca picada encima
+ vec3 ef=normalize(vec3(-n0.z,0,n0.x)),et=cross(n0,ef); float h0=textureLod(iBola,p3,max(bl,0.)).x,hx=textureLod(iBola,p3+ef*.05,max(bl,0.)).x-h0,hy=textureLod(iBola,p3-et*.05,max(bl,0.)).x-h0,g0=textureLod(iBola,n0*83.,max(bl2,0.)).x,gx=textureLod(iBola,n0*83.+ef*.05,max(bl2,0.)).x-g0,gy=textureLod(iBola,n0*83.-et*.05,max(bl2,0.)).x-g0;
+ N=normalize(G-(T*pe.x+B*pe.y)*3.6-(T*hx+B*hy)*1.5-(T*gx+B*gy)*.8); float e=x0(vL.w),sh=sombra(vP,G),ca=c.r*(.15+.85*e)*smoothstep(.02,.5,e)+c.g*.7*smoothstep(.25,.9,e)+c.b*c.b*.3*e*e; ca*=.55+.8*b.z;
+ vec3 al=vec3(.125,.116,.108)*(.30+.75*c.a)*(.35+.8*h0)*(.55+.6*g0)*(1.-.65*c.b),C=al*(uLs*max(dot(N,uSol),0.)*sh+uAmb*(1.6+1.4*h0))+uLs*sh*ggx(N,V,uSol,.45,.04)*.6+chispa(vP,N,V,al,.5);
+ { vec2 w9=pisa(u)*170.; C+=calles(u*170.+17.,w9,.02)*.62*(1.-.9*min(sh*max(dot(N,uSol),0.)*2.,1.))*(1.-e); }
+ C+=brasas(ca)+al*vec3(1.,.24,.05)*c.b*e*1.6; pix=uVela*vec4(C,1.); }
+</script>
+<script id="obraF" type="x-shader/x-glsl">
+// lo construido: dientes, máquina y edificios. Hormigón claro donde pega la estrella, y donde no, negro con las calles prendidas
+in vec3 vP,vN,vT,vB,vQ,vD; in vec4 vL;
+void main(){
+ anota(); azarP=ign(gl_FragCoord.xy+5.588*uN); vec3 N=normalize(vN),D=normalize(vP),V=-D,a=abs(vD); float P=length(vP)*uPix/uMu.x; bool techo=a.z>max(a.x,a.y); vec2 u=techo?vQ.xy:a.x>a.y?vQ.yz:vQ.xz;
+#if PIEZA==2
+ if(abs(vQ.z)<1e-6)u=vQ.xy;
+#endif
+ float id=fract(sin(vL.z*12.9898)*43758.5453); vec2 q=u*ESC+id*vec2(211.,97.),w=pisa(u)*ESC; float W=max(w.x,w.y),r1=ru(q*.019,W*.019),r2=ru(q*vec2(.37,.045)+7.,W*.37)-.5,pl=placas(q,w,GRU,8,.40,1.25);
+ float sh=sombra(vP,N),ns=max(dot(N,uSol),0.),lit=sh*ns,ao=1.,hu=0.; vec3 al=vec3(.54,.51,.465)*(.46+.62*r1+.34*r2)*pl;
+#if PIEZA==1
+ ao=.25+.75*smoothstep(-.040,.002,vQ.z);
+#elif PIEZA==2
+ ao=.45+.55*smoothstep(-.07,.05,vQ.z); al*=.62;
+#else
+ ao=.20+.80*smoothstep(.0,.016,vL.x); al*=.80+.35*id;
+#endif
+ vec3 C=al*(uLs*lit+uAmb*ao*(.55+.45*N.y))+uLs*sh*ggx(N,V,uSol,.42,.04)*.8+chispa(vP,N,V,al,.45);
+ // en la sombra se ven las ciudades
+ C+=calles(q,w,(techo?-.05:.03)+(PIEZA==0?.06:0.))*.62*(1.-.92*min(lit*2.,1.))*smoothstep(-.1,.5,ao);
+#if PIEZA==1
+ { float ro=uFuego*(vL.w>0.?exp(-vL.w*5.):0.)*pow(1.-smoothstep(-.042,-.004,vQ.z),2.); C+=al*vec3(1.,.26,.055)*ro*.55; }
+#endif
+ pix=uVela*vec4(C,1.); }
+</script>
+<script id="cieloV" type="x-shader/x-glsl">
+// estrellas
+out vec3 vC; uniform mat3 uM; uniform vec3 uF; uniform vec2 uJit,uTam; uniform float iPunto,iFuerza,uCielo;
+void main(){ uint i=uint(gl_VertexID); vec4 a=h4(i*3u+1u),b=h4(i*3u+2u); float z=2.*a.x-1.,f=6.2831853*a.y; vec3 d=vec3(sqrt(1.-z*z)*cos(f),z,sqrt(1.-z*z)*sin(f)); if(a.z<.55){ vec3 n=normalize(vec3(.35,.80,.49)); d=normalize(d-n*dot(d,n)*(1.-.22*pow(a.w,2.)*1.4)); }
+ { float c=cos(uCielo),s=sin(uCielo); d.xz=vec2(c*d.x-s*d.z,s*d.x+c*d.z); } vec3 q=d*uM; float m=pow(b.x,7.)*5.+.16; vC=mix(vec3(1.,.80,.62),vec3(.74,.86,1.),b.y)*m*iFuerza; gl_Position=q.z>.02?vec4(q.xy*uF.xy,q.z*.9999,q.z):vec4(2,2,2,1); gl_Position.xy+=uJit*2./uTam*gl_Position.w; gl_PointSize=iPunto*(1.1+.9*step(.97,b.x)); }
+</script>
+<script id="aire" type="x-shader/x-glsl">
+// lo que flota: luz que entra por las aberturas, el aire de los planetas de mar, y la estrella
+uniform sampler2D iAux; uniform vec3 uCam,uSol,uLs; uniform mat3 uM,uS0; uniform vec2 uJit,uTam; uniform float uFo,uN,uPolvo,uRadio,uSolK; uniform int uPasos; uniform vec4 uLz0,uLz1,uAi[2]; uniform highp sampler2DShadow iSom0; uniform mediump sampler3D iRuido;
+float ign(vec2 p){ return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715)))); }
+float ve(vec3 w){ vec3 q=(w-uLz0.xyz)*uS0/vec3(uLz0.w,uLz0.w,1.); vec2 u=q.xy*.5+.5; return texture(iSom0,vec3(u,q.z*.015+.5)); }
+void main(){
+ vec2 f=gl_FragCoord.xy+uJit; float k=sqrt(uTam.x*uTam.y); vec3 v=vec3((f-.5*uTam)/k,uFo),d=uM*normalize(v); vec4 a=texelFetch(iAux,ivec2(gl_FragCoord.xy),0); float t=a.w>0.?a.z*length(v)/uFo:1e6,c=dot(d,uSol); vec3 C=vec3(0);
+ // polvo iluminado: se suma lo que ve la estrella a lo largo del rayo
+ float b=dot(uCam,d),e=b*b-dot(uCam,uCam)+uRadio*uRadio; if(e>0.&&uPolvo>0.){ e=sqrt(e); float x0=max(-b-e,0.),x1=min(-b+e,t); if(x1>x0){ int K=uPasos; float j=ign(gl_FragCoord.xy+5.588*uN),s=0.; for(int i=0;i<K;i++){ float u=(float(i)+j)/float(K); u=u*u*.5+u*.5; vec3 p=uCam+d*mix(x0,x1,u); float r=length(p)/uRadio,n=texture(iRuido,p*(1.9/uRadio)).x; s+=ve(p)*(.5+u)*smoothstep(1.,.55,r)*(.35+1.3*n*n); } C+=uLs*vec3(1.,.95,.88)*s/float(K)*(x1-x0)/uRadio*uPolvo*(hg(c,.62)*.8+.35); } }
+ // el borde del aire: cuánta luz se junta a lo largo del rayo que pasa rozando
+ for(int i=0;i<2;i++){ float R=uAi[i].x; if(R<=0.)continue; float tc=-b; if(tc<=0.)continue; vec3 q=(uCam+d*tc)/R; float D=length(q),h=D-1.; if(h<-.0015||h>HS*9.||t<tc-R*.10)continue; vec3 n=q/D; float ab=3.14159265*(uAi[i].y-.55)/5.,th=acos(clamp(n.y,-1.,1.)),m=smoothstep(ab-.05,ab+.10,th)*uAi[i].z; if(m<=0.)continue;
+  vec3 so=vec3(0); float pe=0.,sg=sqrt(HS); for(int j=-2;j<=2;j++){ vec3 z=q+d*float(j)*.8*sg; float r=length(z),g=exp(-max(r-1.,0.)/HS); so+=g*solEn(max(r-1.,0.),dot(z/r,uSol)); pe+=g; } h=max(h,0.);
+  vec3 ta=(AIRE+BRUMA)*exp(-h/HS)*sqrt(6.2831853/HS),fa=(AIRE*.75*(1.+c*c)+BRUMA*(.58*hg(c,.45)+.42*hg(c,.74)))/(AIRE+BRUMA); C+=m*uLs*fa*(1.-exp(-ta))*so/max(pe,1e-4)*.80; }
+ // la estrella
+ if(a.w<=0.){ float r=acos(clamp(c,-1.,1.)); C+=vec3(1.,.96,.90)*(smoothstep(.0150,.0105,r)*70.*uSolK); } C+=uLs*.0011/(acos(clamp(c,-1.,1.))+.022)*uSolK*smoothstep(.5,1.,c);
+ pixelColor=vec4(C,0.); }
+</script>
+<script id="aguaV" type="x-shader/x-glsl">
+// el mar se cae por el corte, hacia el centro
+uniform vec2 uSeg; uniform int uCara; uniform float iTime,uCae;
+out vec3 vP,vO; out vec4 vL;
+void main(){ int n=gl_VertexID/6,k=gl_VertexID%6,nx=int(uSeg.x); vec2 g=(vec2(n%nx,n/nx)+esquina(k))/uSeg; float l=(float(gl_InstanceID)+uBase+g.x)/16.-1.,v=uCara==0?1.:-1.,x=uCara==0?uMu.y-1.-l:uMu.y-l;
+ float w=min(l-(-.5),4.5-l); Pu u=corre(l,v,-.0025,uMu); vec3 ce=vec3(0,-uMu.z,0)*uMu.x*(1.+uMu.w),c=normalize(ce-u.p),o=u.b*v; float R=uMu.x*(1.+uMu.w),L=uCae*smoothstep(.0,.9,x)*(.75+.5*vn(vec2(l*23.,3.))),y=g.y,S=largo(l+.5),q=vn(vec2(S*5.,y*3.-iTime*.9))-.5,q2=vn(vec2(S*17.,y*5.-iTime*1.5)+30.)-.5;
+ vec3 p=u.p+R*(o*(.004+.050*y*(1.-.35*y))+c*L*(y*.25+.75*y*y)+(o*q+u.t*q2)*.030*y); if(x<=.01||w<.08)p=u.p; vec3 r=rango(l); float th=r.x+r.y*v,ph=TAU*l; vO=vec3(sin(th)*cos(ph),cos(th),sin(th)*sin(ph)); pon(p,p); vP=p-uCam; vL=vec4(S,y,x,L); }
+</script>
+<script id="aguaF" type="x-shader/x-glsl">
+in vec3 vP,vO; in vec4 vL; uniform samplerCube iMar; uniform vec3 uTinta; uniform float uSeco,uQueda;
+void main(){ azarP=ign(gl_FragCoord.xy+5.588*uN); vec3 D=normalize(vP); float y=vL.y,h=(texture(iMar,normalize(vO)).r-.5)/.9,m=mix(smoothstep(.004,-.012,h),.55,uSeco)*smoothstep(.01,.10,vL.z)*smoothstep(3.3,2.0,vL.z)*uQueda; if(m<=0.||vL.w<=.001)discard;
+ float v=y*(.55+.45*y),a=texture(iRuido,vec3(vL.x*2.3,v*1.5-iTime*.19,.2)).x,b=texture(iRuido,vec3(vL.x*9.7,v*1.9-iTime*.29,.5)).y,c=texture(iRuido,vec3(vL.x*37.,v*2.6-iTime*.42,.8)).z,d=texture(iRuido,vec3(vL.x*131.,v*5.2-iTime*.6,.35)).x,n=a*.38+b*.27+c*.20+d*.15,P=length(vP)*uPix/uMu.x; n=mix(n,.5,smoothstep(.01,.05,P)*.5);
+ float u=mix(.30,.74,pow(y,.75)),al=smoothstep(u-.03,u+.16,n)*(1.-smoothstep(.72,1.,y))*m; al*=mix(.80,.30,y); if(al<.003)discard;
+ vec3 w=vP+uCam; float s=mira1(iSom0,uS0,uLz0,w+uSol*.01*uMu.x,2./float(textureSize(iSom0,0).x)),f=max(dot(D,uSol),0.); vec3 C=uTinta*(uLs*s*(.085+.40*pow(f,3.)+1.6*pow(f,14.))+uAmb*1.5)*(.45+1.*n); vec3 q=uChispa.xyz-vP; C+=uTinta*uChi*uChispa.w*uMu.x*uMu.x/(dot(q,q)+.003*uMu.x*uMu.x)*.5; oAux=vec4(0); pix=vec4(C*al,al); }
+</script>
+<script id="rayoV" type="x-shader/x-glsl">
+// los rayos entre la máquina y los dientes que acaba de soltar
+uniform vec3 uCa; uniform mat3 uEj; uniform float iTime,uK; out vec2 vU; out float vI;
+float hz(float n){ return fract(sin(n*91.7)*43758.5453); }
+void main(){ int i=gl_InstanceID,s=gl_VertexID/6; vec2 e=esquina(gl_VertexID%6); float t=floor(iTime*13.+float(i)*.37),r=hz(t+float(i)*17.),u=(float(s)+e.x)/30.,la=(i&1)==0?1.:-1.,R=uMu.x*(1.+uMu.w),de=.008+.022*hz(t*1.7+float(i)*3.1),sg=uMu.y-de; float l=la>0.?sg-1.:sg; Pu q=corre(l,la,.012,uMu);
+ vec3 A=uCa+uEj*vec3(-.095-.03*hz(t+4.),la*.026,.030)*R,B=q.p+(q.b*la*.012)*R,p0=mix(A,B,u),d=normalize(B-A); vec3 x=normalize(cross(d,uM[2])),y=cross(x,d); float L=length(B-A),env=sin(3.14159*u),a0=0.,a1=0.,f=3.; for(int k=0;k<4;k++){ float j=u*f,b=floor(j),c=fract(j); a0+=(mix(hz(b+t*3.3+float(i)),hz(b+1.+t*3.3+float(i)),c)-.5)/pow(f,.72)*.95; a1+=(mix(hz(b+t*5.1+float(i)+50.),hz(b+1.+t*5.1+float(i)+50.),c)-.5)/pow(f,.72)*.95; f*=2.3; }
+ p0+=(x*a0+y*a1)*L*.62*env; float di=length(p0-uCam),w=max(.00012*R,di*.00055); p0+=x*w*2.6*(e.y*2.-1.); vU=vec2(u,e.y*2.-1.); vI=(r>.52?r:0.)*uK*(.35+.65*env)*min(1.,.00012*R/(di*.00055)+.25); pon(p0,p0); }
+</script>
+<script id="rayoF" type="x-shader/x-glsl">
+in vec2 vU; in float vI; in vec4 vAh,vAn; layout(location=0) out vec4 pix;
+void main(){ float a=abs(vU.y); pix=vec4(vec3(.62,.80,1.)*vI*(smoothstep(.45,.0,a)*5.+.55*(1.-a)*(1.-a)),0.); }
+</script>
+<script id="brasaV" type="x-shader/x-glsl">
+// el resplandor del corte
+uniform float uK; uniform vec3 uCa; out vec2 vU;
+void main(){ vec2 e=esquina(gl_VertexID%6)*2.-1.; float R=uMu.x*(1.+uMu.w),d=length(uCa-uCam); vec3 p=uCa+(uM[0]*e.x+uM[1]*e.y)*R*.30*uK; vU=e; pon(p-normalize(p-uCam)*.012*R,p); }
+</script>
+<script id="brasaF" type="x-shader/x-glsl">
+in vec2 vU; in vec4 vAh,vAn; layout(location=0) out vec4 pix; uniform float uK;
+void main(){ float r=length(vU); if(r>1.)discard; pix=vec4(vec3(1.,.93,.84)*(.030/(r*r+.012)+.35*pow(1.-r,3.))*(1.-r)*(1.-r)*uK*.30,0.); }
+</script>
+<script id="puntoF" type="x-shader/x-glsl">
+in vec3 vC; layout(location=0) out vec4 pix;
+void main(){ vec2 p=gl_PointCoord*2.-1.; float r=dot(p,p); if(r>1.)discard; pix=vec4(vC*(1.-r)*(1.-r),0.); }
+</script>
+<script id="tiempo" type="x-shader/x-glsl">
+// Cada cuadro se dibuja corrido una fracción de píxel y se suma a los anteriores, buscando dónde estaba cada punto antes
+uniform sampler2D iLuz,iAux,iAntes; uniform vec2 iUso,iUsoA,uJit; uniform mat3 uM,uMA; uniform float uFo,uFoA,iPeso,iExp,iSuelta,uGiraC;
+vec3 com(vec3 c){ c=max(c,0.); return c/(1.+max(c.r,max(c.g,c.b))*iExp); } vec3 des(vec3 c){ return c/max(1.-max(c.r,max(c.g,c.b))*iExp,.002); }
+vec3 lee(vec2 p){ return com(texture(iAntes,clamp(p,vec2(.5),iUsoA-.5)/vec2(textureSize(iAntes,0))).rgb); }
+vec3 antes(vec2 p){ vec2 c=floor(p-.5)+.5,f=p-c,w0=f*(-.5+f*(1.-.5*f)),w1=1.+f*f*(-2.5+1.5*f),w2=f*(.5+f*(2.-1.5*f)),w3=f*f*(-.5+.5*f),w=w1+w2,m=c+w2/w,a=c-1.,b=c+2.; float s=w.x*w0.y+w0.x*w.y+w.x*w.y+w3.x*w.y+w.x*w3.y;
+ return max((lee(vec2(m.x,a.y))*w.x*w0.y+lee(vec2(a.x,m.y))*w0.x*w.y+lee(m)*w.x*w.y+lee(vec2(b.x,m.y))*w3.x*w.y+lee(vec2(m.x,b.y))*w.x*w3.y)/s,0.); }
+void main(){
+ ivec2 p=ivec2(gl_FragCoord.xy),L=ivec2(iUso)-1; vec3 c=com(texelFetch(iLuz,p,0).rgb),m=vec3(0),n=vec3(0); vec4 x=vec4(0,0,1e9,0);
+ for(int i=0;i<9;i++){ ivec2 q=clamp(p+ivec2(i%3,i/3)-1,ivec2(0),L); vec3 s=com(texelFetch(iLuz,q,0).rgb); vec4 l=texelFetch(iAux,q,0); m+=s; n+=s*s; if(l.w>0.&&l.z<x.z)x=l; }
+ m/=9.; n=sqrt(max(n/9.-m*m,0.)); vec2 a; bool hay=x.w>0.;
+ if(hay)a=gl_FragCoord.xy*iUsoA/iUso-x.xy*iUsoA/iUso; else{ float k=sqrt(iUso.x*iUso.y),kA=sqrt(iUsoA.x*iUsoA.y); vec3 w=uM*vec3((gl_FragCoord.xy-.5*iUso)/k,uFo); float cg=cos(uGiraC),sg=sin(uGiraC); w.xz=vec2(cg*w.x+sg*w.z,cg*w.z-sg*w.x); vec3 v=w*uMA; a=v.xy/max(v.z,1e-4)*uFoA*kA+.5*iUsoA; if(v.z<=0.)a=vec2(-9); }
+ float k=iPeso; if(k<1.&&all(greaterThan(a,vec2(0)))&&all(lessThan(a,iUsoA))){ vec3 h=antes(a); float r=length(x.xy); if(iSuelta<.5)h=clamp(h,m-n*1.3,m+n*1.3); c=mix(h,c,hay?max(k,min(.30,r*.012)):k); }
+ pixelColor=vec4(des(c),1.); }
+</script>
+<script id="brillo" type="x-shader/x-glsl">
+uniform sampler2D iLuz; uniform float iExp; uniform vec2 iUso;
+void main(){ vec2 s=vec2(textureSize(iLuz,0)),uv=gl_FragCoord.xy/iResolution.xy,d=.25/iResolution.xy; vec3 c=vec3(0); for(int i=0;i<16;i++)c+=min(max(texture(iLuz,min((uv+d*(vec2(i&3,i>>2)-1.5))*iUso,iUso-.5)/s).rgb,0.),vec3(9.)/max(iExp,.01)); pixelColor=vec4(c/16.,1.); }
+</script>
+<script id="color" type="x-shader/x-glsl">
+// Curva de color: negros plantados y blancos que se queman de a poco hacia el blanco
+vec3 curva(vec3 c){
+ c=max(c,0.); float l=max(c.r,max(c.g,c.b)); 
+ c=mat3(.90,.06,.04,.05,.90,.05,.04,.06,.90)*c;   // los colores muy fuertes se lavan un poco, como en película
+ c=c*(c*2.55+.012)/(c*(c*2.43+.60)+.145);
+ return pow(clamp(c,0.,1.),vec3(1./2.2));
+}
+</script>
+<script id="final" type="x-shader/x-glsl">
+const float REALCE=.55; uniform sampler2D iLuz,iBrillo; uniform float iExp,iCuadro,iNiebla; uniform vec2 iUso;
+float gr(vec2 p){ return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715)))); }
+// Al agrandar, los bordes quedan firmes: cinco lecturas en vez de una, comprimidas para que un punto muy brillante no deje halo
+vec3 lee(vec2 p){ vec3 c=max(texture(iLuz,clamp(p,vec2(.5),iUso-.5)/vec2(textureSize(iLuz,0))).rgb,0.); return c/(1.+max(c.r,max(c.g,c.b))); }
+vec3 firme(vec2 p){ vec2 c=floor(p-.5)+.5,f=p-c,w0=f*(-.5+f*(1.-.5*f)),w1=1.+f*f*(-2.5+1.5*f),w2=f*(.5+f*(2.-1.5*f)),w3=f*f*(-.5+.5*f),w=w1+w2,m=c+w2/w,a=c-1.,b=c+2.; float s=w.x*w0.y+w0.x*w.y+w.x*w.y+w3.x*w.y+w.x*w3.y;
+ vec3 r=max((lee(vec2(m.x,a.y))*w.x*w0.y+lee(vec2(a.x,m.y))*w0.x*w.y+lee(m)*w.x*w.y+lee(vec2(b.x,m.y))*w3.x*w.y+lee(vec2(m.x,b.y))*w.x*w3.y)/s,0.);
+ // y un poco de realce, sin pasarse de lo que hay alrededor
+ vec3 n=lee(p+vec2(0,1)),o=lee(p-vec2(0,1)),e=lee(p+vec2(1,0)),h=lee(p-vec2(1,0)); r=clamp(r+(r-.25*(n+o+e+h))*REALCE,min(r,min(min(n,o),min(e,h))),max(r,max(max(n,o),max(e,h)))); return r/max(1.-max(r.r,max(r.g,r.b)),.004); }
+void main(){
+ vec2 uv=gl_FragCoord.xy/iResolution.xy; vec3 c=firme(uv*iUso);
+ // el resplandor: la misma imagen, cada vez más borrosa
+ vec3 g=textureLod(iBrillo,uv,0.).rgb*.30+textureLod(iBrillo,uv,1.3).rgb*.24+textureLod(iBrillo,uv,2.4).rgb*.18+textureLod(iBrillo,uv,3.5).rgb*.13+textureLod(iBrillo,uv,4.6).rgb*.09+textureLod(iBrillo,uv,5.8).rgb*.06;
+ c=mix(c,g,iNiebla); vec2 v=(uv-.5)*iResolution.xy/sqrt(iResolution.x*iResolution.y); c*=iExp*(1.-.38*dot(v,v));
+ c=curva(c); float l=dot(c,vec3(.3,.6,.1)),k=gr(gl_FragCoord.xy+5.588238*iCuadro)+gr(gl_FragCoord.yx*1.37+2.31*iCuadro+17.)-1.;
+ pixelColor=vec4(c+k*(.0030+.020*sqrt(l)*(1.-l)),1.);
+}
+</script>
+<script>
+// Relámpago · Francisco Piaggio
+'use strict';
+(()=>{
+const canvas=document.querySelector('canvas'),nota=document.querySelector('p'),barra=document.querySelector('i');
+const gl=canvas.getContext('webgl2',{alpha:false,depth:false,stencil:false,antialias:false,powerPreference:'high-performance'});
+if(!gl||!(gl.getExtension('EXT_color_buffer_float')||gl.getExtension('EXT_color_buffer_half_float'))){nota.hidden=false;return}
+const aniso=gl.getExtension('EXT_texture_filter_anisotropic'),parallel=gl.getExtension('KHR_parallel_shader_compile');
+const query=new URLSearchParams(location.search),coarse=matchMedia('(pointer: coarse)').matches;
+const src=n=>document.getElementById(n).textContent;
+const HEAD='#version 300 es\nprecision highp float;precision highp int;precision highp sampler2D;precision highp sampler3D;precision highp samplerCube;precision highp sampler2DShadow;\n';
+const TRI='#version 300 es\nvoid main(){vec2 p=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2));gl_Position=vec4(2.*p-1.,0.,1.);}',NADA='#version 300 es\nprecision highp float;void main(){}';
+const OUT='layout(location=0) out vec4 pixelColor;\nuniform vec3 iResolution;uniform float iTime;\n';
+// ---- programas
+const sh=(k,c)=>{const s=gl.createShader(k);gl.shaderSource(s,c);gl.compileShader(s);return s};
+const progs=[];
+function prog(fs,vs,name){const p=gl.createProgram(),f=sh(gl.FRAGMENT_SHADER,fs),v=sh(gl.VERTEX_SHADER,vs||TRI);gl.attachShader(p,v);gl.attachShader(p,f);['aP','aN','aQ','aT'].forEach((a,i)=>gl.bindAttribLocation(p,i,a));gl.linkProgram(p);const o={p,f,v,name,u:{}};progs.push(o);return o}
+function link(o){
+ if(!gl.getProgramParameter(o.p,gl.LINK_STATUS))throw Error(o.name+': '+(gl.getShaderInfoLog(o.f)||'')+(gl.getShaderInfoLog(o.v)||'')+(gl.getProgramInfoLog(o.p)||''));
+ const n=gl.getProgramParameter(o.p,gl.ACTIVE_UNIFORMS);for(let i=0;i<n;i++){const a=gl.getActiveUniform(o.p,i);o.u[a.name.replace('[0]','')]={l:gl.getUniformLocation(o.p,a.name),t:a.type}}
+}
+const horno=(n,extra='')=>prog(HEAD+OUT+extra+src('azar')+src(n)+'\nvoid main(){bake(pixelColor,gl_FragCoord.xy);}',null,n);
+// cada forma se dibuja dos veces: para la sombra y para la imagen
+const forma=(v,f,d='')=>({luz:prog(HEAD+d+src('azar')+src('previo')+src('piel')+src('cielo')+src('comun')+src(f),HEAD+d+src('azar')+src('forma')+src(v),v+'+'+f+d),som:prog(NADA,HEAD+d+'#define SOMBRA\n'+src('azar')+src('forma')+src(v),v+' sombra'+d)});
+function set(o,vals){
+ gl.useProgram(o.p);
+ for(const k in vals){const u=o.u[k];if(!u)continue;const v=vals[k];
+  switch(u.t){
+   case gl.FLOAT:if(v.length)gl.uniform1fv(u.l,v);else gl.uniform1f(u.l,v);break;case gl.FLOAT_VEC2:gl.uniform2fv(u.l,v);break;case gl.FLOAT_VEC3:gl.uniform3fv(u.l,v);break;case gl.FLOAT_VEC4:gl.uniform4fv(u.l,v);break;
+   case gl.FLOAT_MAT3:gl.uniformMatrix3fv(u.l,false,v);break;default:gl.uniform1i(u.l,v)}}
+}
+const todo=()=>gl.drawArrays(gl.TRIANGLES,0,3);
+// ---- texturas fijas: cada una vive en su lugar y no se mueve
+const SITIO={iLuz:0,iAux:1,iAntes:2,iBrillo:3,iSom0:4,iSom1:5,iRuido:6,iGrano:7,iMapa:8,iBola:9,iPlaca:10};
+function textura(unidad,tipo,fmt,w,h,d,niveles,wrap){
+ const t=gl.createTexture(),T=tipo==3?gl.TEXTURE_3D:tipo==6?gl.TEXTURE_CUBE_MAP:gl.TEXTURE_2D;gl.activeTexture(gl.TEXTURE0+unidad);gl.bindTexture(T,t);
+ if(tipo==3)gl.texStorage3D(T,niveles,fmt,w,h,d);else gl.texStorage2D(T,niveles,fmt,w,h);
+ gl.texParameteri(T,gl.TEXTURE_MIN_FILTER,niveles>1?gl.LINEAR_MIPMAP_LINEAR:gl.LINEAR);gl.texParameteri(T,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+ const W=[gl.CLAMP_TO_EDGE,gl.REPEAT];gl.texParameteri(T,gl.TEXTURE_WRAP_S,W[wrap&1]);gl.texParameteri(T,gl.TEXTURE_WRAP_T,W[wrap>>1&1]);if(tipo==3)gl.texParameteri(T,gl.TEXTURE_WRAP_R,W[wrap>>2&1]);
+ if(aniso&&niveles>1&&tipo!=3)gl.texParameterf(T,aniso.TEXTURE_MAX_ANISOTROPY_EXT,8);
+ return {t,T,w,h,d,niveles,unidad};
+}
+// ---- el horno: lo que se calcula una sola vez, en pedazos, para no trabar la página
+const fbH=gl.createFramebuffer(),tareas=[];let PASOS_HORNO=1;
+function tarea(pasos,paso){PASOS_HORNO+=pasos;tareas.push(paso)}
+const sucio=()=>{gl.bindFramebuffer(gl.FRAMEBUFFER,fbH);gl.disable(gl.BLEND);gl.disable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE)};
+function hornear2(o,sitio,n,wrap,fmt,franjas=1,vals={}){
+ const t=textura(SITIO[sitio],2,fmt,n,n,0,Math.floor(Math.log2(n))+1,wrap),h=Math.ceil(n/franjas);let y=0;
+ tarea(franjas,()=>{sucio();gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,t.t,0);gl.viewport(0,0,n,n);gl.enable(gl.SCISSOR_TEST);gl.scissor(0,y,n,h);set(o,{iResolution:[n,n,1],...SITIO,...vals});todo();gl.disable(gl.SCISSOR_TEST);y+=h;
+  if(y<n)return false;gl.activeTexture(gl.TEXTURE0+t.unidad);gl.generateMipmap(gl.TEXTURE_2D);return true});return t;
+}
+function hornear3(o,sitio,n,fmt){
+ const t=textura(SITIO[sitio],3,fmt,n,n,n,Math.floor(Math.log2(n))+1,7);let z=0;
+ tarea(n/4,()=>{sucio();gl.viewport(0,0,n,n);set(o,{iResolution:[n,n,n],...SITIO});
+  for(let i=0;i<4&&z<n;i++,z++){gl.framebufferTextureLayer(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,t.t,0,z);gl.uniform1f(o.u.iLayer.l,z);todo()}
+  if(z<n)return false;gl.activeTexture(gl.TEXTURE0+t.unidad);gl.generateMipmap(gl.TEXTURE_3D);return true});
+}
+// un planeta entero en seis caras
+function hornear6(o,sitio,n,fmt,franjas,vals={}){
+ const t=textura(SITIO[sitio],6,fmt,n,n,0,Math.floor(Math.log2(n))+1,0),h=Math.ceil(n/franjas);let c=0,y=0;
+ tarea(6*franjas,()=>{sucio();gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_CUBE_MAP_POSITIVE_X+c,t.t,0);gl.viewport(0,0,n,n);gl.enable(gl.SCISSOR_TEST);gl.scissor(0,y,n,h);set(o,{iResolution:[n,n,1],iCara:c,...SITIO,...vals});todo();gl.disable(gl.SCISSOR_TEST);y+=h;if(y>=n){y=0;c++}
+  if(c<6)return false;gl.activeTexture(gl.TEXTURE0+t.unidad);gl.generateMipmap(gl.TEXTURE_CUBE_MAP);return true});return t;
+}
+// ---- lienzos de cada cuadro
+const lienzo=()=>({tex:gl.createTexture(),fb:gl.createFramebuffer(),w:0,h:0,uso:[1,1]});
+// Un lienzo no se achica nunca: con menos resolución se dibuja en una esquina, así cambiar de tamaño no cuesta nada
+function medida(t,w,h,mips){
+ t.uso=[w,h];if(mips?t.w===w&&t.h===h:t.w>=w&&t.h>=h)return;t.w=w;t.h=h;gl.activeTexture(gl.TEXTURE15);gl.bindTexture(gl.TEXTURE_2D,t.tex);
+ gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA16F,w,h,0,gl.RGBA,gl.HALF_FLOAT,null);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,mips?gl.LINEAR_MIPMAP_LINEAR:gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+ gl.bindFramebuffer(gl.FRAMEBUFFER,t.fb);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,t.tex,0);
+}
+// la escena: color; y aparte cuánto se movió cada punto y a qué distancia está
+const luz=lienzo(),brillo=lienzo(),paso=[lienzo(),lienzo()],auxT=gl.createTexture(),hondo=gl.createRenderbuffer(),escena=gl.createFramebuffer();
+function medidaLuz(w,h){
+ const W=luz.w,H=luz.h;medida(luz,w,h);if(luz.w===W&&luz.h===H)return;gl.activeTexture(gl.TEXTURE15);gl.bindTexture(gl.TEXTURE_2D,auxT);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA16F,luz.w,luz.h,0,gl.RGBA,gl.HALF_FLOAT,null);
+ for(const k of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,k,gl.NEAREST);for(const k of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,k,gl.CLAMP_TO_EDGE);
+ gl.bindRenderbuffer(gl.RENDERBUFFER,hondo);gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT32F,luz.w,luz.h);
+ gl.bindFramebuffer(gl.FRAMEBUFFER,escena);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,luz.tex,0);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT1,gl.TEXTURE_2D,auxT,0);gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,hondo);gl.drawBuffers([gl.COLOR_ATTACHMENT0,gl.COLOR_ATTACHMENT1]);
+ // para lo transparente: el mismo fondo, pero sin tocar lo anotado
+ gl.bindFramebuffer(gl.FRAMEBUFFER,luz.fb);gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,hondo);
+}
+// la sombra: la escena vista desde la estrella
+function mapaSombra(unidad,n){
+ const t=gl.createTexture(),f=gl.createFramebuffer();gl.activeTexture(gl.TEXTURE0+unidad);gl.bindTexture(gl.TEXTURE_2D,t);gl.texStorage2D(gl.TEXTURE_2D,1,gl.DEPTH_COMPONENT24,n,n);
+ for(const k of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,k,gl.LINEAR);for(const k of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,k,gl.CLAMP_TO_EDGE);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_COMPARE_MODE,gl.COMPARE_REF_TO_TEXTURE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_COMPARE_FUNC,gl.LEQUAL);
+ gl.bindFramebuffer(gl.FRAMEBUFFER,f);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,t,0);gl.drawBuffers([gl.NONE]);gl.readBuffer(gl.NONE);return {t,f,n};
+}
+// una forma armada acá, punto por punto: posición, hacia dónde mira, lugar en su caja y medidas
+function malla(d){const v=gl.createVertexArray(),b=gl.createBuffer();gl.bindVertexArray(v);gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(d),gl.STATIC_DRAW);for(let i=0;i<4;i++){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,i===3?4:3,gl.FLOAT,false,52,12*i)}gl.bindVertexArray(null);return {v,n:d.length/13}}
+function hacia(t,w,h){gl.bindFramebuffer(gl.FRAMEBUFFER,t?t.fb:null);gl.viewport(0,0,w,h)}
+function mezcla(m){if(!m){gl.disable(gl.BLEND);return}gl.enable(gl.BLEND);if(m==='suma')gl.blendFunc(gl.ONE,gl.ONE);else gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA)}
+// ---- cuentas
+const TAU=Math.PI*2,rad=Math.PI/180;
+const cruz=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],punto=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],norma=v=>{const l=Math.hypot(...v)||1;return v.map(x=>x/l)},esfera=(el,az)=>[Math.cos(el*rad)*Math.cos(az*rad),Math.sin(el*rad),Math.cos(el*rad)*Math.sin(az*rad)];
+const mas=(a,b,k=1)=>a.map((v,i)=>v+b[i]*k),menos=(a,b)=>a.map((v,i)=>v-b[i]),por=(a,k)=>a.map(v=>v*k),mez=(a,b,u)=>a.map((v,i)=>v+(b[i]-v)*u),sua=(a,b,x)=>{x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*(3-2*x)},azar2=(i,b)=>{let f=1,r=0;while(i>0){f/=b;r+=f*(i%b);i=Math.floor(i/b)}return r},suerte=i=>{const x=Math.sin(i*127.1+311.7)*43758.5453;return x-Math.floor(x)};
+// el marco de la cámara: mira en la dirección f, corrida yaw a un costado y pit para arriba, e inclinada rol
+function mirar(f0,yaw,pit,rol,arriba=[0,1,0]){f0=norma(f0);const r0=norma(cruz(f0,arriba)),u0=cruz(r0,f0),cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pit),sp=Math.sin(pit),f=f0.map((v,i)=>v*cy*cp+r0[i]*sy*cp+u0[i]*sp),r1=norma(cruz(f,arriba)),u1=cruz(r1,f),c=Math.cos(rol),s=Math.sin(rol);return [r1.map((v,i)=>v*c+u1[i]*s),u1.map((v,i)=>v*c-r1[i]*s),f]}
+// ---- la toma. Un mundo adentro de otro, los dos abiertos por la misma máquina. Cada mundo mide CHICO veces el de afuera y tiene su propio reloj, que arranca PERIODO segundos después
+const CHICO=.26,PERIODO=30,MUNDOS=2,LOOP=PERIODO*MUNDOS,VU=5,PASA=100;   // PASA: cuántos grados avanza la cámara por mundo
+// una curva que pasa por puntos sin pasarse de largo
+function curva1(K,t){const n=K.length;if(t<=K[0][0])return K[0][1];if(t>=K[n-1][0])return K[n-1][1];let i=0;while(K[i+1][0]<t)i++;const s=j=>(K[j+1][1]-K[j][1])/(K[j+1][0]-K[j][0]),m=j=>{if(j===0||j===n-1)return j?s(n-2):s(0);const a=s(j-1),b=s(j);return a*b<=0?0:2*a*b/(a+b)},h=K[i+1][0]-K[i][0],u=(t-K[i][0])/h,u2=u*u,u3=u2*u;return (2*u3-3*u2+1)*K[i][1]+(u3-2*u2+u)*h*m(i)+(3*u2-2*u3)*K[i+1][1]+(u3-u2)*h*m(i+1)}
+// lo mismo, promediado alrededor: no quedan cambios de velocidad que se noten
+const PESOS=[-3,-2,-1,0,1,2,3].map(i=>[i,Math.exp(-i*i/4.5)]),SUMA=PESOS.reduce((a,p)=>a+p[1],0),blanda=(K,t,w)=>PESOS.reduce((a,[i,p])=>a+p*curva1(K,t+i*w),0)/SUMA;
+// hasta dónde está abierto el cierre, en vueltas. Al lado de la cámara la máquina casi se detiene
+const ABRE=[[-14,.05],[0,.86],[4,1.19],[7,1.43],[9.5,1.585],[12,1.655],[14.5,1.73],[16.5,1.90],[18.5,2.18],[21,2.52],[24,2.90],[28,3.40],[33,4.0],[39,4.6],[60,4.6]];
+const BAJA=[[0,0],[16,0],[20,.05],[24,.14],[30,.24],[36,.30]],CRECE=[[0,0],[26,0],[30,.05],[36,.45],[42,1.2]];
+// segundo, distancia al centro, ángulo desde el polo, giro; a dónde mira (ángulo desde el polo, giro, distancia al centro); lente, exposición, inclinación; y cuánto se para sobre el suelo en vez de sobre el eje
+const TOMA=[
+ [0, 3.30,72,178, 90,178,.02, .90,1.1,0, 0],
+ [4.5, 2.24,66,188, 62,204,.32, .91,1.05,0, .10],
+ [8.5, 1.58,61,199, 58.5,230,.84, .92,1.0,0, .55],
+ [12, 1.31,57.5,210, 58.5,246,1.10, .92,1.0,0, 1],
+ [15, 1.23,56.3,221, 60.5,252,.98, .91,1.0,0, 1],
+ [18, 1.13,56.4,231.5, 65,257,.66, .88,1.0,0, .85],
+ [20.5, 1.02,56.8,240, 73,259,.30, .86,1.05,0, .6],
+ [23.3, .91,59,251, 86,264,.06, .85,1.1,0, .25],
+ [26.6, .868,65.5,265, 90,272,.02, .87,1.1,0, 0],
+];
+const enBola=(th,ph,r)=>{const a=th*rad,b=ph*rad;return [Math.sin(a)*Math.cos(b)*r,Math.cos(a)*r,Math.sin(a)*Math.sin(b)*r]};
+// cada punto del recorrido se guarda como giro, ángulo y logaritmo de la distancia; un mundo más adentro es restar un número
+const punto0=i=>{const n=TOMA.length,v=Math.floor(i/n),p=TOMA[i-v*n],m=enBola(p[4],p[5]+PASA*v,p[6]/p[1]);return [p[0]+v*PERIODO,p[3]+PASA*v,p[2],Math.log(p[1])+v*Math.log(CHICO),...m,Math.log(p[7]),Math.log(p[8]),p[9],p[10]]};
+function ruta(T){let i=Math.floor(T/PERIODO)*TOMA.length;while(punto0(i+1)[0]<=T)i++;while(punto0(i)[0]>T)i--;const a=punto0(i-1),b=punto0(i),c=punto0(i+1),d=punto0(i+2),h=c[0]-b[0],u=(T-b[0])/h,u2=u*u,u3=u2*u;return b.map((q,j)=>{const m=(c[j]-a[j])/(c[0]-a[0])*h,n=(d[j]-b[j])/(d[0]-b[0])*h;return (2*u3-3*u2+1)*q+(u3-2*u2+u)*m+(3*u2-2*u3)*c[j]+(u3-u2)*n})}
+function lugar(T){const v=PESOS.map(([i,p])=>ruta(T+i*.55).map(x=>x*p/SUMA)).reduce((a,b)=>a.map((x,i)=>x+b[i])),d=Math.exp(v[3]);return {d,p:enBola(v[2],v[1],d),m:[v[4],v[5],v[6]].map(x=>x*d),f:Math.exp(v[7]),x:Math.exp(v[8]),rol:v[9]*rad,pie:v[10],g:v[1]}}
+// el lugar de la máquina sobre la costura, y para dónde apunta
+function carro(m){const s=m.sig,th=Math.PI*s/VU,ph=TAU*s+m.az,k=(1+m.crece)*m.r,n=[Math.sin(th)*Math.cos(ph),Math.cos(th),Math.sin(th)*Math.sin(ph)],et=[Math.cos(th)*Math.cos(ph),-Math.sin(th),Math.cos(th)*Math.sin(ph)],ef=[-Math.sin(ph),0,Math.cos(ph)],t=norma(mas(por(et,Math.PI/VU),ef,TAU*Math.sin(th)));return {p:por([n[0],n[1]-m.baja,n[2]],k),e:[t,cruz(n,t),n]}}
+// un punto de la cinta: la misma cuenta que forma.glsl. Sirve para saber qué partes entran en el cuadro
+const MEDIA=Math.PI/VU/2,GAP=.019,abre=x=>x>0?x*x/(x+.25):0;
+function corre(l,v,h,m){const c0=Math.PI*(l+.5)/VU;let a=Math.max(c0-MEDIA,0),b=Math.min(c0+MEDIA,Math.PI);if(c0-MEDIA>0)a+=Math.min(GAP,.45*(b-a));if(c0+MEDIA<Math.PI)b-=Math.min(GAP,.45*(b-a));const c=.5*(a+b),al=.5*(b-a)*v,x=m.sig-1-l,q=abre(x),o=sua(0,2.4,x),ti=o*(.38+.16*Math.sin(l*2.3+1)),ka=1-.5*o,ct=Math.cos(ti),st=Math.sin(ti),ca=Math.cos(ka*al),sa=Math.sin(ka*al),e=[Math.sin(c),Math.cos(c)],f=[e[1],-e[0]],er=[e[0]*ct-f[0]*st,e[1]*ct-f[1]*st],et=[f[0]*ct+e[0]*st,f[1]*ct+e[1]*st],nn=[er[0]*ca+et[0]*sa,er[1]*ca+et[1]*sa];let X=e[0]*(1+.12*q),Y=e[1]+.60*q-m.baja;X+=et[0]*sa/ka+er[0]*(ca-1)/ka+nn[0]*h;Y+=et[1]*sa/ka+er[1]*(ca-1)/ka+nn[1]*h;const ph=TAU*l+m.az,k=(1+m.crece)*m.r;return [Math.cos(ph)*X*k,Y*k,Math.sin(ph)*X*k]}
+// el tirador se para y, a los HEROE segundos, la estrella pasa justo por adentro de su aro. De ahí sale para dónde está la estrella en ese momento
+const HEROE=12.4,tabEn=t=>1.62+.05*Math.sin(t*.9);
+const uno=(i,T)=>{const t=T-i*PERIODO;return {i,t,tipo:((i%MUNDOS)+MUNDOS)%MUNDOS,r:Math.pow(CHICO,i),az:PASA*rad*i,sig:blanda(ABRE,t,.5),baja:blanda(BAJA,t,.5),crece:blanda(CRECE,t,.5),vela:1-sua(33,39,t),fino:1-sua(20,30,t),tab:[tabEn(t)]}};
+const aro=m=>{const c=carro(m),a=m.tab[0];return mas(c.p,mas(por(c.e[0],.003-.160*Math.cos(a)),c.e[2],.1055+.160*Math.sin(a)),m.r*(1+m.crece))};
+const FRENTE=(()=>{const e=lugar(HEROE),d=norma(menos(aro(uno(0,HEROE)),e.p));let g=Math.atan2(d[2],d[0])/rad-e.g;return [((g%360)+360)%360,Math.asin(d[1])/rad]})();
+// la estrella acompaña a la cámara: segundo, cuánto está corrida hacia el costado y a qué altura
+// El de hormigón no tiene aire que suavice la noche, así que ahí entra más de costado
+const LUZ=[[[0,118,16],[4.5,110,5]],[[0,97,20],[4.5,97,8]]].map(p=>[...p,[9.5,...FRENTE],[14.5,...FRENTE],[17.3,92,5],[20.6,80,19],[23.6,83,26],[26.8,100,25]]),LUZ3=[0,1].map(k=>[-1,0,1].flatMap(v=>LUZ[k+v&1].map(([t,a,e])=>[t+v*PERIODO,a,e]))),LA=LUZ3.map(l=>l.map(q=>[q[0],q[1]])),LE=LUZ3.map(l=>l.map(q=>[q[0],q[2]]));
+// un momento cualquiera. T puede ser cualquier número: el mundo i nace en i*PERIODO y mide CHICO elevado a la i
+function estado(T,alto=0){
+ const e=lugar(T),i0=Math.floor(T/PERIODO),mundos=[i0-1,i0,i0+1].map(i=>uno(i,T)),c=mundos[1],u=c.t,sol=esfera(blanda(LE[c.tipo],u,.55),e.g+blanda(LA[c.tipo],u,.55)),zo=Math.exp(sua(20,PERIODO,u)*Math.log(CHICO));
+ const sube=(1-alto)*(sua(8.5,11.5,u)-sua(14,18,u))*.062*e.d;
+ return {T,sol,cam:e.p,hacia:mas(menos(e.m,e.p),norma(e.p),sube),f:e.f*(1-.10*(1-alto)),x:e.x,rol:e.rol,pie:e.pie,d:e.d,mundos,R:c.r,zo,cielo:2*PASA*rad*T/LOOP};
+}
+// ---- la máquina que abre el cierre. Se arma acá con cajas y placas: x para adelante, y a lo ancho, z para arriba. Medidas en radios del planeta
+const CARRO=(()=>{
+ const d=[];let id=0;
+ const tri=(a,b,c,n,q,tab)=>[a,b,c].forEach((p,i)=>d.push(...p,...n,...q[i],id,tab,0,0)),cuad=(p,n,q,tab)=>{tri(p[0],p[1],p[2],n,[q[0],q[1],q[2]],tab);tri(p[0],p[2],p[3],n,[q[0],q[2],q[3]],tab)};
+ function caja(c,t,o={}){
+  const {k=[1,1],az=0,inc=0,tab=0}=o,ca=Math.cos(az),sa=Math.sin(az),ci=Math.cos(inc),si=Math.sin(inc),g=([x,y,z])=>{const x1=x*ci+z*si,z1=z*ci-x*si;return [x1*ca-y*sa,x1*sa+y*ca,z1]},v=(x,y,z)=>[x*t[0]*(z>0?k[0]:1),y*t[1]*(z>0?k[1]:1),z*t[2]];id++;
+  for(const [n,a,b] of [[[1,0,0],[0,1,0],[0,0,1]],[[-1,0,0],[0,-1,0],[0,0,1]],[[0,1,0],[-1,0,0],[0,0,1]],[[0,-1,0],[1,0,0],[0,0,1]],[[0,0,1],[1,0,0],[0,1,0]],[[0,0,-1],[-1,0,0],[0,1,0]]]){const q=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([i,j])=>v(...n.map((m,l)=>m+a[l]*i+b[l]*j)));cuad(q.map(p=>mas(g(p),c)),g(n),q,tab)}
+ }
+ function placa(p,z0,z1,f,tab=0){
+  id++;const n=p.length,cx=p.reduce((a,v)=>a+v[0],0)/n,dentro=p.map(([x,y])=>{const r=Math.hypot(x-cx,y);return [cx+(x-cx)*(1-f/r),y*(1-f/r)]});
+  for(let i=0;i<n;i++){const a=p[i],b=p[(i+1)%n],c=dentro[i],e=dentro[(i+1)%n],m=norma([b[1]-a[1],a[0]-b[0],0]),L=Math.hypot(b[0]-a[0],b[1]-a[1]);cuad([[...a,z0],[...b,z0],[...b,z1-f],[...a,z1-f]],m,[[0,0,z0],[L,0,z0],[L,0,z1],[0,0,z1]],tab);cuad([[...a,z1-f],[...b,z1-f],[...e,z1],[...c,z1]],norma([m[0],m[1],1]),[[...a,0],[...b,0],[...e,0],[...c,0]],tab);tri([cx,0,z1],[...c,z1],[...e,z1],[0,0,1],[[cx,0,0],[...c,0],[...e,0]],tab);tri([cx,0,z0],[...b,z0],[...a,z0],[0,0,-1],[[cx,0,0],[...b,0],[...a,0]],tab)}
+ }
+ const medio=[[.125,.030],[.096,.057],[.02,.069],[-.055,.085],[-.108,.080],[-.126,.052]],esc=[...medio,...medio.slice().reverse().map(([x,y])=>[x,-y])],chico=(k,dx=0)=>esc.map(([x,y])=>[x*k+dx,y*k]);
+ const giro=esc.slice().reverse(),vu=p=>p.slice().reverse();
+ placa(vu(esc),.033,.052,.006);placa(vu(chico(.80,-.004)),.052,.061,.004);placa(vu(chico(.56,-.012)),.061,.071,.004);placa(vu(esc),-.078,-.060,.004);
+ placa(vu([[-.010,0],[-.065,.021],[-.118,.037],[-.118,-.037],[-.065,-.021]]),-.062,.036,.001);
+ for(const s of [1,-1]){caja([.045,s*.0655,.013],[.062,.0075,.023],{az:-s*.17});caja([-.060,s*.0775,.013],[.050,.0075,.023],{az:-s*.13});for(let i=0;i<9;i++)caja([.095-i*.0245,s*(.0655+.0016*i+(i>7?-.006:0)),.016],[.0034,.0130,.026],{k:[1,.8],az:-s*.14})}
+ // el puente y el tirador
+ caja([.046,0,.084],[.011,.017,.019],{k:[.8,.9]});caja([-.040,0,.084],[.011,.017,.019],{k:[.8,.9]});caja([.003,0,.1055],[.058,.0135,.0065],{k:[.94,.8]});
+ const T=(c,t,o)=>caja(c,t,{...o,tab:1});T([-.040,0,0],[.034,.0115,.0065]);T([-.074,0,0],[.011,.036,.0085]);for(const s of [1,-1]){T([-.185,s*.0315,0],[.118,.0068,.0085]);for(let i=0;i<12;i++)T([-.088-i*.0172,s*.0315,0],[.0024,.0088,.0108])}
+ T([-.276,0,0],[.030,.0262,.0052]);T([-.243,0,0],[.0060,.031,.0075]);T([-.302,0,0],[.010,.0385,.0098]);
+ // barrios, torres y antenas arriba de las placas
+ const en=(x,y,k)=>{let s=true;const p=chico(k);for(let i=0;i<p.length;i++){const a=p[i],b=p[(i+1)%p.length];if((b[0]-a[0])*(y-a[1])-(b[1]-a[1])*(x-a[0])<0)s=false}return s};
+ for(let i=0;i<420;i++){const x=(suerte(i+3)-.5)*.25,y=(suerte(i+91)-.5)*.17,g=suerte(i+177),z=en(x,y,.52)?.071:en(x+.004,y,.76)?.061:en(x,y,.94)?.052:0;if(!z||Math.abs(y)<.021&&x>-.055&&x<.062)continue;const a=.0016+.0052*suerte(i+211)*suerte(i+251),b=.0016+.0052*suerte(i+307)*suerte(i+331),h=(.0022+.0105*g*g*g)*(a+b>.006?.8:1.3);caja([x,y,z+h-.0005],[a,b,h],{k:[.9,.9]})}
+ for(let i=0;i<16;i++){const x=(suerte(i+503)-.5)*.17-.01,y=(suerte(i+541)-.5)*.10,h=.010+.016*suerte(i+577);if(Math.abs(y)<.02)continue;caja([x,y,.071+h-.002],[.0006,.0006,h])}
+ return d;
+})();
+// ---- lo que se dibuja
+const TEX=(coarse?512:1024),SOMBRA=coarse?1024:2048;
+const R3=horno('ruido3'),B3=horno('bola'),GR=horno('grano'),PL=horno('placa'),MAP=horno('mapa');
+hornear3(R3,'iRuido',64,gl.RGBA8);hornear3(B3,'iBola',128,gl.R8);hornear2(GR,'iGrano',512,3,gl.RGBA8,4);hornear2(PL,'iPlaca',1024,3,gl.RGBA8,16);hornear6(MAP,'iMapa',TEX,gl.RGBA16F,Math.max(2,TEX>>4));
+// cada mundo: la cara de afuera, el corte y la cara de adentro
+const pieza=(n,e,g)=>`#define PIEZA ${n}\n#define ESC ${e}.\n#define GRU ${g}.\n`,PIEL=[['marF','cantoF','adentroF'],['piedraF','cantoBF','adentroBF']].map((l,i)=>l.map((f,j)=>forma('cortezaV',f,j?'':`#define TOPE ${i?'0.':'.0150'}\n#define PASOS 17\n#define SOMBRAS 7\n`))),CIUDAD=forma('ciudadV','obraF',pieza(0,900,13)),DIENTE=forma('dientesV','obraF',pieza(1,900,19)),CAR=forma('carroV','obraF',pieza(2,1100,23)),carroM=malla(CARRO);
+const CIE=prog(HEAD+src('puntoF'),HEAD+src('azar')+src('cieloV'),'cielo'),TIE=prog(HEAD+OUT+src('tiempo'),null,'tiempo'),BRI=prog(HEAD+OUT+src('brillo'),null,'brillo'),FIN=prog(HEAD+OUT+src('color')+src('final'),null,'final');
+const AIR=prog(HEAD+OUT+src('cielo')+src('aire'),null,'aire'),VERT=HEAD+src('azar')+src('forma'),AGU=prog(HEAD+src('azar')+src('previo')+src('piel')+src('comun')+src('aguaF'),VERT+src('aguaV'),'agua'),RAY=prog(HEAD+src('rayoF'),VERT+src('rayoV'),'rayo'),BRA=prog(HEAD+src('brasaF'),VERT+src('brasaV'),'brasa');
+const sombras=[mapaSombra(SITIO.iSom0,SOMBRA),mapaSombra(SITIO.iSom1,SOMBRA)];
+const SEG=coarse?[12,12]:[16,14],DIENTES=Math.floor(4*VU/.046)*2;
+let antes=null,giro=0;const luna=[null,null];   // luna: con qué ejes y qué medida se hizo cada mapa de sombras
+const lente=(f,W,H,z)=>{const k=Math.sqrt(W*H);return [2*f*k/W,2*f*k/H,z]};
+// un mundo entero: cinta, cantos, dientes y máquina. Sirve igual para la sombra y para la imagen
+const envuelve=m=>{const t=m.t+PERIODO,k=Math.pow(1+curva1(CRECE,t),-.7)*sua(8.5,11,t);return m.tipo?[.006+.011*k,.007+.008*k,.010+.006*k]:[.008+.010*k,.010+.009*k,.014+.007*k]};
+// qué partes de la cinta entran en el cuadro (o en el mapa de sombras). La cinta va en tramos de un dieciseisavo de vuelta. ve(p,r): si una bola en p de radio r entra.
+// frente: hacia dónde está el que mira, y cuánto de la bola cerrada alcanza a ver. Devuelve los tramos que entran, los que muestran la cara de afuera, y los que ya están abiertos
+const TRAMOS=16*(VU+1);
+function tramos(m,ve,frente,lim){
+ const G=[[],[],[]],ab=[-1,-1,-1],ce=[0,-m.baja*m.r*(1+m.crece),0];
+ for(let k=0;k<=TRAMOS;k++){const si=[false,false,false];if(k<TRAMOS){const l=(k+.5)/16-1;if(l>-.99&&l<VU-.01){const c=corre(l,0,-.02,m);let r=0;for(const d of [-.5,.5])for(const v of [-1,1])r=Math.max(r,Math.hypot(...menos(corre(l+d/16,v,0,m),c)));si[0]=ve(c,r+.07*m.r*(1+m.crece));const pegado=l>m.sig-.92;si[1]=si[0]&&(!pegado||punto(norma(menos(c,ce)),frente)>lim);si[2]=si[0]&&l<m.sig+.06}}
+  for(let i=0;i<3;i++){if(si[i]&&ab[i]<0)ab[i]=k;if(!si[i]&&ab[i]>=0){G[i].push([ab[i],k-ab[i]]);ab[i]=-1}}}
+ return G}
+const junta=r=>{r.sort((x,y)=>x[0]-y[0]);const o=[];for(const [x,y] of r){if(y<=x)continue;const u=o[o.length-1];if(u&&x<=u[1])u[1]=Math.max(u[1],y);else o.push([x,y])}return o},largoS=s=>2*VU*(1-Math.cos(Math.PI*Math.min(VU,Math.max(0,s))/VU));
+// dentro: la cámara está del lado de adentro. Se dibuja primero lo que queda más cerca, así no se pinta dos veces
+function mundo(m,a,g,som,lejos,dentro,ve,cam){
+ const ce=[0,-m.baja*m.r*(1+m.crece),0],ha=som?g.uSol:menos(cam,ce),di=som?1e9:Math.hypot(...ha)/(m.r*(1+m.crece)),[V,F,A]=tramos(m,ve,norma(ha),som?-.42:di>1?1/di-.46:2);if(!V.length)return 0;
+ const mu=x=>[x.r,x.sig,x.baja,x.crece],c=carro(m),ca=carro(a),v={...g,uAmb:envuelve(m),uFuego:m.tipo?0:1,uMu:mu(m),uMuA:mu(a),uAz:m.az,uVela:m.vela,uFino:m.fino,uSeg:SEG,uCant:DIENTES,uCa:c.p,uCaA:ca.p,uEj:c.e.flat(),uEjA:ca.e.flat(),uTab:[m.tab[0],a.tab[0]]},p=o=>som?o.som:o.luz;let n=0;
+ const lejania=Math.hypot(...ha)/(m.r*(1+m.crece)),torre=som?1:1-sua(2.1,2.7,lejania),SE=som||lejania>2.4?[8,8]:SEG;
+ gl.bindVertexArray(null);const cinta=(o,cara,R,s=SE)=>{if(!R.length)return;set(p(o),{...v,uCara:cara,uSeg:s});for(const [b,k] of R){gl.uniform1f(p(o).u.uBase.l,b);gl.drawArraysInstanced(gl.TRIANGLES,0,6*s[0]*s[1],k);n+=6*s[0]*s[1]*k}},en=(o,por,ran)=>{for(const [x,y] of ran){gl.uniform1f(p(o).u.uBase.l,x);gl.drawArraysInstanced(gl.TRIANGLES,0,por,y-x);n+=por*(y-x)}};
+ if(m.tipo&&F.length&&!(som&&m.t>PERIODO)){const p4=som||torre<=0?16:22,S=F.map(([b,k])=>[largoS(b/16-.5),largoS((b+k)/16-.5)]);set(p(CIUDAD),{...v,uPor:p4,uRonda:0,uTorre:torre});en(CIUDAD,18,junta(S.map(([x,y])=>[Math.max(0,Math.floor(x/.1205)-1),Math.min(166,Math.ceil(y/.1205)+1)].map(x=>x*5*p4))));gl.uniform1i(p(CIUDAD).u.uRonda.l,1);en(CIUDAD,18,junta(S.map(([x,y])=>[Math.max(0,Math.floor((x-.3)/.57)),Math.min(35,Math.ceil((y+.3)/.57))].map(x=>x*156))))}
+ if(!lejos){set(p(DIENTE),v);en(DIENTE,60,junta((di>1?F:A).flatMap(([b,k])=>[0,1].map(d=>[Math.max(0,Math.floor(largoS(b/16-1+d)/.046)-1),Math.min(DIENTES>>1,Math.ceil(largoS((b+k)/16-1+d)/.046)+1)].map(x=>x*2)))))}
+ if(som||ve(mas(c.p,c.e[2],.1*m.r),.34*m.r)){set(p(CAR),v);gl.bindVertexArray(carroM.v);gl.drawArrays(gl.TRIANGLES,0,carroM.n);n+=carroM.n;gl.bindVertexArray(null)}
+ const [afuera,corte,adentro]=PIEL[m.tipo],fondo=()=>{if(!som&&m.sig>.3)cinta(adentro,1,di>1.02&&m.sig<1.7?A:V,[8,7])};if(dentro)fondo();cinta(afuera,0,F);if(m.sig>.06&&!som){cinta(corte,2,A,[SE[0],3]);cinta(corte,3,A,[SE[0],3])}if(!dentro)fondo();return n;
+}
+// nuevo: olvida lo que venía sumando
+function dibujar(e,W,H,cuadro,nuevo){
+ medidaLuz(Math.max(W,canvas.width),Math.max(H,canvas.height));luz.uso=[W,H];giro++;
+ const ve=x=>mirar(x.hacia,(x.look||[0,0])[0]/x.f,(x.look||[0,0])[1]/x.f,x.rol,norma(mez([0,1,0],norma(x.cam),x.pie||0))),B=ve(e),n=giro%16+1,cerca=.010*e.R*(e.zo*.75+.25),Q0=Math.sqrt(W*H)/1100;
+ let A=e,AB=B,AW=[W,H];const da=antes&&Math.abs(antes.T-e.T)>LOOP/2;   // da: el bucle acaba de dar la vuelta, y las medidas vuelven a empezar
+ if(antes&&!nuevo){let t=antes.T;if(t-e.T>LOOP/2)t-=LOOP;if(e.T-t>LOOP/2)t+=LOOP;A=t===e.T?antes.e:estado(t,antes.alto);A.look=antes.look;AB=ve(A);AW=antes.uso}
+ const jit=e.acum!==undefined||!nuevo?[azar2(n,2)-.5,azar2(n,3)-.5]:[0,0],c=e.mundos[1],ch=carro(c),alt=Math.abs(e.d-c.r),cerca1=Math.min(.8*c.r,Math.max(.20*c.r,2.2*alt+.15*c.r));
+ // los ejes de la sombra: la z va hacia donde cae la luz
+ const sz=por(e.sol,-1),sx=norma(cruz([0,1,0],sz)),sy=cruz(sz,sx),S=[...sx,...sy,...sz];
+ const g={...SITIO,iTime:e.T,uM:B.flat(),uMA:AB.flat(),uCam:e.cam,uCamA:A.cam,uF:lente(e.f,W,H,cerca),uFA:lente(A.f,AW[0],AW[1],cerca),uJit:jit,uTam:[W,H],uPix:1/(e.f*Math.sqrt(W*H)),uN:giro%64,uSol:e.sol,uLs:[1.95,1.78,1.55],uChi:[1.0,.94,.86],uChispa:[...menos(mas(ch.p,mas(por(ch.e[0],-.10),ch.e[2],.03),c.r*(1+c.crece)),e.cam),.0026*sua(.05,.12,c.sig)*sua(4.94,4.7,c.sig)]};
+ // los cuatro costados del cuadro, para no dibujar lo que queda afuera
+ const kx=W/Q0/2200,ky=H/Q0/2200,lx=Math.hypot(kx,e.f),ly=Math.hypot(ky,e.f),enCuadro=(p,r)=>{const d=menos(p,e.cam),x=Math.abs(punto(d,B[0])),y=Math.abs(punto(d,B[1])),z=punto(d,B[2]);return z>-r&&(x*e.f-z*kx)/lx<r&&(y*e.f-z*ky)/ly<r},enSombra=z=>(p,r)=>{const d=menos(p,z);return Math.abs(punto(d,sx))<z[3]+r&&Math.abs(punto(d,sy))<z[3]+r};let verts=0;
+ gl.disable(gl.BLEND);gl.disable(gl.CULL_FACE);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.depthMask(true);
+ const pares=e.mundos.filter(m=>m.i<=c.i?m.vela>0:c.t>9).map(m=>[m,A.mundos.find(x=>x.i===m.i)||m]);   // lo que está adentro no se ve hasta que el cierre pasó
+ // las sombras cambian despacio: se refresca un mapa por cuadro, y cada uno se lee con los ejes con que se hizo
+ const lc=Math.log(CHICO),junto=sua(5.5,9.5,c.t)*(1-sua(19.5,26,c.t)),chico=c.t>15?CHICO:1,radio=2.05*c.r*Math.exp(-lc*(1-sua(2.5,9,c.t))),r1=Math.exp(Math.log(1.3*c.r*chico)*(1-junto)+Math.log(cerca1)*junto),q1=por(mas(e.cam,norma(e.hacia),cerca1*.62),junto),pide=[{S,z:[0,.12*radio/2.05,0,radio]},{S,z:[...q1,r1]}];gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(1.2,2);
+ sombras.forEach((s,i)=>{if(luna[i]&&!nuevo&&!da&&e.acum===undefined&&(giro&1)!==i)return;const u=luna[i]=pide[i];gl.bindFramebuffer(gl.FRAMEBUFFER,s.f);gl.viewport(0,0,s.n,s.n);gl.clear(gl.DEPTH_BUFFER_BIT);for(const [m,a] of pares)if(m.fino>0)verts+=mundo(m,a,{...g,uS:u.S,uLz:u.z},true,false,false,enSombra(u.z),e.cam)});gl.disable(gl.POLYGON_OFFSET_FILL);
+ Object.assign(g,{uS0:luna[0].S,uS1:luna[1].S,uLz0:luna[0].z,uLz1:luna[1].z});
+ // las estrellas primero, y arriba los mundos
+ gl.bindFramebuffer(gl.FRAMEBUFFER,escena);gl.viewport(0,0,W,H);gl.clearBufferfv(gl.COLOR,0,[0,0,0,1]);gl.clearBufferfv(gl.COLOR,1,[0,0,0,0]);gl.clearBufferfv(gl.DEPTH,0,[1]);
+ gl.bindFramebuffer(gl.FRAMEBUFFER,luz.fb);gl.disable(gl.DEPTH_TEST);mezcla('suma');set(CIE,{...g,uCielo:e.cielo,iPunto:Math.max(1.3,2*Q0),iFuerza:.055/e.x*Math.min(1,.4+Q0)});gl.drawArrays(gl.POINTS,0,16000);
+ gl.bindFramebuffer(gl.FRAMEBUFFER,escena);mezcla();gl.enable(gl.DEPTH_TEST);for(const [m,a] of pares.slice().reverse())verts+=mundo(m,a,g,false,false,m.i<c.i||m.i===c.i&&e.d<c.r,enCuadro,e.cam);
+ // lo transparente: el mar que cae, la luz en el aire y los rayos
+ gl.bindFramebuffer(gl.FRAMEBUFFER,luz.fb);gl.depthMask(false);mezcla('sobre');
+ for(const [m] of pares)if(!m.tipo&&m.sig>.2&&m.t<32){const de=Math.max(0,(m.sig-3.3)*16|0),V=tramos(m,(p,r)=>enCuadro(p,r+.2*m.r),[0,1,0],-2)[2].map(([b,k])=>[Math.max(b,de),b+k-Math.max(b,de)]).filter(x=>x[1]>0);for(const cara of [0,1]){set(AGU,{...g,uMu:[m.r,m.sig,m.baja,m.crece],uMuA:[m.r,m.sig,m.baja,m.crece],uAz:m.az,uSeg:[8,8],uCara:cara,uCae:.15,uSeco:0,uQueda:1-sua(25,31,m.t),uTinta:[.80,.90,.96]});for(const [b,k] of V){gl.uniform1f(AGU.u.uBase.l,b);gl.drawArraysInstanced(gl.TRIANGLES,0,384,k);verts+=384*k}}}
+ gl.disable(gl.DEPTH_TEST);mezcla('suma');gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,auxT);
+ set(AIR,{...g,uPasos:c.t>17&&c.t<30?10:4,uFo:e.f,uPolvo:.0025+.020*sua(1.10,.94,e.d/c.r)*(1-sua(26,29.5,c.t)),uRadio:1.45*c.r*e.zo,uSolK:1,uAi:e.mundos.filter(m=>!m.tipo).slice(-2).flatMap(m=>[m.r,m.sig,1,0]).concat([0,0,0,0]).slice(0,8)});todo();
+ gl.enable(gl.DEPTH_TEST);const fu=g.uChispa[3]/.0047,vm={...g,uMu:[c.r,c.sig,c.baja,c.crece],uMuA:[c.r,c.sig,c.baja,c.crece],uAz:c.az,uK:fu,uCa:ch.p,uEj:ch.e.flat()};if(fu>.01){set(RAY,vm);gl.drawArraysInstanced(gl.TRIANGLES,0,180,9);set(BRA,{...vm,uCa:mas(g.uChispa.slice(0,3),e.cam)});gl.drawArrays(gl.TRIANGLES,0,6)}
+ gl.disable(gl.DEPTH_TEST);gl.depthMask(true);mezcla();
+ // sumar con lo anterior
+ const de=paso[giro&1],a=paso[giro&1^1];medida(a,luz.w,luz.h);a.uso=[W,H];hacia(a,W,H);const hay=antes&&!nuevo&&de.w===a.w&&de.h===a.h;
+ [[0,luz.tex],[1,auxT],[2,de.tex]].forEach(([u,t])=>{gl.activeTexture(gl.TEXTURE0+u);gl.bindTexture(gl.TEXTURE_2D,t)});
+ set(TIE,{...g,uGiraC:e.cielo-A.cielo,iUso:[W,H],iUsoA:hay?de.uso:[W,H],uFo:e.f,uFoA:A.f,iPeso:hay?(e.acum?1/(e.acum+1):.11):1,iExp:e.x,iSuelta:e.acum?1:0});todo();
+ antes={e,T:e.T,look:(e.look||[0,0]).slice(),uso:[W,H],alto:e.alto||0};terminar(e,W,H,cuadro,a);
+}
+function terminar(e,W,H,cuadro,luz){
+ mezcla();const bw=Math.max(2,canvas.width>>2),bh=Math.max(2,canvas.height>>2);medida(brillo,bw,bh,true);
+ hacia(brillo,bw,bh);set(BRI,{iResolution:[bw,bh,1],iLuz:0,iExp:e.x,iUso:luz.uso});gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,luz.tex);todo();
+ gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,brillo.tex);gl.generateMipmap(gl.TEXTURE_2D);
+ const cw=canvas.width,ch=canvas.height;hacia(null,cw,ch);set(FIN,{iUso:luz.uso,iResolution:[cw,ch,1],iLuz:0,iBrillo:3,iExp:e.x,iNiebla:e.b||.10,iCuadro:cuadro%64});gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,luz.tex);todo();
+}
+// ---- página: tamaño, ritmo, gestos
+const MAX=coarse?2.6e6:3.7e6,PISO=.45,FIJO=.20,RITMO=Math.min(3,Math.max(.25,parseFloat(query.get('ritmo'))||1)),MOMENTOS=[0,6,12.2,16.5,20,25,30,36,42.2,46.5,50,55];
+let segundos=(parseFloat(location.hash.slice(1))||0)%LOOP,pausa=matchMedia('(prefers-reduced-motion: reduce)').matches,ultimo=0,quieto=0,lento=false,cambio=-1e4,escala=0,ancho=0,holgura=1,tardo=16.7;
+let ultT=-9,mira=[0,0],meta=[0,0],dedo=null;if(pausa&&!segundos)segundos=1;
+// Lo que se calcula que tarda cada momento a tamaño completo, en milisegundos, en una placa como la M2 Pro. Al abrir se ve cuánto más rápida o más lenta es la
+// de este equipo, y mientras corre se corrige con lo que tarda cada cuadro
+const HITOS=[0,5,9,12,15,18,21,25,30,35,39,42,45,48,51,55,60],costos=[8.4,12.8,12.4,8.8,9.2,10.9,11.7,11.9,10,11,8.7,7.5,7,10.5,10.1,10.5,8.4],visto=HITOS.map(()=>false),entre=T=>{let i=1;while(i<HITOS.length-1&&HITOS[i]<T)i++;return [i-1,(T-HITOS[i-1])/(HITOS[i]-HITOS[i-1])]};
+const costoEn=T=>{const [i,u]=entre(T);return costos[i]+(costos[i+1]-costos[i])*u},parte=z=>FIJO+(1-FIJO)*z*z;
+// la resolución ya baja un poco antes de que haga falta, así el cambio no se nota
+const escalaEn=T=>{let c=0;for(let d=0;d<1.3;d+=.25)c=Math.max(c,costoEn((T+d)%LOOP));return Math.max(PISO,Math.min(1,Math.sqrt(Math.max(0,(lento?26:13)*holgura/c-FIJO)/(1-FIJO))))};
+function anotar(T,z,ms){const r=Math.min(1.7,Math.max(.6,ms/(costoEn(T)*parte(z)))),[i,u]=entre(T),f=Math.pow(r,r>1?.10:.05);costos.forEach((c,n)=>{const w=n===i?1-u:n===i+1?u:visto[n]?0:.4;costos[n]=Math.min(4e3,Math.max(.2,c*(1+(f-1)*w)))});visto[i]=visto[i+1]=true}
+// el reloj de la placa, si el navegador lo presta. Si no, se le pregunta tres veces si ya terminó
+let reloj=gl.getExtension('EXT_disjoint_timer_query_webgl2'),nulos=0;const esperan=[];
+function leer(){
+ while(esperan.length&&gl.getQueryParameter(esperan[0].q,gl.QUERY_RESULT_AVAILABLE)){const {q,T,z}=esperan.shift(),ms=gl.getQueryParameter(q,gl.QUERY_RESULT)/1e6;gl.deleteQuery(q);if(gl.getParameter(reloj.GPU_DISJOINT_EXT))continue;if(ms>.05){nulos=0;anotar(T,z,ms)}else nulos++}
+ if(esperan.length>2)nulos++;if(nulos>60)reloj=null;   // hay navegadores que lo ofrecen y no contestan
+}
+function preguntar(T,z){
+ const f=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0),q=lento?2:1,d=tardo;let n=0;if(!f)return;gl.flush();
+ const ve=()=>{if(gl.isContextLost())return;const ya=gl.getSyncParameter(f,gl.SYNC_STATUS)===gl.SIGNALED;if(ya||n==2){gl.deleteSync(f);anotar(T,z,ya?[4.5,9,12.5][n]*q:Math.max(18*q,d*.95))}else setTimeout(ve,[5,4][n++]*q)};setTimeout(ve,5*q);
+}
+function tamano(){const cw=canvas.clientWidth,ch=canvas.clientHeight,r=Math.min(devicePixelRatio||1,3,Math.sqrt(MAX/Math.max(1,cw*ch))),W=Math.max(2,Math.round(cw*r)),H=Math.max(2,Math.round(ch*r));if(canvas.width!==W||canvas.height!==H){canvas.width=W;canvas.height=H}return [W,H]}
+const alto=(W,H)=>sua(1.25,.75,W/H);
+function pintar(T,ms,entera){
+ const [W,H]=tamano(),z=escalaEn(T),nuevo=!escala||Math.abs(T-ultT)>1&&Math.abs(T-ultT)<LOOP-1;escala=nuevo?z:escala+(z-escala)*(z<escala?.25:.06);ultT=T;
+ let w=entera||escala>.985?W:Math.round(W*escala/8)*8;if(w<W&&ancho<W&&Math.abs(w-ancho)<=8)w=ancho;ancho=w;
+ const e=Object.assign(estado(T,alto(W,H)),{alto:alto(W,H)}),q=reloj&&!pausa&&esperan.length<3?gl.createQuery():null;e.look=mira;if(q)gl.beginQuery(reloj.TIME_ELAPSED_EXT,q);
+ dibujar(e,w,w===W?H:Math.max(2,Math.round(H*w/W/2)*2),Math.floor(ms*.024),nuevo);
+ if(q){gl.endQuery(reloj.TIME_ELAPSED_EXT);esperan.push({q,T,z:w/W})}else if(!reloj&&!pausa)preguntar(T,w/W);
+}
+function medir(){
+ const [W,H]=tamano(),w=Math.round(W*PISO/8)*8,h=Math.round(H*PISO/2)*2,px=new Uint8Array(4),listo=()=>{gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,px)},en=T=>Object.assign(estado(T,alto(W,H)),{alto:alto(W,H)});
+ // primero un cuadro mínimo de lejos y otro de cerca, para que la placa termine de preparar los programas; después, los de verdad
+ [0,20].forEach(T=>dibujar(en(T),64,Math.max(16,Math.round(32*H/W)*2),0));listo();
+ const tiro=(T,n)=>{const t=performance.now();for(let k=0;k<n;k++)dibujar(en(T),w,h,k);listo();return (performance.now()-t)/n},f=[12,42].map(T=>{tiro(T,1);let m=tiro(T,2);if(m<12)m=Math.min(m,tiro(T,6));return m/(costoEn(T)*parte(PISO))});
+ costos.forEach((c,i)=>{costos[i]=c*(HITOS[i]<30?f[0]:f[1])});
+}
+function cuadro(ms){
+ requestAnimationFrame(cuadro);if(document.hidden||gl.isContextLost())return;const pasa=ms-ultimo;if(ultimo&&pasa<(lento?29:10))return;if(reloj)leer();
+ if(ultimo&&!pausa&&pasa<250){tardo=pasa;holgura=pasa>(lento?48:24)?Math.max(.6,holgura*.97):Math.min(1,holgura*1.0004);
+  // si ni con la resolución mínima llega, va a 30 cuadros parejos mientras dure esa parte
+  const m=costoEn(segundos)*parte(PISO);if(ms-cambio>2500&&(lento?m<12:m>17)){lento=!lento;cambio=ms}}
+ const dt=ultimo?Math.min(.25,pasa/1000):0;ultimo=ms;let mueve=false;
+ for(let i=0;i<2;i++){const d=meta[i]-mira[i];if(Math.abs(d)>1e-4){mira[i]+=d*(1-Math.exp(-dt/(dedo?.12:.7)));mueve=true}}
+ const frena=pausa||dedo&&dedo.quieto;if(!frena)segundos=(segundos+dt*RITMO)%LOOP;quieto=frena&&!mueve?quieto+1:0;if(quieto<26)pintar(segundos,ms,quieto>1);
+}
+function saltar(p){let i=MOMENTOS.length-1;while(i>0&&MOMENTOS[i]>segundos+.05)i--;const n=p<0&&segundos-MOMENTOS[i]>1.5?i:(i+p+MOMENTOS.length)%MOMENTOS.length;segundos=MOMENTOS[n];quieto=0}
+canvas.addEventListener('pointerdown',e=>{if(!e.isPrimary)return;canvas.setPointerCapture(e.pointerId);const d=dedo={x:e.clientX,y:e.clientY,m:false,quieto:false,t:e.timeStamp};setTimeout(()=>{if(dedo===d&&!d.m)d.quieto=true},260)});
+canvas.addEventListener('pointermove',e=>{if(!dedo||!e.isPrimary)return;const dx=e.clientX-dedo.x,dy=e.clientY-dedo.y;if(!dedo.m&&dx*dx+dy*dy<64)return;dedo.m=true;dedo.quieto=false;const s=Math.min(canvas.clientWidth,canvas.clientHeight);meta=[-.42*Math.tanh(dx/s*1.1),.42*Math.tanh(dy/s*1.1)]});
+const suelta=e=>{if(!dedo)return;if(!dedo.m&&e.type==='pointerup'&&e.timeStamp-dedo.t<280){pausa=!pausa;quieto=0};dedo=null;meta=[0,0]};canvas.addEventListener('pointerup',suelta);canvas.addEventListener('pointercancel',suelta);
+addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey)return;if(e.key===' '){e.preventDefault();pausa=!pausa;quieto=0}if(e.key==='ArrowRight')saltar(1);if(e.key==='ArrowLeft')saltar(-1)});
+addEventListener('resize',()=>{quieto=0});document.addEventListener('visibilitychange',()=>{ultimo=0;quieto=0});
+canvas.addEventListener('webglcontextlost',e=>e.preventDefault());canvas.addEventListener('webglcontextrestored',()=>location.reload());
+const falla=e=>{nota.textContent='No se pudo iniciar la pieza en este equipo.';nota.hidden=false;console.error(e)};
+function abrir(){
+ try{progs.forEach(link)}catch(e){falla(e);return}
+ let i=0,n=0;const paso=()=>{if(gl.isContextLost())return;const t=performance.now();while(i<tareas.length&&performance.now()-t<12){n++;if(tareas[i]())i++;gl.finish()}barra.style.width=100*Math.min(1,n/PASOS_HORNO)+'px';if(i<tareas.length){setTimeout(paso,0);return}
+  medir();barra.remove();canvas.className='on';requestAnimationFrame(cuadro)};paso();
+}
+(function espera(){if(parallel&&!progs.every(o=>gl.getProgramParameter(o.p,parallel.COMPLETION_STATUS_KHR))){setTimeout(espera,30);return}abrir()})();
+})();
+</script>
+</body>
+</html>
